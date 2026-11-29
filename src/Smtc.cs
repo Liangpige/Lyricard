@@ -220,8 +220,11 @@ namespace Amc
         /// </summary>
         static bool WaitAction(Windows.Foundation.IAsyncOperation<bool> a)
         {
+            // 2.5 s is the ceiling: a media command that has not answered by then will not.
+            // The old 20 s guard let one hung call keep the transport worker busy for a third
+            // of a minute, which reads as "the buttons stopped working".
             int guard = 0;
-            while (a.Status == Windows.Foundation.AsyncStatus.Started && guard < 20000)
+            while (a.Status == Windows.Foundation.AsyncStatus.Started && guard < 2500)
             {
                 Thread.Sleep(1);
                 guard++;
@@ -375,17 +378,33 @@ namespace Amc
                         int bestScore = int.MinValue;
                         string bestSig = "";
                         bool bestPlaying = false;
+                        bool bestSolid = false;
                         GlobalSystemMediaTransportControlsSession second = null;
                         int secondScore = int.MinValue;
+
+                        // Which session is "ours"? The signature cannot answer that on its own:
+                        // several shells of the same player share it, and then the first match in
+                        // an undocumented order would stand in for the session we actually read.
+                        // Prefer the object identity, and only fall back to the signature when the
+                        // manager hands out fresh wrappers.
+                        bool curByRef = false;
+                        for (int i = 0; i < sessions.Count; i++)
+                        {
+                            var probe = sessions[i];
+                            if (ReferenceEquals(probe, _sess) && bound(probe.SourceAppUserModelId ?? ""))
+                            { curByRef = true; break; }
+                        }
 
                         for (int i = 0; i < sessions.Count; i++)
                         {
                             var cand = sessions[i];
                             if (!bound(cand.SourceAppUserModelId ?? "")) continue;
                             string sig;
-                            bool advancing, playing;
-                            int score = ScoreSession(cand, out sig, out advancing, out playing);
-                            if (sig == _pickSig) { curSess = cand; curScore = score; curAdvancing = advancing; curPlaying = playing; }
+                            bool advancing, playing, solid;
+                            int score = ScoreSession(cand, out sig, out advancing, out playing, out solid);
+                            bool isCur = curByRef ? ReferenceEquals(cand, _sess)
+                                                  : (curSess == null && sig == _pickSig);
+                            if (isCur) { curSess = cand; curScore = score; curAdvancing = advancing; curPlaying = playing; }
                             if (score > bestScore)
                             {
                                 second = best;
@@ -394,6 +413,7 @@ namespace Amc
                                 bestScore = score;
                                 bestSig = sig;
                                 bestPlaying = playing;
+                                bestSolid = solid;
                             }
                             else if (score > secondScore)
                             {
@@ -413,7 +433,10 @@ namespace Amc
                             // next to the live one, and the paused one scores 7 while the live
                             // one scores 8 - never enough for the +3 barrier, so the card sat
                             // frozen on the paused session (no lyric advance, no spin).
-                            bool promote = !curPlaying && bestPlaying;
+                            // Require a loaded track (timeline + position) as well: a shell that
+                            // merely answers "Playing" would otherwise win the promotion and then
+                            // sit at position zero forever - the same freeze, one session over.
+                            bool promote = !curPlaying && bestPlaying && bestSolid;
                             if (!curAdvancing && (promote || bestScore >= curScore + 3))
                             {
                                 if (bestSig == _challengerSig) _challengerPolls++;
@@ -586,7 +609,7 @@ namespace Amc
         /// proves playback, and a paused shell that merely remembers the previous track scores low.
         /// Only local calls are used here - the expensive media-properties read stays in Read().
         /// </summary>
-        int ScoreSession(GlobalSystemMediaTransportControlsSession s, out string sig, out bool advancing, out bool playing)
+        int ScoreSession(GlobalSystemMediaTransportControlsSession s, out string sig, out bool advancing, out bool playing, out bool solid)
         {
             TimeSpan start = TimeSpan.Zero, end = TimeSpan.Zero, pos = TimeSpan.Zero;
             try
@@ -596,6 +619,9 @@ namespace Amc
             }
             catch { }
             bool hasTl = end > start && (end - start).TotalSeconds >= 1.0;
+            // A session that carries a loaded track and a position is evidence of a real player;
+            // a shell can report Playing too, but it never has both.
+            solid = hasTl && pos > TimeSpan.Zero;
             sig = SessionSignature(s, start, end);
             advancing = false;
             int score = 0;
@@ -1148,7 +1174,8 @@ namespace Amc
         /// went - which is the difference between a dead button and a dead session.
         /// </summary>
         void Transport(string label, GlobalSystemMediaTransportControlsSession s,
-                       Func<GlobalSystemMediaTransportControlsSession, Windows.Foundation.IAsyncOperation<bool>> call)
+                       Func<GlobalSystemMediaTransportControlsSession, Windows.Foundation.IAsyncOperation<bool>> call,
+                       Func<GlobalSystemMediaTransportControlsSession, Windows.Foundation.IAsyncOperation<bool>> flip = null)
         {
             if (s == null) return;
             RunOnWorker(delegate
@@ -1162,6 +1189,19 @@ namespace Amc
                     LyricsService.Log("transport " + label + " ok=" + ok + " moved=" + moved
                         + " aumid=" + (s.SourceAppUserModelId ?? "?"));
                     if (ok && moved) return;
+                    if (flip != null)
+                    {
+                        // Toggle guessed wrong (a quiet passage, or a status that lies the other
+                        // way). One flip finds the real state; logging it keeps a bad guess
+                        // visible instead of looking like a dead button.
+                        string beforeFlip = SessionState(s);
+                        bool okf = WaitAction(flip(s));
+                        System.Threading.Thread.Sleep(420);
+                        bool movedf = SessionState(s) != beforeFlip;
+                        LyricsService.Log("transport " + label + " flip ok=" + okf + " moved=" + movedf
+                            + " aumid=" + (s.SourceAppUserModelId ?? "?"));
+                        if (movedf) return;
+                    }
                     var alt = _altSess;
                     if (alt == null || ReferenceEquals(alt, s)) return;
                     if ((alt.SourceAppUserModelId ?? "") != (s.SourceAppUserModelId ?? "")) return;
@@ -1189,27 +1229,37 @@ namespace Amc
 
         public void PlayPause()
         {
+            if (WindowMode) { LyricsService.Log("transport playpause ignored (window mode)"); return; }
             var s = _sess;
-            if (s == null) return;
-            // Decide from the raw session status, not from our corrected snapshot: the "is it
-            // audible?" override can mark a paused NetEase as playing, and then the play button
-            // used to send Pause - the music never started and the icon bounced.
-            bool playing = false;
+            if (s == null) { LyricsService.Log("transport playpause ignored (no session)"); return; }
+            // What should the button do? Ask the audio meter first: NetEase reports Paused
+            // while the music is plainly coming out, and trusting the status alone meant the
+            // pause button sent "play" to an already playing session - the click did nothing.
+            // The raw status still counts when the meter is quiet (volume 0, a silent intro),
+            // and Transport() flips the command once if nothing moved, so a misread self-heals.
+            bool playing;
             try
             {
-                playing = s.GetPlaybackInfo().PlaybackStatus ==
-                          GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+                playing = SessionAudible(s.SourceAppUserModelId ?? "") ||
+                    s.GetPlaybackInfo().PlaybackStatus ==
+                    GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
             }
             catch { playing = Current != null && Current.Playing; }
             bool pause = playing;
-            Transport(pause ? "pause" : "play", s, delegate (GlobalSystemMediaTransportControlsSession x)
-            {
-                return pause ? x.TryPauseAsync() : x.TryPlayAsync();
-            });
+            Transport(pause ? "pause" : "play", s,
+                delegate (GlobalSystemMediaTransportControlsSession x)
+                {
+                    return pause ? x.TryPauseAsync() : x.TryPlayAsync();
+                },
+                delegate (GlobalSystemMediaTransportControlsSession x)
+                {
+                    return pause ? x.TryPlayAsync() : x.TryPauseAsync();
+                });
         }
 
         public void Next()
         {
+            if (WindowMode) { LyricsService.Log("transport next ignored (window mode)"); return; }
             Transport("next", _sess, delegate (GlobalSystemMediaTransportControlsSession x)
             {
                 return x.TrySkipNextAsync();
@@ -1218,6 +1268,7 @@ namespace Amc
 
         public void Prev()
         {
+            if (WindowMode) { LyricsService.Log("transport prev ignored (window mode)"); return; }
             Transport("prev", _sess, delegate (GlobalSystemMediaTransportControlsSession x)
             {
                 return x.TrySkipPreviousAsync();
@@ -1226,6 +1277,7 @@ namespace Amc
 
         public void Seek(double seconds)
         {
+            if (WindowMode) { LyricsService.Log("transport seek ignored (window mode)"); return; }
             var t = TimeSpan.FromSeconds(seconds);
             if (t < TimeSpan.Zero) t = TimeSpan.Zero;
             long ticks = t.Ticks;
