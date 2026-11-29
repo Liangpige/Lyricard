@@ -115,6 +115,16 @@ namespace Amc
         int _audiblePolls;
         double _deltaSum;
         int _deltaN;
+        string _phLogged;
+
+        /// <summary>Placeholders some players publish while they have nothing to report yet.</summary>
+        static bool IsPlaceholderTitle(string t)
+        {
+            if (string.IsNullOrEmpty(t)) return true;
+            string s = t.Trim().ToLowerInvariant();
+            return s.Length == 0 || s == "loading" || s == "loading..." || s == "buffering"
+                || s == "connecting" || s == "加载中" || s == "正在加载" || s == "…" || s == "...";
+        }
 
         public static T Wait<T>(Windows.Foundation.IAsyncOperation<T> op, int limitMs = 20000)
         {
@@ -387,6 +397,23 @@ namespace Amc
                 LogStale("props", np.Aumid, ex);
             }
 
+            // NetEase publishes "Loading" with no artist while it buffers, and some builds keep
+            // publishing it long after the song is audible. That is not a new track: keep the last
+            // real one, otherwise the card reads "Loading" for the whole session.
+            bool placeholder = false;
+            if (samePlayer && IsPlaceholderTitle(np.Title))
+            {
+                np.Title = _fbTitle;
+                np.Artist = _fbArtist;
+                np.Album = _fbAlbum;
+                placeholder = true;
+                if (_phLogged != np.Aumid)
+                {
+                    _phLogged = np.Aumid;
+                    LyricsService.Log("smtc placeholder ignored " + np.Aumid);
+                }
+            }
+
             // A new song must never inherit the previous one's anchor: otherwise the first poll
             // predicts 16s into a song that just started at 0, marks it "untrusted" and the bar
             // sits still for the whole track.
@@ -448,6 +475,8 @@ namespace Amc
                     }
                 }
             }
+            // A placeholder reading carries no duration either; the last real one still applies.
+            if (placeholder && np.Dur.TotalSeconds < 1 && _fbDur.TotalSeconds > 1) np.Dur = _fbDur;
             var nowLocal = DateTime.Now;
             double reported = tlOk ? tlPos.TotalSeconds : (_anchorValid ? _anchorPos.TotalSeconds : 0.0);
             bool frozen = false;
