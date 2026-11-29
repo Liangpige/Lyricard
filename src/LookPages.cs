@@ -192,11 +192,39 @@ namespace Amc
         }
 
         /// <summary>歌名: size, alignment, colour, and whether the artist shares its line.</summary>
+        static readonly int[] WeightSteps = { 300, 400, 500, 600, 700 };
+
+        /// <summary>Five step ladder shared by the title, artist and lyric pages.</summary>
+        int WeightIndex(int w)
+        {
+            for (int i = 0; i < WeightSteps.Length; i++) if (WeightSteps[i] == w) return i;
+            return 1;
+        }
+
+        /// <summary>Five options need the whole card width, so the row opts out of two-column pairing.</summary>
+        UIElement WeightRow(string label, int current, Action<int> pick)
+        {
+            FrameworkElement row = Row(label, WeightSegmented(current, pick));
+            row.Tag = null;
+            return row;
+        }
+
+        UIElement WeightSegmented(int current, Action<int> pick)
+        {
+            return Segmented(new string[]
+            {
+                Strings.T("weight.light"), Strings.T("weight.regular"), Strings.T("weight.medium"),
+                Strings.T("weight.semibold"), Strings.T("weight.bold")
+            }, WeightIndex(current), delegate(int idx) { pick(WeightSteps[idx]); });
+        }
+
         void TitleStop(StackPanel box)
         {
             box.Children.Add(Section(Strings.T("rail.title")));
             box.Children.Add(Row(Strings.T("lbl.titleSize"), Stepper(_cfg.TitleScale, 0.6, 1.6, 0.05, "0.00", delegate(double v)
             { _cfg.TitleScale = v; _card.ApplyLook(); _cfg.Save(); })));
+            box.Children.Add(WeightRow(Strings.T("lbl.titleWeight"), _cfg.TitleWeight, delegate(int w)
+            { _cfg.TitleWeight = w; _card.ApplyLook(); _cfg.Save(); }));
 
             // Alignment lives on the module (layout.ini), not on the appearance settings: the box is
             // the text box, so "left/centre/right" is how the text sits inside it.
@@ -225,6 +253,8 @@ namespace Amc
             box.Children.Add(Section(Strings.T("rail.artist")));
             box.Children.Add(Row(Strings.T("lbl.artistSize"), Stepper(_cfg.ArtistScale, 0.6, 1.6, 0.05, "0.00", delegate(double v)
             { _cfg.ArtistScale = v; _card.ApplyLook(); _cfg.Save(); })));
+            box.Children.Add(WeightRow(Strings.T("lbl.artistWeight"), _cfg.ArtistWeight, delegate(int w)
+            { _cfg.ArtistWeight = w; _card.ApplyLook(); _cfg.Save(); }));
             box.Children.Add(Row(Strings.T("lbl.alignArtist"), Segmented(new string[] { Strings.T("align.left"), Strings.T("align.center"), Strings.T("align.right") },
                 AlignIndex(ModuleKind.Artist), delegate(int idx) { SetModuleAlign(ModuleKind.Artist, idx); })));
             // the artist length cap now lives on the module itself (MaxChars in layout.ini)
@@ -238,6 +268,8 @@ namespace Amc
             box.Children.Add(Section(Strings.T("rail.lyrics")));
             box.Children.Add(Row(Strings.T("lbl.lyricSize"), Stepper(_cfg.LyricScale, 0.6, 1.6, 0.05, "0.00", delegate(double v)
             { _cfg.LyricScale = v; _card.ApplyLook(); _cfg.Save(); })));
+            box.Children.Add(WeightRow(Strings.T("lbl.lyricWeight"), _cfg.LyricWeight, delegate(int w)
+            { _cfg.LyricWeight = w; _card.ApplyLook(); _cfg.Save(); }));
             box.Children.Add(Row(Strings.T("lbl.alignLyrics"), Segmented(new string[] { Strings.T("align.left"), Strings.T("align.center"), Strings.T("align.right") },
                 AlignIndex(ModuleKind.Lyrics), delegate(int idx) { SetModuleAlign(ModuleKind.Lyrics, idx); })));
             box.Children.Add(ColorRow(Strings.T("lbl.lyricColor"), _cfg.LyricColor, delegate(string v)

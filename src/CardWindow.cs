@@ -990,6 +990,11 @@ namespace Amc
             _runTitle.FontSize = ts;
             _runArtist.FontSize = asz;
             _lyric.FontSize = ls;
+            // Weight is a look choice like size: applied here so the sliders and presets both land.
+            _runTitle.FontWeight = WeightOf(_cfg.TitleWeight);
+            _runArtist.FontWeight = WeightOf(_cfg.ArtistWeight);
+            if (_artist != null) _artist.FontWeight = WeightOf(_cfg.ArtistWeight);
+            _lyric.FontWeight = WeightOf(_cfg.LyricWeight);
             // alignment + breathing room are layout, they do not follow from FontSize,
             // so re-apply them here (forgetting this is what made the indent slider dead)
             ApplyAlign();
@@ -2486,6 +2491,19 @@ namespace Amc
         // a quarter of a core. Inputs change once per song at most, so memoise the last answer.
         readonly Dictionary<string, string> _fitCache = new Dictionary<string, string>();
 
+        /// <summary>Maps a stored weight number onto a face; unknown values read as regular.</summary>
+        static FontWeight WeightOf(int w)
+        {
+            switch (w)
+            {
+                case 300: return FontWeights.Light;
+                case 500: return FontWeights.Medium;
+                case 600: return FontWeights.SemiBold;
+                case 700: return FontWeights.Bold;
+                default: return FontWeights.Normal;
+            }
+        }
+
         string FitToBox(string text, double boxW, double fontSize, FontWeight weight)
         {
             if (string.IsNullOrEmpty(text)) return "";
@@ -2773,7 +2791,7 @@ namespace Amc
             TextUtil.SplitArtistAlbum(np.Artist, out artistOut, out albumOut);
 
             string ttl = string.IsNullOrEmpty(np.Title) ? "Apple Music" : np.Title;
-            string art = FitToBox(CapChars(artistOut, ModuleKind.Artist), _boxArtistW, _artist.FontSize, FontWeights.Normal);
+            string art = FitToBox(CapChars(artistOut, ModuleKind.Artist), _boxArtistW, _artist.FontSize, WeightOf(_cfg.ArtistWeight));
             double titleBoxW = _boxTitleW;
             if (Model != null && Model.TitleArtistInline && art.Length > 0)
             {
@@ -2786,10 +2804,10 @@ namespace Amc
                     if (src2 != null && src2.CompositionTarget != null) pw2 = src2.CompositionTarget.TransformToDevice.M11;
                 }
                 catch { }
-                double artW = MeasureW("   " + art, _artist.FontSize, FontWeights.Normal, pw2);
+                double artW = MeasureW("   " + art, _artist.FontSize, WeightOf(_cfg.ArtistWeight), pw2);
                 titleBoxW = Math.Max(24.0, _boxTitleW - artW);
             }
-            string titleShown = FitToBox(CapChars(ttl, ModuleKind.Title), titleBoxW, _title.FontSize, FontWeights.SemiBold);
+            string titleShown = FitToBox(CapChars(ttl, ModuleKind.Title), titleBoxW, _title.FontSize, WeightOf(_cfg.TitleWeight));
             // Assigning .Text invalidates measure/arrange even when the string is identical, and
             // this runs 30 times a second, so only write when something really changed.
             if (_runTitle.Text != titleShown) _runTitle.Text = titleShown;

@@ -101,6 +101,10 @@ namespace Amc
         public double TitleScale = 1.0;
         public double ArtistScale = 1.0;
         public double LyricScale = 1.05;
+        // Font weight per text module: 300 light, 400 regular, 500 medium, 600 semibold, 700 bold.
+        public int TitleWeight = 600;
+        public int ArtistWeight = 400;
+        public int LyricWeight = 400;
         public string TitleColor = "";
         public string ArtistColor = "";
         public string LyricColor = "";
@@ -192,6 +196,9 @@ namespace Amc
             TitleScale = 1.0;
             ArtistScale = 1.0;
             LyricScale = 1.05;
+            TitleWeight = 600;
+            ArtistWeight = 400;
+            LyricWeight = 400;
             TitleColor = "";
             ArtistColor = "";
             LyricColor = "";
@@ -425,6 +432,9 @@ namespace Amc
                             }
                             break;
                         case "TitleScale": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) TitleScale = d; break;
+                        case "TitleWeight": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) TitleWeight = n; break;
+                        case "ArtistWeight": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) ArtistWeight = n; break;
+                        case "LyricWeight": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) LyricWeight = n; break;
                         case "ArtistScale": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtistScale = d; break;
                         case "LyricScale": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) LyricScale = d; break;
                         case "TitleColor": TitleColor = v; break;
@@ -475,6 +485,9 @@ namespace Amc
             l.Add("TitleScale=" + TitleScale.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("ArtistScale=" + ArtistScale.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("LyricScale=" + LyricScale.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("TitleWeight=" + TitleWeight.ToString(CultureInfo.InvariantCulture));
+            l.Add("ArtistWeight=" + ArtistWeight.ToString(CultureInfo.InvariantCulture));
+            l.Add("LyricWeight=" + LyricWeight.ToString(CultureInfo.InvariantCulture));
             l.Add("TitleColor=" + TitleColor);
             l.Add("ArtistColor=" + ArtistColor);
             l.Add("LyricColor=" + LyricColor);
@@ -533,10 +546,25 @@ namespace Amc
             TitleScale = Clamp(TitleScale, 0.60, 1.60);
             ArtistScale = Clamp(ArtistScale, 0.60, 1.60);
             LyricScale = Clamp(LyricScale, 0.60, 1.60);
+            TitleWeight = ClampWeight(TitleWeight);
+            ArtistWeight = ClampWeight(ArtistWeight);
+            LyricWeight = ClampWeight(LyricWeight);
             BarThickness = Clamp(BarThickness, 2.0, 8.0);
             BarScale = Clamp(BarScale, 0.5, 3.0);
             ArtSize = Clamp(ArtSize, 56.0, 160.0);
             ArtistMaxChars = (int)Clamp(ArtistMaxChars, 4, 40);
+        }
+
+        /// <summary>Font weight lives on a five step ladder; anything else folds onto it.</summary>
+        static int ClampWeight(int w)
+        {
+            if (w <= 300) return 300;
+            if (w >= 700) return 700;
+            if (w < 350) return 300;
+            if (w < 450) return 400;
+            if (w < 550) return 500;
+            if (w < 650) return 600;
+            return 700;
         }
 
         public void Save()
@@ -578,6 +606,9 @@ namespace Amc
                 sb.AppendLine("TitleScale=" + TitleScale.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("ArtistScale=" + ArtistScale.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("LyricScale=" + LyricScale.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("TitleWeight=" + TitleWeight.ToString(CultureInfo.InvariantCulture));
+                sb.AppendLine("ArtistWeight=" + ArtistWeight.ToString(CultureInfo.InvariantCulture));
+                sb.AppendLine("LyricWeight=" + LyricWeight.ToString(CultureInfo.InvariantCulture));
                 sb.AppendLine("TitleColor=" + TitleColor);
                 sb.AppendLine("ArtistColor=" + ArtistColor);
                 sb.AppendLine("LyricColor=" + LyricColor);

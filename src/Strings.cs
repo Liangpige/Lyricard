@@ -68,7 +68,12 @@ namespace Amc
             Both("lbl.alignLyrics", "歌词对齐", "Lyrics align");
             Both("align.left", "居左", "Left");
             Both("align.center", "居中", "Center");
-            Both("align.right", "居右", "Right");
+            Both("align.right", "右", "Right");
+            Both("weight.light", "细", "Light");
+            Both("weight.regular", "常规", "Regular");
+            Both("weight.medium", "中等", "Medium");
+            Both("weight.semibold", "半粗", "Semibold");
+            Both("weight.bold", "粗", "Bold");
             Both("lbl.sameLine", "歌名艺人同框", "Title and artist on one line");
             // spectrum
             Both("sec.spectrum", "频谱", "Spectrum");
@@ -254,14 +259,17 @@ namespace Amc
 
 
             Both("lbl.titleSize", "歌名字号", "Title size");
+            Both("lbl.titleWeight", "歌名粗细", "Title weight");
             Both("lbl.titleColor", "歌名颜色", "Title colour");
             Both("lbl.artistSize", "作者字号", "Artist size");
+            Both("lbl.artistWeight", "作者粗细", "Artist weight");
             Both("lbl.artistMax", "作者长度上限", "Artist max chars");
             Both("align.left", "左", "L");
             Both("align.center", "中", "C");
             Both("align.right", "右", "R");
             Both("lbl.artistColor", "作者颜色", "Artist colour");
             Both("lbl.lyricSize", "歌词字号", "Lyrics size");
+            Both("lbl.lyricWeight", "歌词粗细", "Lyrics weight");
             Both("lbl.lyricColor", "歌词颜色", "Lyrics colour");
 
             Both("lbl.barLength", "进度条长度", "Bar length");
