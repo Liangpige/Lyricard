@@ -5,7 +5,7 @@
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](#快速使用)
-[![Version](https://img.shields.io/badge/version-v0.4.1-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
+[![Version](https://img.shields.io/badge/version-v0.4.2-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-success.svg)](#自己编译)
 
 ![](docs/card.png)
@@ -46,10 +46,12 @@ v0.3 起，卡片的版式不再是写死的，而是**一份可编辑的模板*
 | 文字 | 歌名 / 艺人 / 歌词各自：字号、**粗细（细/常规/中等/半粗/粗五档）**、颜色、对齐（居左/居中/居右）；歌名另有「歌名与艺人同框」 |
 | 进度条 | 粗细、轨道色、填充色 |
 | 按钮 | 下方按钮颜色（空 = 白色） |
-| 封面 | 旋转（仅圆形）、饱和度、高光压制、亮度、对比度、色温、色相、暗角、双色调（暗部色 + 高光色 + 混合）、48 色调色板 |
+| 封面 | **高斯模糊**、旋转（仅圆形）、饱和度、高光压制、亮度、对比度、色温、色相、暗角、双色调（暗部色 + 高光色 + 混合）、48 色调色板 |
 | 律动条 | 条数、线条粗细、上升/回落速度、颜色 |
 | 背景明暗 | 歌名/艺人/歌词/进度条/按钮/频谱各自：跟随背景明暗 + 亮背景色 + 暗背景色（进度条另有轨道色）；开着时本页手选颜色变灰 |
 | 预设 | 保存/套用/删除/恢复默认，最多 10 套 |
+
+**窗口本身也是圆角的**：中控窗口四角 10px 圆角、1px 发丝边，内容不会被切到角外（切页、换语言后依旧）。
 
 **颜色各管各的**：按钮颜色不再跟着歌词色走，律动条颜色也不再跟着进度条走 —— 空就是白色，点了哪个色就只有那一行变。
 
@@ -71,6 +73,7 @@ v0.3 起，卡片的版式不再是写死的，而是**一份可编辑的模板*
 - 圆形 = 唱片，会慢慢转；方形 = 唱片封套，不转。形状在**画板**页选，和封面大小放在一起。
 - 所有调节都在「换封面时跑一遍」的那次像素遍历里完成（192×192，约 3.7 万像素），逐帧零成本。
 - 双色调把亮度映射到「暗部色 → 高光色」的渐变上（0.85 gamma，暗部不会糊成纯黑），再按混合比例叠回原图；色调开启时饱和度置灰，避免两个控件打架。
+- **高斯模糊**（0–40，默认关）：糊的是**图案**，圆盘/封套的轮廓和那圈环始终是矢量、始终清晰 —— 模糊是烘进那张 192×192 位图的（先 3×3 平铺再裁中心，边缘不会透明），所以不花每帧的性能。
 
 ### 律动条
 
