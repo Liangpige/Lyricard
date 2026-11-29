@@ -210,6 +210,10 @@ namespace Amc
 
             _timer = new DispatcherTimer(DispatcherPriority.Render);
             _timer.Interval = TimeSpan.FromMilliseconds(33);
+            // Moving or resizing the card changes what sits behind the 6 px ring: sample on the
+            // very next tick instead of waiting for the regular cadence.
+            LocationChanged += delegate { _bgTick = 99; };
+            SizeChanged += delegate { _bgTick = 99; };
             _timer.Tick += Tick;
             _timer.Start();
 
@@ -2667,7 +2671,7 @@ namespace Amc
                 if (_bgBright) { _bgBright = false; ApplyLook(); }
                 return;
             }
-            if (++_bgTick < 10) return;
+            if (++_bgTick < 3) return;   // ~10 Hz: a flip lands well inside a blink
             _bgTick = 0;
             try
             {

@@ -42,7 +42,9 @@ namespace Amc
             if (lum < 0.0) return false;
 
             Luminance = lum;
-            bool now = !_sampled || (Bright ? lum >= FlipToDark : lum > FlipToBright);
+            // The first sample has no previous side to hold on to, so it takes the plain midpoint:
+            // waiting for the hysteresis band would paint the card in the wrong colour first.
+            bool now = _sampled ? (Bright ? lum >= FlipToDark : lum > FlipToBright) : lum > 0.5;
             bool flipped = !_sampled || now != Bright;
             Bright = now;
             _sampled = true;
@@ -57,69 +59,86 @@ namespace Amc
         }
 
         /// <summary>Average luminance of the ring, or -1 when no pixel of it was on screen.</summary>
+        ///
+        /// One screen capture covers the whole ring: a GDI BitBlt costs ~5 ms no matter how small
+        /// the rectangle is, so four strips cost four times more than one box.
         static double Measure(int left, int top, int width, int height)
         {
             if (width <= 0 || height <= 0) return -1.0;
 
+            int x = left - Ring, y = top - Ring;
+            int w = width + Ring * 2, h = height + Ring * 2;
+            int vsLeft = (int)SystemParameters.VirtualScreenLeft;
+            int vsTop = (int)SystemParameters.VirtualScreenTop;
+            int x0 = Math.Max(x, vsLeft);
+            int y0 = Math.Max(y, vsTop);
+            int x1 = Math.Min(x + w, vsLeft + (int)SystemParameters.VirtualScreenWidth);
+            int y1 = Math.Min(y + h, vsTop + (int)SystemParameters.VirtualScreenHeight);
+            int cw = x1 - x0, ch = y1 - y0;
+            if (cw <= 0 || ch <= 0) return -1.0;
+
+            // The card inside the capture: every pixel outside this rectangle is backdrop.
+            int cl = left - x0, ct = top - y0, cr = cl + width, cb = ct + height;
+
             double sum = 0.0;
             long count = 0;
-
-            // top and bottom get the full width; the side strips skip the corners already counted
-            sum += Strip(left, top - Ring, width, Ring, ref count);
-            sum += Strip(left, top + height, width, Ring, ref count);
-            sum += Strip(left - Ring, top, Ring, height, ref count);
-            sum += Strip(left + width, top, Ring, height, ref count);
-
-            return count == 0 ? -1.0 : sum / count;
-        }
-
-        /// <summary>Sums the luminance of one ring strip, clipping it to the virtual screen.</summary>
-        static double Strip(int x, int y, int w, int h, ref long count)
-        {
-            int x0 = Math.Max(x, (int)SystemParameters.VirtualScreenLeft);
-            int y0 = Math.Max(y, (int)SystemParameters.VirtualScreenTop);
-            int x1 = Math.Min(x + w, (int)(SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth));
-            int y1 = Math.Min(y + h, (int)(SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight));
-            int ww = x1 - x0, hh = y1 - y0;
-            if (ww <= 0 || hh <= 0) return 0.0;
-
-            double sum = 0.0;
             try
             {
-                using (var bmp = new Bitmap(ww, hh, PixelFormat.Format32bppArgb))
-                {
-                    using (var g = Graphics.FromImage(bmp))
-                        g.CopyFromScreen(x0, y0, 0, 0, new System.Drawing.Size(ww, hh), CopyPixelOperation.SourceCopy);
+                EnsureSurface(cw, ch);
+                _graphics.CopyFromScreen(x0, y0, 0, 0, new System.Drawing.Size(cw, ch), CopyPixelOperation.SourceCopy);
 
-                    BitmapData data = bmp.LockBits(new Rectangle(0, 0, ww, hh), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-                    try
+                BitmapData data = _surface.LockBits(new Rectangle(0, 0, cw, ch), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+                try
+                {
+                    int stride = data.Stride;
+                    var row = new int[stride / 4];
+                    for (int yy = 0; yy < ch; yy += Step)
                     {
-                        int stride = data.Stride;
-                        var row = new int[stride / 4];
-                        for (int yy = 0; yy < hh; yy++)
+                        Marshal.Copy(new IntPtr(data.Scan0.ToInt64() + (long)yy * stride), row, 0, row.Length);
+                        bool besideCard = yy >= ct && yy < cb;
+                        if (!besideCard)         // a full ring row above or below the card
                         {
-                            Marshal.Copy(new IntPtr(data.Scan0.ToInt64() + (long)yy * stride), row, 0, row.Length);
-                            for (int xx = 0; xx < ww; xx++)
-                            {
-                                int p = row[xx];
-                                int b = p & 0xFF, gg = (p >> 8) & 0xFF, r = (p >> 16) & 0xFF;
-                                sum += (0.2126 * r + 0.7152 * gg + 0.0722 * b) / 255.0;
-                            }
+                            for (int xx = 0; xx < cw; xx += Step) AddPixel(ref sum, ref count, row[xx]);
+                            continue;
                         }
-                        count += (long)ww * hh;
+                        int skipFrom = Math.Max(cl, 0), skipTo = Math.Min(cr, cw);
+                        for (int xx = 0; xx < skipFrom; xx += Step) AddPixel(ref sum, ref count, row[xx]);
+                        for (int xx = Math.Max(skipTo, 0); xx < cw; xx += Step) AddPixel(ref sum, ref count, row[xx]);
                     }
-                    finally
-                    {
-                        bmp.UnlockBits(data);
-                    }
+                }
+                finally
+                {
+                    _surface.UnlockBits(data);
                 }
             }
             catch
             {
                 // a locked screen or a rectangle that vanished mid-sample just means "no data"
-                return 0.0;
+                return -1.0;
             }
-            return sum;
+            return count == 0 ? -1.0 : sum / count;
+        }
+
+        static void AddPixel(ref double sum, ref long count, int p)
+        {
+            int b = p & 0xFF, g = (p >> 8) & 0xFF, r = (p >> 16) & 0xFF;
+            sum += (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0;
+            count++;
+        }
+
+        const int Step = 2;   // every other pixel: 4x less work, the average does not notice
+
+        static Bitmap _surface;
+        static Graphics _graphics;
+
+        /// <summary>One reusable capture surface: allocating a Bitmap per sample was pure waste.</summary>
+        static void EnsureSurface(int cw, int ch)
+        {
+            if (_surface != null && _surface.Width >= cw && _surface.Height >= ch) return;
+            if (_graphics != null) _graphics.Dispose();
+            if (_surface != null) _surface.Dispose();
+            _surface = new Bitmap(Math.Max(cw, 16), Math.Max(ch, 16), PixelFormat.Format32bppArgb);
+            _graphics = Graphics.FromImage(_surface);
         }
     }
 }
