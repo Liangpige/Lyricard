@@ -213,7 +213,12 @@ namespace Amc
             }
         }
 
-        static void WaitAction(Windows.Foundation.IAsyncOperation<bool> a)
+        /// <summary>
+        /// Blocks until a transport action finishes and reports what the player said. The bool is
+        /// worth reading: a shell session returns true without moving, so callers compare state
+        /// afterwards instead of trusting it.
+        /// </summary>
+        static bool WaitAction(Windows.Foundation.IAsyncOperation<bool> a)
         {
             int guard = 0;
             while (a.Status == Windows.Foundation.AsyncStatus.Started && guard < 20000)
@@ -221,6 +226,8 @@ namespace Amc
                 Thread.Sleep(1);
                 guard++;
             }
+            try { return a.Status == Windows.Foundation.AsyncStatus.Completed && a.GetResults(); }
+            catch { return false; }
         }
 
         public void Start()
@@ -347,25 +354,77 @@ namespace Amc
                     SessionAumids = ids.ToArray();
 
                     GlobalSystemMediaTransportControlsSession pick = null;
+                    string pickSig = "";
                     var bound = BoundMatch;
                     if (bound != null)
                     {
-                        // Bindings win: a bound player that is actually playing beats a paused one,
-                        // and anything the user did not bind is ignored entirely (that is also how
-                        // browsers stay out of the card).
+                        // Bindings win: anything the user did not bind is ignored entirely (that is
+                        // also how browsers stay out of the card).
+                        //
+                        // One AUMID can own several sessions. NetEase keeps a real one next to
+                        // shells that still carry the previous track and answer commands with
+                        // "true" without moving, so "the first bound session" handed every button
+                        // to a shell. Rank them instead - and keep the pick sticky: the order of
+                        // GetSessions() is not documented, and a pick that flips every 300 ms
+                        // resets the artwork pipeline and sends the next click to the wrong session.
+                        GlobalSystemMediaTransportControlsSession curSess = null;
+                        int curScore = int.MinValue;
+                        bool curAdvancing = false;
+                        GlobalSystemMediaTransportControlsSession best = null;
+                        int bestScore = int.MinValue;
+                        string bestSig = "";
+                        GlobalSystemMediaTransportControlsSession second = null;
+                        int secondScore = int.MinValue;
+
                         for (int i = 0; i < sessions.Count; i++)
                         {
-                            if (!bound(sessions[i].SourceAppUserModelId ?? "")) continue;
-                            bool playing = false;
-                            try
+                            var cand = sessions[i];
+                            if (!bound(cand.SourceAppUserModelId ?? "")) continue;
+                            string sig;
+                            bool advancing;
+                            int score = ScoreSession(cand, out sig, out advancing);
+                            if (sig == _pickSig) { curSess = cand; curScore = score; curAdvancing = advancing; }
+                            if (score > bestScore)
                             {
-                                playing = sessions[i].GetPlaybackInfo().PlaybackStatus ==
-                                          GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+                                second = best;
+                                secondScore = bestScore;
+                                best = cand;
+                                bestScore = score;
+                                bestSig = sig;
                             }
-                            catch { }
-                            if (playing) { pick = sessions[i]; break; }
-                            if (pick == null) pick = sessions[i];
+                            else if (score > secondScore)
+                            {
+                                second = cand;
+                                secondScore = score;
+                            }
                         }
+
+                        // Sticky pick: only give up the session we are reading when the challenger
+                        // is clearly better, and only after it has led for two polls in a row. A
+                        // session whose position is advancing is never abandoned.
+                        if (best != null && curSess != null && !ReferenceEquals(best, curSess))
+                        {
+                            bool switchNow = false;
+                            if (!curAdvancing && bestScore >= curScore + 3)
+                            {
+                                if (bestSig == _challengerSig) _challengerPolls++;
+                                else { _challengerSig = bestSig; _challengerPolls = 1; }
+                                if (_challengerPolls >= 2) switchNow = true;
+                            }
+                            if (!switchNow)
+                            {
+                                best = curSess;
+                                bestScore = curScore;
+                                bestSig = _pickSig;
+                            }
+                            else { _challengerSig = ""; _challengerPolls = 0; }
+                        }
+                        else { _challengerSig = ""; _challengerPolls = 0; }
+
+                        pick = best;
+                        pickSig = bestSig;
+                        _pickScore = bestScore;
+                        _altSess = (second != null && !ReferenceEquals(second, best)) ? second : null;
                     }
                     else
                     {
@@ -385,6 +444,17 @@ namespace Amc
                             catch { pick = null; }
                             if (pick == null && sessions.Count > 0) pick = sessions[0];
                         }
+                        _altSess = null;
+                        _pickScore = 0;
+                    }
+                    if (pick != null && pickSig.Length == 0)
+                    {
+                        try
+                        {
+                            var ptl = pick.GetTimelineProperties();
+                            pickSig = SessionSignature(pick, ptl.StartTime, ptl.EndTime);
+                        }
+                        catch { pickSig = (pick.SourceAppUserModelId ?? "") + "|0|e"; }
                     }
 
                     UnboundAumid = null;
@@ -424,15 +494,27 @@ namespace Amc
                     // claims, and whether its own audio meter backs that claim. Enough to answer
                     // "why did the card pop up while I was watching a video" from the log alone.
                     string pickId = pick.SourceAppUserModelId ?? "";
-                    if (pickId != _pickLogged)
+                    // The key carries the timeline and the track length, because one AUMID can own
+                    // several sessions and a switch between them is invisible with the AUMID alone.
+                    string claim = "?";
+                    try { claim = pick.GetPlaybackInfo().PlaybackStatus.ToString(); } catch { }
+                    // Status is part of the log key on purpose: the session identity does not change
+                    // when playback starts or stops, and a pick line with a stale score is worse
+                    // than one extra line per play/pause.
+                    string pickLogKey = pickSig + "|" + claim;
+                    if (pickLogKey != _pickLogged)
                     {
-                        _pickLogged = pickId;
-                        string claim = "?";
-                        try { claim = pick.GetPlaybackInfo().PlaybackStatus.ToString(); } catch { }
+                        _pickLogged = pickLogKey;
                         LyricsService.Log("smtc pick aumid=" + pickId + " status=" + claim
+                            + " timeline=" + (pickSig.EndsWith("|t") ? "y" : "n")
+                            + " score=" + _pickScore
                             + " audible=" + (SessionAudible(pickId) ? "y" : "n"));
                     }
 
+                    // Remember the choice before reading: if the read throws, commands still go to
+                    // the session we ranked first instead of the previous (possibly shell) one.
+                    _sess = pick;
+                    _pickSig = pickSig;
                     Read(pick);
                     _failPolls = 0;
                 }
@@ -478,6 +560,61 @@ namespace Amc
             LyricsService.Log("smtc " + kind + " stale " + (aumid ?? "?") + ": " + ex.GetType().Name + " " + ex.Message);
         }
 
+        // Last position per session signature: "the position moved since the previous poll" is
+        // the only evidence that separates a live session from a shell replaying an old track.
+        readonly System.Collections.Generic.Dictionary<string, double> _lastPos =
+            new System.Collections.Generic.Dictionary<string, double>();
+
+        static string SessionSignature(GlobalSystemMediaTransportControlsSession s, TimeSpan start, TimeSpan end)
+        {
+            return (s.SourceAppUserModelId ?? "") + "|" +
+                ((long)end.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture) + "|" +
+                (end > start && (end - start).TotalSeconds >= 1.0 ? "t" : "e");
+        }
+
+        /// <summary>
+        /// Ranks one candidate session. A real timeline is worth the most, an advancing position
+        /// proves playback, and a paused shell that merely remembers the previous track scores low.
+        /// Only local calls are used here - the expensive media-properties read stays in Read().
+        /// </summary>
+        int ScoreSession(GlobalSystemMediaTransportControlsSession s, out string sig, out bool advancing)
+        {
+            TimeSpan start = TimeSpan.Zero, end = TimeSpan.Zero, pos = TimeSpan.Zero;
+            try
+            {
+                var tl = s.GetTimelineProperties();
+                start = tl.StartTime; end = tl.EndTime; pos = tl.Position;
+            }
+            catch { }
+            bool hasTl = end > start && (end - start).TotalSeconds >= 1.0;
+            sig = SessionSignature(s, start, end);
+            advancing = false;
+            int score = 0;
+            // Playing first, timeline second: NetEase usually publishes no timeline at all, and
+            // weighting the timeline higher made a paused Apple Music (7) beat a playing NetEase
+            // (8) whenever both were bound.
+            if (hasTl) score += 6;
+            if (pos > TimeSpan.Zero) score += 1;
+            try
+            {
+                if (s.GetPlaybackInfo().PlaybackStatus ==
+                    GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing) score += 8;
+            }
+            catch { }
+            if (hasTl)
+            {
+                double last;
+                if (_lastPos.TryGetValue(sig, out last) && pos.TotalSeconds > last + 0.4)
+                {
+                    score += 6;
+                    advancing = true;
+                }
+                if (_lastPos.Count > 64) _lastPos.Clear();
+                _lastPos[sig] = pos.TotalSeconds;
+            }
+            return score;
+        }
+
         int _failPolls;
         int _ghostPolls;
         // Last values that did read cleanly, so one flaky call out of three does not cost the
@@ -490,6 +627,13 @@ namespace Amc
         TimeSpan _fbDur;
         string _fbLogged = "";
         string _pickLogged;
+        // Session picking (see Loop): signature of the session being read, its score, the
+        // challenger we are watching, and the runner-up used when a transport command dies.
+        string _pickSig = "";
+        int _pickScore;
+        string _challengerSig = "";
+        int _challengerPolls;
+        GlobalSystemMediaTransportControlsSession _altSess;
         string _trustKey = "";
         bool _trusted = true;
         string _durLogged;
@@ -981,60 +1125,99 @@ namespace Amc
             return bytes;
         }
 
-        // ---- transport controls (fire and forget) ----
-        public void PlayPause()
+        // ---- transport controls ----
+        /// <summary>
+        /// Sends one command and checks that the player actually moved. A shell session answers
+        /// "true" without doing anything, so the return value alone proves nothing: compare the
+        /// status and position a moment later and retry once on the runner-up session. That turns
+        /// "the button did nothing" into either a working command or a log line that says where it
+        /// went - which is the difference between a dead button and a dead session.
+        /// </summary>
+        void Transport(string label, GlobalSystemMediaTransportControlsSession s,
+                       Func<GlobalSystemMediaTransportControlsSession, Windows.Foundation.IAsyncOperation<bool>> call)
         {
-            var s = _sess;
             if (s == null) return;
             RunOnWorker(delegate
             {
                 try
                 {
-                    // Decide from the raw session status, not from our corrected snapshot: the
-                    // "is it audible?" override can mark a paused NetEase as playing, and then the
-                    // play button used to send Pause - the music never started and the icon bounced.
-                    bool playing = false;
-                    try
-                    {
-                        playing = s.GetPlaybackInfo().PlaybackStatus ==
-                                  GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
-                    }
-                    catch { playing = Current != null && Current.Playing; }
-                    if (playing) WaitAction(s.TryPauseAsync());
-                    else WaitAction(s.TryPlayAsync());
-                    LyricsService.Log("transport " + (playing ? "pause" : "play"));
+                    string before = SessionState(s);
+                    bool ok = WaitAction(call(s));
+                    System.Threading.Thread.Sleep(420);
+                    bool moved = SessionState(s) != before;
+                    LyricsService.Log("transport " + label + " ok=" + ok + " moved=" + moved
+                        + " aumid=" + (s.SourceAppUserModelId ?? "?"));
+                    if (ok && moved) return;
+                    var alt = _altSess;
+                    if (alt == null || ReferenceEquals(alt, s)) return;
+                    if ((alt.SourceAppUserModelId ?? "") != (s.SourceAppUserModelId ?? "")) return;
+                    string before2 = SessionState(alt);
+                    bool ok2 = WaitAction(call(alt));
+                    System.Threading.Thread.Sleep(420);
+                    LyricsService.Log("transport " + label + " retry ok=" + ok2 + " moved="
+                        + (SessionState(alt) != before2) + " aumid=" + (alt.SourceAppUserModelId ?? "?"));
                 }
                 catch (Exception ex) { LyricsService.Log("transport failed: " + ex.Message); }
             });
         }
 
-        public void Next()
+        static string SessionState(GlobalSystemMediaTransportControlsSession s)
+        {
+            try
+            {
+                var pb = s.GetPlaybackInfo();
+                var tl = s.GetTimelineProperties();
+                return pb.PlaybackStatus.ToString() + "|" +
+                    ((long)tl.Position.TotalMilliseconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+            catch { return "?"; }
+        }
+
+        public void PlayPause()
         {
             var s = _sess;
             if (s == null) return;
-            RunOnWorker(delegate { try { Wait(s.TrySkipNextAsync()); } catch { } });
+            // Decide from the raw session status, not from our corrected snapshot: the "is it
+            // audible?" override can mark a paused NetEase as playing, and then the play button
+            // used to send Pause - the music never started and the icon bounced.
+            bool playing = false;
+            try
+            {
+                playing = s.GetPlaybackInfo().PlaybackStatus ==
+                          GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            }
+            catch { playing = Current != null && Current.Playing; }
+            bool pause = playing;
+            Transport(pause ? "pause" : "play", s, delegate (GlobalSystemMediaTransportControlsSession x)
+            {
+                return pause ? x.TryPauseAsync() : x.TryPlayAsync();
+            });
+        }
+
+        public void Next()
+        {
+            Transport("next", _sess, delegate (GlobalSystemMediaTransportControlsSession x)
+            {
+                return x.TrySkipNextAsync();
+            });
         }
 
         public void Prev()
         {
-            var s = _sess;
-            if (s == null) return;
-            RunOnWorker(delegate { try { Wait(s.TrySkipPreviousAsync()); } catch { } });
+            Transport("prev", _sess, delegate (GlobalSystemMediaTransportControlsSession x)
+            {
+                return x.TrySkipPreviousAsync();
+            });
         }
 
         public void Seek(double seconds)
         {
-            var s = _sess;
-            if (s == null) return;
-            RunOnWorker(delegate
+            var t = TimeSpan.FromSeconds(seconds);
+            if (t < TimeSpan.Zero) t = TimeSpan.Zero;
+            long ticks = t.Ticks;
+            Transport("seek", _sess, delegate (GlobalSystemMediaTransportControlsSession x)
             {
-                try
-                {
-                    var t = TimeSpan.FromSeconds(seconds);
-                    if (t < TimeSpan.Zero) t = TimeSpan.Zero;
-                    Wait(s.TryChangePlaybackPositionAsync((long)t.Ticks));
-                }
-                catch { }
+                return x.TryChangePlaybackPositionAsync(ticks);
             });
         }
 
