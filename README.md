@@ -5,7 +5,7 @@
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](#快速使用)
-[![Version](https://img.shields.io/badge/version-v0.4.2-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
+[![Version](https://img.shields.io/badge/version-v0.4.3-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-success.svg)](#自己编译)
 
 ![](docs/card.png)
@@ -97,13 +97,14 @@ v0.3 起，卡片的版式不再是写死的，而是**一份可编辑的模板*
 
 ## 播放器
 
-内置 9 家，主页里**常显全部**（没装的那几项标「未检测到」、开关点不动），勾选谁就听谁：
+内置 10 家，主页里**常显全部**（没装的那几项标「未检测到」、开关点不动），勾选谁就听谁：
 
 Apple Music（Windows 版）、Spotify、网易云音乐、QQ 音乐、酷狗音乐、MD3Music、Salt Player、LX Music、MusicBee、Windows 媒体播放器。
 
 - 会话来自系统 SMTC（System Media Transport Controls），不注入进程、不读内存。
 - 主页可「重新扫描」或「添加其它播放器…」（自己指定 exe 路径），勾选状态存进配置。
 - 浏览器的媒体会话也会被系统登记成「Music」，默认不绑定浏览器（否则看 B 站也会弹卡片）。
+- 读取不稳的播放器（网易云某些版本一次请求要等很久）不会被一两次失败打断：单次读取 1.5 秒超时，失败时沿用**当前播放器**上一次的标题与进度，换播放器才重置。
 
 > **有的播放器要先在它自己的设置里打开 SMTC**，否则 Lyricard 根本收不到它。
 > Apple Music、Spotify、Windows 媒体播放器默认就是开的；**网易云 / QQ 音乐 / 酷狗** 要在各自的
