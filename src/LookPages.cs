@@ -327,6 +327,7 @@ namespace Amc
                 Strings.T("lbl.adaptFillDark"), _cfg.BarFillDark, delegate(string v) { _cfg.BarFillDark = v; });
             AdaptPair(box, Strings.T("lbl.adaptTrackLight"), _cfg.BarTrackLight, delegate(string v) { _cfg.BarTrackLight = v; },
                 Strings.T("lbl.adaptTrackDark"), _cfg.BarTrackDark, delegate(string v) { _cfg.BarTrackDark = v; });
+            box.Children.Add(Hint(Strings.T("lbl.adaptTrackHint")));
         }
 
         /// <summary>按钮: the colour of the transport row under the lyrics.</summary>

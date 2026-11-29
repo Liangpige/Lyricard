@@ -266,7 +266,14 @@ namespace Amc
 
         Brush BarTrackBrush()
         {
-            if (_cfg.AdaptBar) return new SolidColorBrush(AdaptPairColour(_cfg.BarTrackLight, _cfg.BarTrackDark, 0.30));
+            if (_cfg.AdaptBar)
+            {
+                // A solid track would merge with a solid fill and the bar would read as one line,
+                // so an unset track follows the fill's hue at arm's length instead.
+                Color tc;
+                if (ParseHex(_bgBright ? _cfg.BarTrackLight : _cfg.BarTrackDark, out tc)) return new SolidColorBrush(tc);
+                return _bgBright ? new SolidColorBrush(Color.FromArgb(0x4D, 0x1B, 0x1B, 0x1F)) : White(0.30);
+            }
             Color? c = TryHex(_cfg.BarColor);
             if (c.HasValue) return new SolidColorBrush(c.Value);
             return _cfg.ClearBg ? White(0.30) : White(0.16);

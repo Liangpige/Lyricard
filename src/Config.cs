@@ -96,8 +96,8 @@ namespace Amc
         public string LyricDark = "#FFFFFFFF";
         public string BarFillLight = "#FF1B1B1F";
         public string BarFillDark = "#FFFFFFFF";
-        public string BarTrackLight = "#FF1B1B1F";
-        public string BarTrackDark = "#FFFFFFFF";
+        public string BarTrackLight = "";
+        public string BarTrackDark = "";
         public string ControlsLight = "#FF1B1B1F";
         public string ControlsDark = "#FFFFFFFF";
         public string BarsLight = "#FF1B1B1F";
@@ -233,7 +233,7 @@ namespace Amc
             ArtistLight = "#FF1B1B1F"; ArtistDark = "#FFFFFFFF";
             LyricLight = "#FF1B1B1F"; LyricDark = "#FFFFFFFF";
             BarFillLight = "#FF1B1B1F"; BarFillDark = "#FFFFFFFF";
-            BarTrackLight = "#FF1B1B1F"; BarTrackDark = "#FFFFFFFF";
+            BarTrackLight = ""; BarTrackDark = "";
             ControlsLight = "#FF1B1B1F"; ControlsDark = "#FFFFFFFF";
             BarsLight = "#FF1B1B1F"; BarsDark = "#FFFFFFFF";
             ArtSat = 0.2;

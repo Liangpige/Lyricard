@@ -278,6 +278,7 @@ namespace Amc
             Both("lbl.adaptFillDark", "填充条 · 暗背景", "Fill on dark");
             Both("lbl.adaptTrackLight", "轨道条 · 亮背景", "Track on light");
             Both("lbl.adaptTrackDark", "轨道条 · 暗背景", "Track on dark");
+            Both("lbl.adaptTrackHint", "轨道色留空 = 半透明洗色（暗背景 30% 白 / 亮背景 30% 深灰），不会和填充条混成一条。", "Leave the track empty for a 30% wash (white on dark, dark grey on light) so it never melts into the fill.");
             Both("lbl.lyricColor", "歌词颜色", "Lyrics colour");
 
             Both("lbl.barLength", "进度条长度", "Bar length");
