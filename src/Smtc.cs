@@ -116,10 +116,10 @@ namespace Amc
         double _deltaSum;
         int _deltaN;
 
-        public static T Wait<T>(Windows.Foundation.IAsyncOperation<T> op)
+        public static T Wait<T>(Windows.Foundation.IAsyncOperation<T> op, int limitMs = 20000)
         {
             int guard = 0;
-            while (op.Status == Windows.Foundation.AsyncStatus.Started && guard < 20000)
+            while (op.Status == Windows.Foundation.AsyncStatus.Started && guard < limitMs)
             {
                 Thread.Sleep(1);
                 guard++;
@@ -304,8 +304,25 @@ namespace Amc
             return AudioPeak.IsProcessAudible(exe, 0.010);
         }
 
+        void LogStale(string kind, string aumid, Exception ex)
+        {
+            string key = kind + "|" + (aumid ?? "");
+            if (key == _fbLogged) return;
+            _fbLogged = key;
+            LyricsService.Log("smtc " + kind + " stale " + (aumid ?? "?") + ": " + ex.GetType().Name + " " + ex.Message);
+        }
+
         int _failPolls;
         int _ghostPolls;
+        // Last values that did read cleanly, so one flaky call out of three does not cost the
+        // whole snapshot: some players (NetEase in particular) answer property and timeline
+        // requests unevenly, and dropping the snapshot made the card vanish mid-song.
+        string _fbAumid = "";
+        string _fbTitle = "";
+        string _fbArtist = "";
+        string _fbAlbum = "";
+        TimeSpan _fbDur;
+        string _fbLogged = "";
         string _pickLogged;
         string _trustKey = "";
         bool _trusted = true;
@@ -350,10 +367,25 @@ namespace Amc
             np.Has = true;
             np.Aumid = s.SourceAppUserModelId ?? "";
 
-            var props = Wait(s.TryGetMediaPropertiesAsync());
-            np.Title = props.Title ?? "";
-            np.Artist = props.Artist ?? "";
-            np.Album = props.AlbumTitle ?? "";
+            bool samePlayer = _fbAumid == np.Aumid && (_fbTitle ?? "").Length > 0;
+            GlobalSystemMediaTransportControlsSessionMediaProperties props = null;
+            try
+            {
+                props = Wait(s.TryGetMediaPropertiesAsync(), 1500);
+                np.Title = props.Title ?? "";
+                np.Artist = props.Artist ?? "";
+                np.Album = props.AlbumTitle ?? "";
+            }
+            catch (Exception ex)
+            {
+                // Keep the last title on a hiccup, but only for the same player: showing the
+                // previous player's song under a new AUMID would be a lie the user can see.
+                if (!samePlayer) throw;
+                np.Title = _fbTitle;
+                np.Artist = _fbArtist;
+                np.Album = _fbAlbum;
+                LogStale("props", np.Aumid, ex);
+            }
 
             // A new song must never inherit the previous one's anchor: otherwise the first poll
             // predicts 16s into a song that just started at 0, marks it "untrusted" and the bar
@@ -382,10 +414,25 @@ namespace Amc
             // from another app must not resurrect the play icon.
             if (!np.Playing && _audiblePolls >= 5) np.Playing = true;
 
-            var tl = s.GetTimelineProperties();
-            np.Dur = tl.EndTime > tl.StartTime
-                ? (tl.EndTime - tl.StartTime)
-                : TimeSpan.Zero;
+            bool tlOk = false;
+            TimeSpan tlPos = TimeSpan.Zero;
+            TimeSpan tlStart = TimeSpan.Zero;
+            TimeSpan tlEnd = TimeSpan.Zero;
+            try
+            {
+                var tl = s.GetTimelineProperties();
+                tlPos = tl.Position;
+                tlStart = tl.StartTime;
+                tlEnd = tl.EndTime;
+                tlOk = true;
+            }
+            catch (Exception ex)
+            {
+                if (!samePlayer) throw;
+                tlEnd = _fbDur;
+                LogStale("timeline", np.Aumid, ex);
+            }
+            np.Dur = tlEnd > tlStart ? (tlEnd - tlStart) : TimeSpan.Zero;
             // NetEase reports EndTime = 0; its own play queue still knows the real length, and the
             // progress bar has no scale without it.
             if (np.Dur.TotalSeconds < 1 && Players.IsNetEase(np.Aumid))
@@ -401,16 +448,15 @@ namespace Amc
                     }
                 }
             }
-            np.Stamp = tl.LastUpdatedTime;
             var nowLocal = DateTime.Now;
-            double reported = tl.Position.TotalSeconds;
+            double reported = tlOk ? tlPos.TotalSeconds : (_anchorValid ? _anchorPos.TotalSeconds : 0.0);
             bool frozen = false;
             double predicted = 0.0;
             if (!_anchorValid)
             {
                 // start our free-run clock slightly ahead of the truncated value: the app reports
                 // whole seconds, so the true position at that instant is somewhere in [P, P+1).
-                _anchorPos = tl.Position + TimeSpan.FromSeconds(0.35);
+                _anchorPos = tlPos + TimeSpan.FromSeconds(0.35);
                 _anchorPlaying = np.Playing;
                 _anchorAt = nowLocal;
                 _anchorValid = true;
@@ -421,7 +467,7 @@ namespace Amc
                 // report 0.35 while playing and 0.0 the moment you pause, which used to restart the
                 // bar. Freeze the clock where our own estimate says it is.
                 double est = _anchorPos.TotalSeconds + (_anchorPlaying ? (nowLocal - _anchorAt).TotalSeconds : 0.0);
-                if (est < 0 || est > np.Dur.TotalSeconds + 1.0) est = tl.Position.TotalSeconds;
+                if (est < 0 || est > np.Dur.TotalSeconds + 1.0) est = tlPos.TotalSeconds;
                 _anchorPos = TimeSpan.FromSeconds(est);
                 _anchorAt = nowLocal;
                 _anchorPlaying = np.Playing;
@@ -459,7 +505,7 @@ namespace Amc
                 {
                     LyricsService.Log("smtc seek-follow reported=" + reported.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
                         + " predicted=" + predicted.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
-                    _anchorPos = tl.Position + TimeSpan.FromSeconds(0.35);
+                    _anchorPos = tlPos + TimeSpan.FromSeconds(0.35);
                     _anchorAt = nowLocal;
                     _frozenPolls = 0;
                     _lastReported = reported;
@@ -482,7 +528,7 @@ namespace Amc
                     LyricsService.Log("smtc resync seek delta=" + delta.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                         + " reported=" + reported.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
                         + " frozen=" + frozen + " play=" + np.Playing);
-                    _anchorPos = tl.Position + TimeSpan.FromSeconds(0.35);
+                    _anchorPos = tlPos + TimeSpan.FromSeconds(0.35);
                     _anchorAt = nowLocal;
                 }
                 else if (ad > 2.0 && !Players.IsLaggyTimeline(np.Aumid))
@@ -557,6 +603,12 @@ namespace Amc
             // polls, and a second pending cycle would drop a perfectly good cover and re-read it.
             // The album is IN, because the same song appears on a single, on the album and on a
             // compilation: without it, a switch between those releases kept the previous sleeve.
+            _fbAumid = np.Aumid ?? "";
+            _fbTitle = np.Title ?? "";
+            _fbArtist = np.Artist ?? "";
+            _fbAlbum = np.Album ?? "";
+            _fbDur = np.Dur;
+
             string trackId = (np.Aumid ?? "") + "|" + (np.Title ?? "") + "|" + (np.Album ?? "");
             bool newArtTrack = trackId != _artTrackKey;
             _artTrackKey = trackId;
@@ -581,7 +633,7 @@ namespace Amc
                     + " prev=" + (_artPrevHash.Length > 0 ? _artPrevHash : "none"));
             }
 
-            bool haveThumb = props.Thumbnail != null;
+            bool haveThumb = props != null && props.Thumbnail != null;
 
             if (_artPending && haveThumb && DateTime.Now >= _artNextTry)
             {
