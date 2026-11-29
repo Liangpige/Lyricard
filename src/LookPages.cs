@@ -245,6 +245,36 @@ namespace Amc
                 _card.RefreshArtistLine();
                 RebuildAll();
             })));
+            AdaptSection(box, _cfg.AdaptTitle, delegate(bool on) { _cfg.AdaptTitle = on; });
+            AdaptPair(box, Strings.T("lbl.adaptLight"), _cfg.TitleLight, delegate(string v) { _cfg.TitleLight = v; },
+                Strings.T("lbl.adaptDark"), _cfg.TitleDark, delegate(string v) { _cfg.TitleDark = v; });
+        }
+
+        // ---- colours that follow the backdrop ---------------------------------------------
+        // Six pages share one block: a switch plus the light/dark pairs for that module. The
+        // hand-picked colour of the page stays untouched and comes back the moment the switch is
+        // turned off, so the two ways of colouring a module can be compared without losing either.
+        void AdaptSection(StackPanel box, bool follow, Action<bool> setFollow)
+        {
+            box.Children.Add(Section(Strings.T("lbl.adapt")));
+            FrameworkElement row = Row(Strings.T("lbl.adaptFollow"), Toggle(follow, delegate(bool on)
+            {
+                setFollow(on);
+                Backdrop.Reset();          // decide again from scratch (the old verdict may be stale)
+                _cfg.Save();
+                _card.ApplyLook();
+                if (_preview != null) _preview.RefreshMetrics();
+            }));
+            row.Tag = null;                // a lone switch: full width, so the colours pair on the next line
+            box.Children.Add(row);
+        }
+
+        void AdaptPair(StackPanel box, string lightLabel, string light, Action<string> setLight, string darkLabel, string dark, Action<string> setDark)
+        {
+            box.Children.Add(ColorRow(lightLabel, light, delegate(string v)
+            { setLight(v); _cfg.Save(); _card.ApplyLook(); }));
+            box.Children.Add(ColorRow(darkLabel, dark, delegate(string v)
+            { setDark(v); _cfg.Save(); _card.ApplyLook(); }));
         }
 
         /// <summary>艺人: size, alignment and colour (its length cap is a template size).</summary>
@@ -260,6 +290,9 @@ namespace Amc
             // the artist length cap now lives on the module itself (MaxChars in layout.ini)
             box.Children.Add(ColorRow(Strings.T("lbl.artistColor"), _cfg.ArtistColor, delegate(string v)
             { _cfg.ArtistColor = v; _card.ApplyLook(); _cfg.Save(); }));
+            AdaptSection(box, _cfg.AdaptArtist, delegate(bool on) { _cfg.AdaptArtist = on; });
+            AdaptPair(box, Strings.T("lbl.adaptLight"), _cfg.ArtistLight, delegate(string v) { _cfg.ArtistLight = v; },
+                Strings.T("lbl.adaptDark"), _cfg.ArtistDark, delegate(string v) { _cfg.ArtistDark = v; });
         }
 
         /// <summary>歌词: size, alignment and colour.</summary>
@@ -274,6 +307,9 @@ namespace Amc
                 AlignIndex(ModuleKind.Lyrics), delegate(int idx) { SetModuleAlign(ModuleKind.Lyrics, idx); })));
             box.Children.Add(ColorRow(Strings.T("lbl.lyricColor"), _cfg.LyricColor, delegate(string v)
             { _cfg.LyricColor = v; _card.ApplyLook(); _cfg.Save(); }));
+            AdaptSection(box, _cfg.AdaptLyric, delegate(bool on) { _cfg.AdaptLyric = on; });
+            AdaptPair(box, Strings.T("lbl.adaptLight"), _cfg.LyricLight, delegate(string v) { _cfg.LyricLight = v; },
+                Strings.T("lbl.adaptDark"), _cfg.LyricDark, delegate(string v) { _cfg.LyricDark = v; });
         }
 
         /// <summary>进度条: thickness, track and fill (its length is a template size).</summary>
@@ -286,6 +322,11 @@ namespace Amc
             { _cfg.BarColor = v; _card.ApplyLook(); _cfg.Save(); }));
             box.Children.Add(ColorRow(Strings.T("lbl.barFill"), _cfg.BarFillColor, delegate(string v)
             { _cfg.BarFillColor = v; _card.ApplyLook(); _cfg.Save(); }));
+            AdaptSection(box, _cfg.AdaptBar, delegate(bool on) { _cfg.AdaptBar = on; });
+            AdaptPair(box, Strings.T("lbl.adaptFillLight"), _cfg.BarFillLight, delegate(string v) { _cfg.BarFillLight = v; },
+                Strings.T("lbl.adaptFillDark"), _cfg.BarFillDark, delegate(string v) { _cfg.BarFillDark = v; });
+            AdaptPair(box, Strings.T("lbl.adaptTrackLight"), _cfg.BarTrackLight, delegate(string v) { _cfg.BarTrackLight = v; },
+                Strings.T("lbl.adaptTrackDark"), _cfg.BarTrackDark, delegate(string v) { _cfg.BarTrackDark = v; });
         }
 
         /// <summary>按钮: the colour of the transport row under the lyrics.</summary>
@@ -294,6 +335,9 @@ namespace Amc
             box.Children.Add(Section(Strings.T("rail.buttons")));
             box.Children.Add(ColorRow(Strings.T("lbl.controlsColor"), _cfg.ControlsColor, delegate(string v)
             { _cfg.ControlsColor = v; _card.ApplyLook(); _cfg.Save(); }));
+            AdaptSection(box, _cfg.AdaptBtn, delegate(bool on) { _cfg.AdaptBtn = on; });
+            AdaptPair(box, Strings.T("lbl.adaptLight"), _cfg.ControlsLight, delegate(string v) { _cfg.ControlsLight = v; },
+                Strings.T("lbl.adaptDark"), _cfg.ControlsDark, delegate(string v) { _cfg.ControlsDark = v; });
         }
 
         /// <summary>频谱: bar count, stroke, attack/release and colour (length/height are on 画板).</summary>
@@ -328,6 +372,9 @@ namespace Amc
                 _card.ApplyLook();
                 _cfg.Save();
             }));
+            AdaptSection(box, _cfg.AdaptBars, delegate(bool on) { _cfg.AdaptBars = on; });
+            AdaptPair(box, Strings.T("lbl.adaptLight"), _cfg.BarsLight, delegate(string v) { _cfg.BarsLight = v; },
+                Strings.T("lbl.adaptDark"), _cfg.BarsDark, delegate(string v) { _cfg.BarsDark = v; });
         }
 
         /// <summary>封面: shape, spin, and the whole grading chain (size is a template size).</summary>

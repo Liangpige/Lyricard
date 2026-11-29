@@ -166,6 +166,8 @@ namespace Amc
         bool _suppressed;
         bool _fsHidden;
         int _fsTick;
+        int _bgTick;
+        bool _bgBright;
         bool _fsPending;
         int _fsSame;
         // "no player at all" state (Apple Music not installed / not running).
@@ -249,8 +251,22 @@ namespace Amc
             return null;
         }
 
+        /// <summary>
+        /// The colour a module should wear right now. Hand-picked wins unless the module follows the
+        /// backdrop, in which case the light/dark pair does; the hand-picked value is never erased,
+        /// so switching the follow switch back off restores exactly what the user had.
+        /// </summary>
+        Color Adapt(bool follow, string light, string dark, string handPicked, Color fallback)
+        {
+            Color c;
+            if (follow && ParseHex(_bgBright ? light : dark, out c)) return c;
+            if (ParseHex(handPicked, out c)) return c;
+            return fallback;
+        }
+
         Brush BarTrackBrush()
         {
+            if (_cfg.AdaptBar) return new SolidColorBrush(AdaptPairColour(_cfg.BarTrackLight, _cfg.BarTrackDark, 0.30));
             Color? c = TryHex(_cfg.BarColor);
             if (c.HasValue) return new SolidColorBrush(c.Value);
             return _cfg.ClearBg ? White(0.30) : White(0.16);
@@ -258,9 +274,18 @@ namespace Amc
 
         Brush BarFillBrush()
         {
+            if (_cfg.AdaptBar) return new SolidColorBrush(AdaptPairColour(_cfg.BarFillLight, _cfg.BarFillDark, 0.92));
             Color? c = TryHex(_cfg.BarFillColor);
             if (c.HasValue) return new SolidColorBrush(c.Value);
             return White(0.92);
+        }
+
+        /// <summary>The light/dark pair of a follow-the-backdrop colour, with the built-in fallback.</summary>
+        Color AdaptPairColour(string light, string dark, double whiteAlpha)
+        {
+            Color c;
+            if (ParseHex(_bgBright ? light : dark, out c)) return c;
+            return _bgBright ? Color.FromRgb(0x1B, 0x1B, 0x1F) : White(whiteAlpha).Color;
         }
 
         // Applies every personalised style knob. Safe to call at any time (live preview).
@@ -563,6 +588,7 @@ namespace Amc
         Color ResolveBarsColour()
         {
             Color c = Colors.White, tmp;
+            if (_cfg.AdaptBars) return ParseHex(_bgBright ? _cfg.BarsLight : _cfg.BarsDark, out tmp) ? tmp : Colors.White;
             if (ParseHex(_cfg.BarsColor, out tmp)) c = tmp;
             // The spectrum has its own key. It used to borrow the bar colours, which meant editing
             // 进度条 repainted the bars behind the user's back (2026-11-28 主人报的 bug).
@@ -572,7 +598,9 @@ namespace Amc
         /// <summary>Changes whenever the colour the bars are painted with changes.</summary>
         string BarsColourKey()
         {
-            return _cfg.BarsColor ?? "";
+            // the key decides when the bars get rebuilt: following the backdrop means the verdict
+            // itself is part of the key
+            return (_cfg.BarsColor ?? "") + (_cfg.AdaptBars ? (_bgBright ? "|light" : "|dark") : "");
         }
 
         /// <summary>Sizes and rebuilds the bar row from the template rect.</summary>
@@ -1003,17 +1031,14 @@ namespace Amc
             // circle <-> square, instead of only the next BuildUi noticing the new value
             ApplyArtShape();
 
-            Color? ct = TryHex(_cfg.TitleColor);
-            _runTitle.Foreground = ct.HasValue ? (Brush)new SolidColorBrush(ct.Value) : White(0.97);
-            Color? ca = TryHex(_cfg.ArtistColor);
+            _runTitle.Foreground = new SolidColorBrush(Adapt(_cfg.AdaptTitle, _cfg.TitleLight, _cfg.TitleDark, _cfg.TitleColor, White(0.97).Color));
             // The artist lives in one of two places: a run on the title line while the two share a
             // row, or its own TextBlock once it carries coordinates. Painting only the run is why the
             // colour picker did nothing with "same line" switched off.
-            Brush artistBrush = ca.HasValue ? (Brush)new SolidColorBrush(ca.Value) : White(0.62);
+            Brush artistBrush = new SolidColorBrush(Adapt(_cfg.AdaptArtist, _cfg.ArtistLight, _cfg.ArtistDark, _cfg.ArtistColor, White(0.62).Color));
             _runArtist.Foreground = artistBrush;
             if (_artist != null) _artist.Foreground = artistBrush;
-            Color? cl = TryHex(_cfg.LyricColor);
-            _lyric.Foreground = cl.HasValue ? (Brush)new SolidColorBrush(cl.Value) : White(0.95);
+            _lyric.Foreground = new SolidColorBrush(Adapt(_cfg.AdaptLyric, _cfg.LyricLight, _cfg.LyricDark, _cfg.LyricColor, White(0.95).Color));
 
             double thick = _cfg.BarThickness;
             _barTrack.Height = thick;
@@ -1345,8 +1370,10 @@ namespace Amc
         // their look — Config.PinFollowedColours() freezes the borrowed value once at load.
         Color GlyphColor()
         {
-            Color? c = TryHex(_cfg.ControlsColor);
-            if (c.HasValue) return c.Value;
+            Color c;
+            if (_cfg.AdaptBtn && ParseHex(_bgBright ? _cfg.ControlsLight : _cfg.ControlsDark, out c)) return c;
+            Color? h = TryHex(_cfg.ControlsColor);
+            if (h.HasValue) return h.Value;
             return Colors.White;
         }
 
@@ -2620,12 +2647,42 @@ namespace Amc
             if (_fsHidden && IsVisible) HideAnimated();
         }
 
+        /// <summary>
+        /// Re-samples the pixels just outside the card a few times a second and repaints when the
+        /// backdrop crossed from light to dark (or back). Three hertz is plenty: wallpapers and
+        /// windows do not flicker that fast, and each sample is a handful of 6 px strips.
+        /// </summary>
+        void PollBackdrop()
+        {
+            if (_cfg == null || !_cfg.ClearBg || !_cfg.AnyAdaptive)
+            {
+                // The card paints its own dark panel, or nobody follows the backdrop: dark is the truth.
+                if (_bgBright) { _bgBright = false; ApplyLook(); }
+                return;
+            }
+            if (++_bgTick < 10) return;
+            _bgTick = 0;
+            try
+            {
+                Point p0 = PointToScreen(new Point(0, 0));
+                Point p1 = PointToScreen(new Point(ActualWidth, ActualHeight));
+                int w = (int)(p1.X - p0.X), h = (int)(p1.Y - p0.Y);
+                if (w <= 0 || h <= 0) return;
+                if (!Backdrop.Poll((int)p0.X, (int)p0.Y, w, h)) return;
+                _bgBright = Backdrop.Bright;
+                ApplyLook();
+                if (_bars != null) Render();
+            }
+            catch { }
+        }
+
         void TickBody()
         {
             // "transport" click-through lives on the same 33 ms beat as everything else: one
             // cursor read plus a rect test, and a style flip only when the mouse crosses the row.
             UpdateTransportHot();
             UpdateFullscreenHide();
+            if (IsVisible) PollBackdrop();
 
             // Nothing else is allowed to bury the card: re-assert the topmost band position
             // about twice a second (cheap, does not activate or repaint).

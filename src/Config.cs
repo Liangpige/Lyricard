@@ -76,6 +76,39 @@ namespace Amc
         /// <summary>Colour of the bottom transport buttons ("" = built-in white).</summary>
         public string ControlsColor = "#FFC9CCD2";
 
+        // ---- adaptive colours: follow the backdrop ------------------------------------------
+        // The card floats over whatever is behind it, so a single hand-picked white disappears on
+        // a light wallpaper. When one of these switches is on, that module takes its colour from
+        // the light/dark pair below instead; the hand-picked value is left untouched, so turning
+        // the switch back off is lossless.
+        public bool AdaptTitle = false;
+        public bool AdaptArtist = false;
+        public bool AdaptLyric = false;
+        public bool AdaptBar = false;      // progress fill and track together
+        public bool AdaptBtn = false;
+        public bool AdaptBars = false;
+
+        public string TitleLight = "#FF1B1B1F";
+        public string TitleDark = "#FFFFFFFF";
+        public string ArtistLight = "#FF1B1B1F";
+        public string ArtistDark = "#FFFFFFFF";
+        public string LyricLight = "#FF1B1B1F";
+        public string LyricDark = "#FFFFFFFF";
+        public string BarFillLight = "#FF1B1B1F";
+        public string BarFillDark = "#FFFFFFFF";
+        public string BarTrackLight = "#FF1B1B1F";
+        public string BarTrackDark = "#FFFFFFFF";
+        public string ControlsLight = "#FF1B1B1F";
+        public string ControlsDark = "#FFFFFFFF";
+        public string BarsLight = "#FF1B1B1F";
+        public string BarsDark = "#FFFFFFFF";
+
+        /// <summary>True while at least one module follows the backdrop (the sampler is skipped otherwise).</summary>
+        public bool AnyAdaptive
+        {
+            get { return AdaptTitle || AdaptArtist || AdaptLyric || AdaptBar || AdaptBtn || AdaptBars; }
+        }
+
         /// <summary>
         /// Media apps allowed to drive the card (PlayerInfo.Key, or "aumid:..." / "exe:..." for
         /// players outside the built-in list). Empty = legacy behaviour: Apple Music first,
@@ -190,6 +223,19 @@ namespace Amc
             ArtShadow = false;
             TextShadow = false;
             ControlsColor = "#FFC9CCD2";
+            AdaptTitle = false;
+            AdaptArtist = false;
+            AdaptLyric = false;
+            AdaptBar = false;
+            AdaptBtn = false;
+            AdaptBars = false;
+            TitleLight = "#FF1B1B1F"; TitleDark = "#FFFFFFFF";
+            ArtistLight = "#FF1B1B1F"; ArtistDark = "#FFFFFFFF";
+            LyricLight = "#FF1B1B1F"; LyricDark = "#FFFFFFFF";
+            BarFillLight = "#FF1B1B1F"; BarFillDark = "#FFFFFFFF";
+            BarTrackLight = "#FF1B1B1F"; BarTrackDark = "#FFFFFFFF";
+            ControlsLight = "#FF1B1B1F"; ControlsDark = "#FFFFFFFF";
+            BarsLight = "#FF1B1B1F"; BarsDark = "#FFFFFFFF";
             ArtSat = 0.2;
             ArtBlackAlpha = 1.0;
             ArtHiCut = 0.08;
@@ -447,6 +493,26 @@ namespace Amc
                         case "BarsLength": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BarsLength = d; break;
                         case "BarsMaxHeight": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BarsMaxHeight = d; break;
                         case "BarsColor": BarsColor = v; break;
+                        case "AdaptTitle": if (bool.TryParse(v, out b)) AdaptTitle = b; break;
+                        case "AdaptArtist": if (bool.TryParse(v, out b)) AdaptArtist = b; break;
+                        case "AdaptLyric": if (bool.TryParse(v, out b)) AdaptLyric = b; break;
+                        case "AdaptBar": if (bool.TryParse(v, out b)) AdaptBar = b; break;
+                        case "AdaptBtn": if (bool.TryParse(v, out b)) AdaptBtn = b; break;
+                        case "AdaptBars": if (bool.TryParse(v, out b)) AdaptBars = b; break;
+                        case "TitleLight": TitleLight = v; break;
+                        case "TitleDark": TitleDark = v; break;
+                        case "ArtistLight": ArtistLight = v; break;
+                        case "ArtistDark": ArtistDark = v; break;
+                        case "LyricLight": LyricLight = v; break;
+                        case "LyricDark": LyricDark = v; break;
+                        case "BarFillLight": BarFillLight = v; break;
+                        case "BarFillDark": BarFillDark = v; break;
+                        case "BarTrackLight": BarTrackLight = v; break;
+                        case "BarTrackDark": BarTrackDark = v; break;
+                        case "ControlsLight": ControlsLight = v; break;
+                        case "ControlsDark": ControlsDark = v; break;
+                        case "BarsLight": BarsLight = v; break;
+                        case "BarsDark": BarsDark = v; break;
                 case "BarThickness": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BarThickness = d; break;
                         case "BarScale": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BarScale = d; break;
                         case "BarColor": BarColor = v; break;
@@ -482,6 +548,26 @@ namespace Amc
             l.Add("ArtShadow=" + ArtShadow);
             l.Add("TextShadow=" + TextShadow);
             l.Add("ControlsColor=" + ControlsColor);
+            l.Add("AdaptTitle=" + AdaptTitle);
+            l.Add("AdaptArtist=" + AdaptArtist);
+            l.Add("AdaptLyric=" + AdaptLyric);
+            l.Add("AdaptBar=" + AdaptBar);
+            l.Add("AdaptBtn=" + AdaptBtn);
+            l.Add("AdaptBars=" + AdaptBars);
+            l.Add("TitleLight=" + TitleLight);
+            l.Add("TitleDark=" + TitleDark);
+            l.Add("ArtistLight=" + ArtistLight);
+            l.Add("ArtistDark=" + ArtistDark);
+            l.Add("LyricLight=" + LyricLight);
+            l.Add("LyricDark=" + LyricDark);
+            l.Add("BarFillLight=" + BarFillLight);
+            l.Add("BarFillDark=" + BarFillDark);
+            l.Add("BarTrackLight=" + BarTrackLight);
+            l.Add("BarTrackDark=" + BarTrackDark);
+            l.Add("ControlsLight=" + ControlsLight);
+            l.Add("ControlsDark=" + ControlsDark);
+            l.Add("BarsLight=" + BarsLight);
+            l.Add("BarsDark=" + BarsDark);
             l.Add("TitleScale=" + TitleScale.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("ArtistScale=" + ArtistScale.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("LyricScale=" + LyricScale.ToString("0.###", CultureInfo.InvariantCulture));
@@ -598,6 +684,26 @@ namespace Amc
                 sb.AppendLine("ArtShadow=" + ArtShadow);
                 sb.AppendLine("TextShadow=" + TextShadow);
                 sb.AppendLine("ControlsColor=" + ControlsColor);
+                sb.AppendLine("AdaptTitle=" + AdaptTitle);
+                sb.AppendLine("AdaptArtist=" + AdaptArtist);
+                sb.AppendLine("AdaptLyric=" + AdaptLyric);
+                sb.AppendLine("AdaptBar=" + AdaptBar);
+                sb.AppendLine("AdaptBtn=" + AdaptBtn);
+                sb.AppendLine("AdaptBars=" + AdaptBars);
+                sb.AppendLine("TitleLight=" + TitleLight);
+                sb.AppendLine("TitleDark=" + TitleDark);
+                sb.AppendLine("ArtistLight=" + ArtistLight);
+                sb.AppendLine("ArtistDark=" + ArtistDark);
+                sb.AppendLine("LyricLight=" + LyricLight);
+                sb.AppendLine("LyricDark=" + LyricDark);
+                sb.AppendLine("BarFillLight=" + BarFillLight);
+                sb.AppendLine("BarFillDark=" + BarFillDark);
+                sb.AppendLine("BarTrackLight=" + BarTrackLight);
+                sb.AppendLine("BarTrackDark=" + BarTrackDark);
+                sb.AppendLine("ControlsLight=" + ControlsLight);
+                sb.AppendLine("ControlsDark=" + ControlsDark);
+                sb.AppendLine("BarsLight=" + BarsLight);
+                sb.AppendLine("BarsDark=" + BarsDark);
                 sb.AppendLine("Lang=" + (Lang == 1 ? "zh" : Lang == 2 ? "en" : "auto"));
                 // Only persist the key when the user has actually made a choice. Writing an empty
                 // list would read back as "configured, nobody bound", permanently killing the card.

@@ -270,6 +270,14 @@ namespace Amc
             Both("lbl.artistColor", "作者颜色", "Artist colour");
             Both("lbl.lyricSize", "歌词字号", "Lyrics size");
             Both("lbl.lyricWeight", "歌词粗细", "Lyrics weight");
+            Both("lbl.adapt", "背景明暗变化时颜色变化", "Colours follow the backdrop");
+            Both("lbl.adaptFollow", "跟随背景明暗", "Follow the backdrop");
+            Both("lbl.adaptLight", "亮背景时颜色", "On a light backdrop");
+            Both("lbl.adaptDark", "暗背景时颜色", "On a dark backdrop");
+            Both("lbl.adaptFillLight", "填充条 · 亮背景", "Fill on light");
+            Both("lbl.adaptFillDark", "填充条 · 暗背景", "Fill on dark");
+            Both("lbl.adaptTrackLight", "轨道条 · 亮背景", "Track on light");
+            Both("lbl.adaptTrackDark", "轨道条 · 暗背景", "Track on dark");
             Both("lbl.lyricColor", "歌词颜色", "Lyrics colour");
 
             Both("lbl.barLength", "进度条长度", "Bar length");
