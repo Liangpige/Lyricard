@@ -2204,7 +2204,7 @@ namespace Amc
             var ctItems = new System.Collections.Generic.List<MenuItem>();
             Action<string, string> addCt = delegate(string mode, string label)
             {
-                var mi = new MenuItem { Header = label, IsCheckable = true, IsChecked = _cfg.ClickThroughMode == mode };
+                var mi = new MenuItem { Header = label, IsCheckable = true, IsChecked = _cfg.ClickThroughMode == mode, Tag = mode };
                 string m2 = mode;
                 mi.Click += delegate { SetClickThrough(m2); foreach (var x in ctItems) x.IsChecked = (x == mi); };
                 ctItems.Add(mi);
@@ -2225,7 +2225,11 @@ namespace Amc
                 // While the menu is open the 1.5s topmost re-check must stand down, otherwise
                 // it lifts the card above the menu's own popup window.
                 _menuOpen = true;
-                foreach (var x in ctItems) { }
+                // The menu is built once per process (BuildMenu runs at construction and on a
+                // language change), so re-sync the tick marks from the live config - otherwise the
+                // tick stays where the last click put it even after the tray or the settings page
+                // changed the mode (2026-11-29).
+                foreach (var x in ctItems) x.IsChecked = string.Equals((string)x.Tag, _cfg.ClickThroughMode, StringComparison.Ordinal);
                 // Measure the menu live inside the predicate: at Opened time the popup has not
                 // been laid out yet (ActualWidth is the 208px MinWidth), so a rect captured once
                 // would mark every click as "outside" and the hook would swallow it - menu items
