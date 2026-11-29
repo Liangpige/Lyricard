@@ -33,6 +33,9 @@ namespace Amc
         public const double WinW = 800;
         public const double WinH = 540;
         const double NavH = 58;
+        // Small and quiet, the way the harness window rounds itself; big enough to read at
+        // 125% scaling but nowhere near the card's 18.
+        const double CornerR = 10;
 
         // Monochrome ramp: window, nav strip, hairline, then three text steps.
         static readonly Color Bg = Color.FromRgb(14, 14, 16);
@@ -74,7 +77,10 @@ namespace Amc
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
-            Background = new SolidColorBrush(Bg);
+            // The panel draws its own rounded corners, so the window itself must be
+            // see-through; a layered window also means the corners get antialiased.
+            AllowsTransparency = true;
+            Background = Brushes.Transparent;
             ShowInTaskbar = true;
             UseLayoutRounding = true;
             try { Icon = AppIcon(); } catch (Exception ex) { LyricsService.Log("thin scrollbar skipped: " + ex.Message); }
@@ -85,6 +91,7 @@ namespace Amc
 
             Content = BuildUi();
             SetPage("home");
+
 
             PreviewKeyDown += delegate(object s, KeyEventArgs e)
             {
@@ -638,10 +645,22 @@ namespace Amc
             root.Children.Add(columns);
             _scroll = body;
 
+            // Rounded chrome: the frame paints the panel and the hairline, the content is clipped
+            // to the same radius so the nav strip cannot square the corners off again.
+            var clip = new RectangleGeometry();
+            root.Clip = clip;
+            root.SizeChanged += delegate
+            {
+                clip.Rect = new Rect(0, 0, root.ActualWidth, root.ActualHeight);
+                clip.RadiusX = clip.RadiusY = CornerR - 1;
+            };
+
             return new Border
             {
+                Background = new SolidColorBrush(Bg),
                 BorderBrush = new SolidColorBrush(Hair),
                 BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(CornerR),
                 Child = root
             };
         }
