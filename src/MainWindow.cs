@@ -460,7 +460,7 @@ namespace Amc
 
         /// <summary>Nine quick swatches plus a "…" that opens the full colour library
         /// (see ColorLibraryWindow) for anything the quick row does not cover.</summary>
-        UIElement ColorRow(string label, string current, Action<string> apply)
+        FrameworkElement ColorRow(string label, string current, Action<string> apply)
         {
             string sel0 = current ?? "";
             Color here;
