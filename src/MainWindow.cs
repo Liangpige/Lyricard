@@ -471,11 +471,32 @@ namespace Amc
                 Color one;
                 if (TryHex(Swatches[i], out one)) palette.Add(one);
             }
-            WrapPanel dots = UiKit.ColorSwatches(_kit, picked, palette.ToArray(),
-                delegate(Color c) { apply("#" + c.ToString().Substring(3)); },
-                delegate { apply(""); },
-                delegate { ColorLibraryWindow.Open(label, sel0, delegate(string v) { apply(v ?? ""); }); });
+            WrapPanel dots = null;
+            dots = UiKit.ColorSwatches(_kit, picked, palette.ToArray(),
+                delegate(Color c) { string hex = "#" + c.ToString().Substring(3); apply(hex); PaintSwatches(dots, hex); },
+                delegate { apply(""); PaintSwatches(dots, ""); },
+                delegate { ColorLibraryWindow.Open(label, sel0, delegate(string v) { apply(v ?? ""); PaintSwatches(dots, v ?? ""); }); });
             return Row(label, dots);
+        }
+
+        /// <summary>
+        /// Moves the selected ring without rebuilding the page: the row is built once per render, so
+        /// a pick that only writes the config would leave the ring on the old dot until the next
+        /// rebuild (切页 / 改语言 / 其它触发 RebuildAll 的操作)。
+        /// </summary>
+        void PaintSwatches(WrapPanel row, string value)
+        {
+            if (row == null) return;
+            Color want = Colors.Transparent;
+            bool has = value != null && value.Length > 0 && TryHex(value, out want);
+            foreach (UIElement el in row.Children)
+            {
+                Border dot = el as Border;
+                if (dot == null || !(dot.Tag is Color)) continue;
+                bool on = has && ((Color)dot.Tag) == want;
+                dot.BorderThickness = new Thickness(on ? 2 : 0);
+                dot.BorderBrush = on ? _kit.Brush(TextMain) : null;
+            }
         }
 
         /// <summary>− value + stepper; every look value in this app uses the same one.</summary>
