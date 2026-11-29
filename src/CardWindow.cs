@@ -2195,7 +2195,12 @@ namespace Amc
             m.Items.Add(Item(Strings.T("menu.lyricEarly"), delegate { NudgeOffset(0.1); }));
             m.Items.Add(Item(Strings.T("menu.lyricLate"), delegate { NudgeOffset(-0.1); }));
             m.Items.Add(new Separator());
-            var passItem = new MenuItem { Header = Strings.T("menu.clickthrough") };
+            // MenuTheme swaps in its own MenuItem template and that template has no submenu popup,
+            // so a nested MenuItem can never open (2026-11-29: 交互穿透 was unreachable from the
+            // card while the tray and the settings page worked). Keep this group flat: one greyed
+            // header row plus three checkable rows, all direct children of the menu.
+            var ctHead = new MenuItem { Header = Strings.T("menu.clickthrough"), IsEnabled = false };
+            m.Items.Add(ctHead);
             var ctItems = new System.Collections.Generic.List<MenuItem>();
             Action<string, string> addCt = delegate(string mode, string label)
             {
@@ -2203,12 +2208,11 @@ namespace Amc
                 string m2 = mode;
                 mi.Click += delegate { SetClickThrough(m2); foreach (var x in ctItems) x.IsChecked = (x == mi); };
                 ctItems.Add(mi);
-                passItem.Items.Add(mi);
+                m.Items.Add(mi);
             };
             addCt("off", Strings.T("ct.off"));
             addCt("full", Strings.T("ct.full"));
             addCt("transport", Strings.T("ct.transport"));
-            m.Items.Add(passItem);
             m.Items.Add(new Separator());
             m.Items.Add(Item(Strings.T("menu.close"), delegate { Quit(); }));
             m.Items.Add(new Separator());
