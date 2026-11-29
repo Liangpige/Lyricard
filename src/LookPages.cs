@@ -410,6 +410,8 @@ namespace Amc
             // 封面形状 moved to the board (the place where you watch the disc turn into a sleeve).
             box.Children.Add(Row(Strings.T("lbl.spin"), Toggle(_cfg.ArtSpin, delegate(bool v)
             { _card.SetArtSpin(v); _cfg.Save(); })));
+            box.Children.Add(Row(Strings.T("lbl.artBlur"), Stepper(_cfg.ArtBlur, 0, 40, 2, "0", delegate(double v)
+            { _cfg.ArtBlur = v; _card.RefreshArt(); _cfg.Save(); })));
             if (_cfg.ArtTint)
                 box.Children.Add(Label(Strings.T("artSat.off"), 11.5, TextDim, FontWeights.Normal));
             else

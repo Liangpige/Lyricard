@@ -298,6 +298,7 @@ namespace Amc
             Both("lbl.opacity", "整体不透明度", "Opacity");
             Both("lbl.controlsColor", "下方按钮颜色", "Button colour");
             Both("lbl.clearBg", "透明背景（只留文字）", "Transparent background");
+            Both("lbl.artBlur", "封面模糊", "Cover blur");
             Both("lbl.spin", "封面旋转", "Spin artwork");
 
             Both("lbl.autostart", "开机自启", "Start with Windows");

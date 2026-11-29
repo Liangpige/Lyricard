@@ -62,6 +62,8 @@ namespace Amc
         // Cover treatment: saturation kept (0..1) and the lowest opacity that the
         // darkest pixels of the cover may fall to (0..1). 1.0 / 1.0 = untouched.
         public double ArtSat = 0.2;
+        /// <summary>Gaussian blur radius on the sleeve, in pixels. 0 turns it off.</summary>
+        public double ArtBlur = 0.0;
         public double ArtBlackAlpha = 1.0;
         public double ArtHiCut = 0.08;
         public bool ArtSpin = true;
@@ -237,6 +239,7 @@ namespace Amc
             ControlsLight = "#FF1B1B1F"; ControlsDark = "#FFFFFFFF";
             BarsLight = "#FF1B1B1F"; BarsDark = "#FFFFFFFF";
             ArtSat = 0.2;
+            ArtBlur = 0.0;
             ArtBlackAlpha = 1.0;
             ArtHiCut = 0.08;
             TitleScale = 1.0;
@@ -460,6 +463,7 @@ namespace Amc
                             break;
                         case "ClearBg": if (bool.TryParse(v, out b)) ClearBg = b; break;
                         case "ArtSat": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtSat = d; break;
+                        case "ArtBlur": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtBlur = d; break;
                         case "ArtBlackAlpha": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtBlackAlpha = d; break;
                         case "ArtHiCut": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtHiCut = d; break;
                         case "ArtSpin": if (bool.TryParse(v, out b)) ArtSpin = b; break;
@@ -541,6 +545,7 @@ namespace Amc
             l.Add("Opacity=" + Opacity.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("ClearBg=" + ClearBg);
             l.Add("ArtSat=" + ArtSat.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("ArtBlur=" + ArtBlur.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("ArtBlackAlpha=" + ArtBlackAlpha.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("ArtHiCut=" + ArtHiCut.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("ArtSpin=" + ArtSpin);
@@ -627,6 +632,7 @@ namespace Amc
             Scale = Clamp(Scale, 0.55, 2.2);
             Opacity = Clamp(Opacity, 0.25, 1.0);
             ArtSat = Clamp(ArtSat, 0.0, 1.0);
+            ArtBlur = Clamp(ArtBlur, 0.0, 40.0);
             ArtBlackAlpha = Clamp(ArtBlackAlpha, 0.0, 1.0);
             ArtHiCut = Clamp(ArtHiCut, 0.0, 0.6);
             TitleScale = Clamp(TitleScale, 0.60, 1.60);
@@ -677,6 +683,7 @@ namespace Amc
                 sb.AppendLine("ListenAll=" + ListenAll);
                 sb.AppendLine("ClearBg=" + ClearBg);
                 sb.AppendLine("ArtSat=" + ArtSat.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("ArtBlur=" + ArtBlur.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("ArtBlackAlpha=" + ArtBlackAlpha.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("ArtHiCut=" + ArtHiCut.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("ArtSpin=" + ArtSpin);

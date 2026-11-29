@@ -1368,6 +1368,31 @@ namespace Amc
             }
         }
 
+        /// <summary>
+        /// Gaussian blur baked into the cover bitmap, not an effect on the ellipse: an element-level
+        /// BlurEffect softens the disc's own edge, and the ring around it then frames a faded blob.
+        /// Blurring the pixels keeps the sleeve's silhouette (and the ring) exactly as it was.
+        /// The image is tiled 3x3 while blurring so the rim does not fade into transparency.
+        /// </summary>
+        static BitmapSource BlurImage(BitmapSource src, double radius)
+        {
+            int w = src.PixelWidth, h = src.PixelHeight;
+            int m = (int)Math.Ceiling(radius * 3.0);
+            var dv = new DrawingVisual();
+            dv.Effect = new BlurEffect { Radius = radius, KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Quality };
+            using (DrawingContext dc = dv.RenderOpen())
+            {
+                for (int y = -1; y <= 1; y++)
+                    for (int x = -1; x <= 1; x++)
+                        dc.DrawImage(src, new Rect(m + x * w, m + y * h, w, h));
+            }
+            var rtb = new RenderTargetBitmap(w + m * 2, h + m * 2, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(dv);
+            var crop = new CroppedBitmap(rtb, new Int32Rect(m, m, w, h));
+            crop.Freeze();
+            return crop;
+        }
+
         // ---------------- media buttons ----------------
 
         /// <summary>Transport-button colour: user-picked, otherwise the built-in white.</summary>
@@ -3589,6 +3614,7 @@ namespace Amc
                     if (ParseHex(_cfg.ArtTintLight, out cl)) { tune.TintLightR = cl.R; tune.TintLightG = cl.G; tune.TintLightB = cl.B; }
                     shown = FadeArt(bi, tune);
                 }
+                if (_cfg.ArtBlur > 0.01) shown = BlurImage(shown, _cfg.ArtBlur);
 
                 LyricsService.Log("art apply " + bytes.Length + " bytes");
                 var brush = new ImageBrush(shown) { Stretch = Stretch.UniformToFill };
