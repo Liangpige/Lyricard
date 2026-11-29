@@ -105,6 +105,14 @@ namespace Amc
         public int TitleWeight = 600;
         public int ArtistWeight = 400;
         public int LyricWeight = 400;
+        // Stroke: 0 width turns it off. Three independent sets so text, icons and shapes can
+        // carry their own outline colour and weight.
+        public string TextStrokeColor = "#FF000000";
+        public double TextStrokeWidth = 0.0;
+        public string IconStrokeColor = "#FF000000";
+        public double IconStrokeWidth = 0.0;
+        public string ShapeStrokeColor = "#FF000000";
+        public double ShapeStrokeWidth = 0.0;
         public string TitleColor = "";
         public string ArtistColor = "";
         public string LyricColor = "";
@@ -199,6 +207,12 @@ namespace Amc
             TitleWeight = 600;
             ArtistWeight = 400;
             LyricWeight = 400;
+            TextStrokeColor = "#FF000000";
+            TextStrokeWidth = 0.0;
+            IconStrokeColor = "#FF000000";
+            IconStrokeWidth = 0.0;
+            ShapeStrokeColor = "#FF000000";
+            ShapeStrokeWidth = 0.0;
             TitleColor = "";
             ArtistColor = "";
             LyricColor = "";
@@ -435,6 +449,12 @@ namespace Amc
                         case "TitleWeight": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) TitleWeight = n; break;
                         case "ArtistWeight": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) ArtistWeight = n; break;
                         case "LyricWeight": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) LyricWeight = n; break;
+                        case "TextStrokeColor": TextStrokeColor = v; break;
+                        case "TextStrokeWidth": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) TextStrokeWidth = d; break;
+                        case "IconStrokeColor": IconStrokeColor = v; break;
+                        case "IconStrokeWidth": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) IconStrokeWidth = d; break;
+                        case "ShapeStrokeColor": ShapeStrokeColor = v; break;
+                        case "ShapeStrokeWidth": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ShapeStrokeWidth = d; break;
                         case "ArtistScale": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtistScale = d; break;
                         case "LyricScale": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) LyricScale = d; break;
                         case "TitleColor": TitleColor = v; break;
@@ -488,6 +508,12 @@ namespace Amc
             l.Add("TitleWeight=" + TitleWeight.ToString(CultureInfo.InvariantCulture));
             l.Add("ArtistWeight=" + ArtistWeight.ToString(CultureInfo.InvariantCulture));
             l.Add("LyricWeight=" + LyricWeight.ToString(CultureInfo.InvariantCulture));
+            l.Add("TextStrokeColor=" + TextStrokeColor);
+            l.Add("TextStrokeWidth=" + TextStrokeWidth.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("IconStrokeColor=" + IconStrokeColor);
+            l.Add("IconStrokeWidth=" + IconStrokeWidth.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("ShapeStrokeColor=" + ShapeStrokeColor);
+            l.Add("ShapeStrokeWidth=" + ShapeStrokeWidth.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("TitleColor=" + TitleColor);
             l.Add("ArtistColor=" + ArtistColor);
             l.Add("LyricColor=" + LyricColor);
@@ -549,6 +575,9 @@ namespace Amc
             TitleWeight = ClampWeight(TitleWeight);
             ArtistWeight = ClampWeight(ArtistWeight);
             LyricWeight = ClampWeight(LyricWeight);
+            TextStrokeWidth = ClampStroke(TextStrokeWidth);
+            IconStrokeWidth = ClampStroke(IconStrokeWidth);
+            ShapeStrokeWidth = ClampStroke(ShapeStrokeWidth);
             BarThickness = Clamp(BarThickness, 2.0, 8.0);
             BarScale = Clamp(BarScale, 0.5, 3.0);
             ArtSize = Clamp(ArtSize, 56.0, 160.0);
@@ -556,6 +585,15 @@ namespace Amc
         }
 
         /// <summary>Font weight lives on a five step ladder; anything else folds onto it.</summary>
+        static double ClampStroke(double w)
+        {
+            // quarter pixel steps: 0.25 is the finest line WPF can draw without shimmering
+            if (double.IsNaN(w)) return 0.0;
+            if (w <= 0.12) return 0.0;
+            if (w >= 2.0) return 2.0;
+            return Math.Round(w * 4.0) / 4.0;
+        }
+
         static int ClampWeight(int w)
         {
             if (w <= 300) return 300;
@@ -609,6 +647,12 @@ namespace Amc
                 sb.AppendLine("TitleWeight=" + TitleWeight.ToString(CultureInfo.InvariantCulture));
                 sb.AppendLine("ArtistWeight=" + ArtistWeight.ToString(CultureInfo.InvariantCulture));
                 sb.AppendLine("LyricWeight=" + LyricWeight.ToString(CultureInfo.InvariantCulture));
+                sb.AppendLine("TextStrokeColor=" + TextStrokeColor);
+                sb.AppendLine("TextStrokeWidth=" + TextStrokeWidth.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("IconStrokeColor=" + IconStrokeColor);
+                sb.AppendLine("IconStrokeWidth=" + IconStrokeWidth.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("ShapeStrokeColor=" + ShapeStrokeColor);
+                sb.AppendLine("ShapeStrokeWidth=" + ShapeStrokeWidth.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("TitleColor=" + TitleColor);
                 sb.AppendLine("ArtistColor=" + ArtistColor);
                 sb.AppendLine("LyricColor=" + LyricColor);
