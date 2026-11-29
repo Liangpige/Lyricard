@@ -66,14 +66,29 @@ namespace Amc
         {
             if (width <= 0 || height <= 0) return -1.0;
 
+            // Clip in device pixels: the rectangle arrives from PointToScreen, which is already in
+            // device pixels for this per-monitor-aware process. SystemParameters returns DIPs, so
+            // using it here shrank the screen to 2560/scale and every card past that point (the
+            // right half on a 150% display) measured nothing at all and stayed in the dark palette.
             int x = left - Ring, y = top - Ring;
             int w = width + Ring * 2, h = height + Ring * 2;
-            int vsLeft = (int)SystemParameters.VirtualScreenLeft;
-            int vsTop = (int)SystemParameters.VirtualScreenTop;
-            int x0 = Math.Max(x, vsLeft);
-            int y0 = Math.Max(y, vsTop);
-            int x1 = Math.Min(x + w, vsLeft + (int)SystemParameters.VirtualScreenWidth);
-            int y1 = Math.Min(y + h, vsTop + (int)SystemParameters.VirtualScreenHeight);
+            int vsLeft = GetSystemMetrics(SM_XVIRTUALSCREEN);
+            int vsTop = GetSystemMetrics(SM_YVIRTUALSCREEN);
+            int vsW = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+            int vsH = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+            int x0, y0, x1, y1;
+            if (vsW > 0 && vsH > 0)
+            {
+                x0 = Math.Max(x, vsLeft);
+                y0 = Math.Max(y, vsTop);
+                x1 = Math.Min(x + w, vsLeft + vsW);
+                y1 = Math.Min(y + h, vsTop + vsH);
+            }
+            else
+            {
+                // No metrics (a session without a desktop): trust the rectangle the caller handed us.
+                x0 = x; y0 = y; x1 = x + w; y1 = y + h;
+            }
             int cw = x1 - x0, ch = y1 - y0;
             if (cw <= 0 || ch <= 0) return -1.0;
 
@@ -125,6 +140,15 @@ namespace Amc
             sum += (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0;
             count++;
         }
+
+        // The virtual screen in physical pixels. Deliberately not SystemParameters.*: those are
+        // device-independent units, which disagree with PointToScreen as soon as the display is
+        // scaled (see the note in Measure).
+        [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
+        const int SM_XVIRTUALSCREEN = 76;
+        const int SM_YVIRTUALSCREEN = 77;
+        const int SM_CXVIRTUALSCREEN = 78;
+        const int SM_CYVIRTUALSCREEN = 79;
 
         const int Step = 2;   // every other pixel: 4x less work, the average does not notice
 
