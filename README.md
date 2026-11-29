@@ -5,7 +5,7 @@
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](#快速使用)
-[![Version](https://img.shields.io/badge/version-v0.4.0-blue.svg)](https://github.com/Liangpige/Lyricard/releases/tag/v0.4.0)
+[![Version](https://img.shields.io/badge/version-v0.4.1-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-success.svg)](#自己编译)
 
 ![](docs/card.png)
@@ -43,16 +43,28 @@ v0.3 起，卡片的版式不再是写死的，而是**一份可编辑的模板*
 | --- | --- |
 | 画板 | 模块几何、长度上限、封面大小、进度条长度、按钮大小、频谱尺寸、封面样式 |
 | 卡片 | 整体缩放、整体不透明度、透明背景、文字阴影 |
-| 文字 | 歌名 / 艺人 / 歌词各自：字号、颜色、对齐（居左/居中/居右）；歌名另有「歌名与艺人同框」 |
+| 文字 | 歌名 / 艺人 / 歌词各自：字号、**粗细（细/常规/中等/半粗/粗五档）**、颜色、对齐（居左/居中/居右）；歌名另有「歌名与艺人同框」 |
 | 进度条 | 粗细、轨道色、填充色 |
 | 按钮 | 下方按钮颜色（空 = 白色） |
 | 封面 | 旋转（仅圆形）、饱和度、高光压制、亮度、对比度、色温、色相、暗角、双色调（暗部色 + 高光色 + 混合）、48 色调色板 |
 | 律动条 | 条数、线条粗细、上升/回落速度、颜色 |
+| 背景明暗 | 歌名/艺人/歌词/进度条/按钮/频谱各自：跟随背景明暗 + 亮背景色 + 暗背景色（进度条另有轨道色）；开着时本页手选颜色变灰 |
 | 预设 | 保存/套用/删除/恢复默认，最多 10 套 |
 
 **颜色各管各的**：按钮颜色不再跟着歌词色走，律动条颜色也不再跟着进度条走 —— 空就是白色，点了哪个色就只有那一行变。
 
 **预设保存的是整套状态**：外观键 + 模板（base64 内嵌在预设行里）。套用会写回 `layout.ini` 并刷新卡片与画板，不只是换个颜色。
+
+### 背景明暗：颜色跟着桌面走
+
+壁纸忽明忽暗时，白字会糊、深字会闷。六个外观页（歌名 / 艺人 / 歌词 / 进度条 / 按钮 / 频谱）各有一张「背景明暗变化时颜色变化」卡：
+
+- 一个**跟随背景明暗**开关 + **亮背景时颜色** + **暗背景时颜色**；进度条多两格（填充条、轨道条各一组亮/暗）。
+- 检测的是**卡片外圈 6 px 的真实像素**（不是读壁纸文件）—— 卡片是分层透明窗口，问不到「我背后是什么」；外圈是用户真正看到的画面，壁纸和窗口都能感知。
+- 亮度按 sRGB 加权算，0.55 / 0.47 双阈值（回差，避免渐变边界来回抖）；每秒采样 **10 次**，只在卡片可见时采；移动或改尺寸会立刻重采。
+- 单次采样约 **5.5 ms**（一次屏幕抓取 + 只统计卡片外的像素），卡片可见时约占单核 5%。
+- 开关打开时，本页那行**手选颜色会变灰且点不动**；关掉马上恢复，手选的颜色值一个都不删。
+- 轨道色留空 = 半透明洗色（暗背景 30% 白 / 亮背景 30% 深灰），这样填充条和轨道永远有明暗差，不会混成一条线。
 
 ### 封面
 
@@ -160,7 +172,8 @@ bash build.sh desktop    # dist + 复制 zip 到桌面
 - **Ten look pages** (v0.4): a left rail splits the Look tab into board / card / title / artist / lyrics / progress / buttons / spectrum / cover / presets; the heading reads "Appearance · Board". The rail fades in row by row and every page switch fades, with no flicker on in-place rebuilds. Unsaved board edits survive the switch (only Apply / Cancel drop them).
 - **Defaults mirror the author's own card**, so a fresh install already looks right: 0.73 scale, no wheel action, cover saturation 0.2 / highlight 0.08, spectrum 300 px wide on 18 px, button colour `#FFC9CCD2`, three built-in presets, and a Reset-defaults button on the Presets page that only touches look values.
 - **Template, not hard-coded layout.** v0.3 moved the card's geometry into `data\layout.ini`. The Look page starts with a sketch pad: every module (cover, title, artist, album, lyrics, progress, controls, spectrum) is a dashed box you can drag; Apply commits it to the card, Cancel reverts the last apply, Refresh re-reads the template. Board and card render at the same scale, and the card grows to fit its content instead of keeping margins.
-- **Per-module controls**: alignment, char-count width caps (the box is the text box, overflow ellipsizes), optional single-line title + artist, per-module font size.
+- **Per-module controls**: alignment, char-count width caps (the box is the text box, overflow ellipsizes), optional single-line title + artist, per-module font size and **weight** (five steps).
+- **Colours follow the backdrop**: six look pages can each switch on a light/dark pair, sampled from a 6 px ring around the card ten times a second (0.55/0.47 hysteresis). While it runs, that page's hand-picked colour row dims out; the values stay. Empty track colour means a 30% wash so the fill never merges into the track.
 - **Presets** store the look *and* the template, so applying one restores the whole card, not just its colours.
 - **Cover treatment**: circle/square, spin (round only), size, saturation, highlight rolloff, brightness, contrast, warmth, hue, vignette, and a duotone ramp (dark stop → light stop, with mix). All of it runs inside the single pass that already happens when the art changes, so it costs nothing per frame.
 - **Spectrum bars** are real: WASAPI loopback → 1024-point FFT → log-spaced bands, with configurable count, thickness, attack, release and colour. If capture is unavailable the row reads silence rather than faking a waveform.
@@ -168,7 +181,7 @@ bash build.sh desktop    # dist + 复制 zip 到桌面
 - **Lyrics** come from QQ Music, NetEase and lrclib in parallel, plus local `.lrc` files; a picker lists candidates with match percentages.
 - **Privacy**: no telemetry, no account, no analytics. The only network calls are lyric lookups and the GitHub Releases API for the updater; the only registry write is the `HKCU\...\Run` autostart entry.
 
-Build: `bash build.sh` (in-box csc, explicit file list), `bash build.sh dist` for a zip. MIT licensed.
+Build: `bash build.sh` (in-box csc, explicit file list; set `LYRICARD_INSTALL` to deploy), `bash build.sh dist` for a zip. MIT licensed.
 
 ## 许可
 

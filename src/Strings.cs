@@ -84,8 +84,8 @@ namespace Amc
             Both("lbl.barsAttack", "上升速度", "Attack");
             Both("lbl.barsRelease", "回落速度", "Release");
             Both("lbl.barsColor", "频谱颜色", "Spectrum colour");
-            Both("app.version", "v0.4.0", "v0.4.0");
-            Both("app.tip", "Lyricard v0.4.0 · 桌面歌词卡片", "Lyricard v0.4.0 · desktop lyric card");
+            Both("app.version", "v0.4.1", "v0.4.1");
+            Both("app.tip", "Lyricard v0.4.1 · 桌面歌词卡片", "Lyricard v0.4.1 · desktop lyric card");
 
             Both("menu.showHide", "显示 / 隐藏", "Show / hide");
             Both("menu.settings", "个性化设置…", "Appearance…");
@@ -155,8 +155,8 @@ namespace Amc
             Both("page.lyr.opendir", "打开数据目录", "Open data folder");
             Both("page.lyr.confirm", "确定要清掉全部歌词缓存吗？下次播放会重新联网取词。", "Clear the whole lyric cache? They will be fetched again on next play.");
             Both("page.about.blurb",
-                 "Lyricard —— 一张浮在桌面上的歌词卡片。版式是模板，画板里拖出你自己的一张；默认跟 Apple Music，也可以同时盯 9 家播放器。",
-                 "Lyricard — a floating lyric card whose layout is a template you drag together. It follows Apple Music by default and can watch any of nine players.");
+                 "Lyricard —— 一张浮在桌面上的歌词卡片。版式是模板，画板里拖出你自己的一张；默认跟 Apple Music，也可以同时盯 10 家播放器。",
+                 "Lyricard — a floating lyric card whose layout is a template you drag together. It follows Apple Music by default and can watch any of ten players.");
             Both("page.about.credits", "第三方：歌词来自 QQ 音乐 / 网易云音乐 / lrclib / 酷狗的公开接口，非官方，仅供个人同步显示；图标自绘；字体使用系统字体。", "Third party: lyrics come from the public QQ Music / NetEase / lrclib / Kugou endpoints — unofficial, for personal display only. Icon drawn in code, system fonts.");
             Both("page.about.shortcuts", "快捷键与入口：托盘双击打开主页面 · 右键卡片出菜单 · Esc 关闭当前面板", "Gestures: double-click the tray icon for this page · right-click the card for its menu · Esc closes the current panel");
             Both("page.about.license", "许可", "License");
