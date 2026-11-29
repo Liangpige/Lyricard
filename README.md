@@ -5,7 +5,7 @@
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](#快速使用)
-[![Version](https://img.shields.io/badge/version-v0.4.3-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
+[![Version](https://img.shields.io/badge/version-v0.4.5-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-success.svg)](#自己编译)
 
 ![](docs/card.png)
@@ -105,6 +105,8 @@ Apple Music（Windows 版）、Spotify、网易云音乐、QQ 音乐、酷狗音
 - 主页可「重新扫描」或「添加其它播放器…」（自己指定 exe 路径），勾选状态存进配置。
 - 浏览器的媒体会话也会被系统登记成「Music」，默认不绑定浏览器（否则看 B 站也会弹卡片）。
 - 读取不稳的播放器（网易云某些版本一次请求要等很久）不会被一两次失败打断：单次读取 1.5 秒超时，失败时沿用**当前播放器**上一次的标题与进度，换播放器才重置。
+- 有的网易云版本整场只上报标题 `Loading`（没有艺人、时长为 0）。这种占位标题会被当成「没有新信息」丢掉，同一播放器沿用上一次真实的歌名，所以卡片不会在播放中途变成 `Loading`。
+- 如果网易云的 SMTC 干脆不可用，设置页顶部有个**「网易云读窗口标题识曲」**开关（默认关）：打开后不再读 SMTC，改读网易云自己的窗口标题（歌名 + 艺人）、靠声音判断播放、时长从播放队列或歌词时间戳推。代价是卡片上的播放/暂停/上下曲按钮失效、封面改走 QQ 音乐联网兜底、时长偶尔不准 —— 所以它只是备选，最佳解仍然是给网易云装个把 SMTC 补充完整的插件。
 
 > **有的播放器要先在它自己的设置里打开 SMTC**，否则 Lyricard 根本收不到它。
 > Apple Music、Spotify、Windows 媒体播放器默认就是开的；**网易云 / QQ 音乐 / 酷狗** 要在各自的
@@ -178,6 +180,7 @@ bash build.sh desktop    # dist + 复制 zip 到桌面
 - **Template, not hard-coded layout.** v0.3 moved the card's geometry into `data\layout.ini`. The Look page starts with a sketch pad: every module (cover, title, artist, album, lyrics, progress, controls, spectrum) is a dashed box you can drag; Apply commits it to the card, Cancel reverts the last apply, Refresh re-reads the template. Board and card render at the same scale, and the card grows to fit its content instead of keeping margins.
 - **Per-module controls**: alignment, char-count width caps (the box is the text box, overflow ellipsizes), optional single-line title + artist, per-module font size and **weight** (five steps).
 - **Colours follow the backdrop**: six look pages can each switch on a light/dark pair, sampled from a 6 px ring around the card ten times a second (0.55/0.47 hysteresis). While it runs, that page's hand-picked colour row dims out; the values stay. Empty track colour means a 30% wash so the fill never merges into the track.
+- **NetEase quirks are handled, not hidden**: some builds report the title `\"Loading\"` for a whole session (no artist, zero duration) — such placeholder titles are dropped and the last real track is kept. If NetEase offers no working metadata at all, a switch at the top of Settings reads the client's own window title instead, taking playing state from its audio and the duration from its queue or the lyric timestamps; it costs the transport buttons and a network-fetched cover, so it is a fallback.
 - **Presets** store the look *and* the template, so applying one restores the whole card, not just its colours.
 - **Cover treatment**: circle/square, spin (round only), size, saturation, highlight rolloff, brightness, contrast, warmth, hue, vignette, and a duotone ramp (dark stop → light stop, with mix). All of it runs inside the single pass that already happens when the art changes, so it costs nothing per frame.
 - **Spectrum bars** are real: WASAPI loopback → 1024-point FFT → log-spaced bands, with configurable count, thickness, attack, release and colour. If capture is unavailable the row reads silence rather than faking a waveform.
