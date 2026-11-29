@@ -385,7 +385,7 @@ namespace Amc
         // palette shared by every colour row: neutral first, then accents
         static readonly string[] Swatches = new string[]
         {
-            "", "#FFFFFFFF", "#FFC9CCD2", "#FF8D939C", "#FF4A4F57",
+            "", "#FFFFFFFF", "#FFC9CCD2", "#FF8D939C", "#FF4A4F57", "#FF1B1B1F",
             "#FFE5484D", "#FFFFB224", "#FF3FB950", "#FF3B82F6"
         };
 
