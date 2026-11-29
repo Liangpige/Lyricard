@@ -119,28 +119,34 @@ namespace Amc
             catch { _meter = null; return false; }
         }
 
-        static int _pidCached;
+        static int[] _pidsCached = new int[0];
         static string _pidName;
         static DateTime _pidAt;
 
-        static int PidOf(string exe)
+        static int[] PidsOf(string exe)
         {
-            if (string.IsNullOrEmpty(exe)) return 0;
+            if (string.IsNullOrEmpty(exe)) return new int[0];
             string name = Path.GetFileNameWithoutExtension(exe);
-            if (string.IsNullOrEmpty(name)) return 0;
+            if (string.IsNullOrEmpty(name)) return new int[0];
             DateTime now = DateTime.Now;
-            if (_pidName == name && (now - _pidAt).TotalMilliseconds < 900) return _pidCached;
-            int pid = 0;
+            if (_pidName == name && (now - _pidAt).TotalMilliseconds < 900) return _pidsCached;
+            int[] pids = new int[0];
             try
             {
+                // Every process that carries the name, not just the first one: NetEase runs the
+                // UI, a renderer and a downloader as separate processes with the same image name,
+                // and the audio session belongs to whichever one opened the device. Matching only
+                // ps[0] made 'is this player audible?' answer false on exactly the machine that
+                // needed it, so the paused-lie override never fired.
                 Process[] ps = Process.GetProcessesByName(name);
-                if (ps.Length > 0) pid = ps[0].Id;
+                pids = new int[ps.Length];
+                for (int i = 0; i < ps.Length; i++) pids[i] = ps[i].Id;
             }
-            catch { pid = 0; }
+            catch { pids = new int[0]; }
             _pidName = name;
-            _pidCached = pid;
+            _pidsCached = pids;
             _pidAt = now;
-            return pid;
+            return pids;
         }
 
         /// <summary>
@@ -150,8 +156,8 @@ namespace Amc
         /// </summary>
         public static bool IsProcessAudible(string exe, double threshold)
         {
-            int pid = PidOf(exe);
-            if (pid == 0) return false;
+            int[] pids = PidsOf(exe);
+            if (pids.Length == 0) return false;
             try
             {
                 var en = (IMMDeviceEnumerator)(new MMDeviceEnumerator());
@@ -176,7 +182,9 @@ namespace Amc
                         if (c2 != null) c2.GetProcessId(out spid);
                     }
                     catch { spid = 0; }
-                    if (spid != pid) continue;
+                    bool mine = false;
+                    for (int k = 0; k < pids.Length; k++) if (pids[k] == spid) { mine = true; break; }
+                    if (!mine) continue;
                     var meter = ctl as IAudioMeterInformation;
                     if (meter == null) continue;
                     float peak;

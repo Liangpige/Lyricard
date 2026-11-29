@@ -370,9 +370,11 @@ namespace Amc
                         GlobalSystemMediaTransportControlsSession curSess = null;
                         int curScore = int.MinValue;
                         bool curAdvancing = false;
+                        bool curPlaying = false;
                         GlobalSystemMediaTransportControlsSession best = null;
                         int bestScore = int.MinValue;
                         string bestSig = "";
+                        bool bestPlaying = false;
                         GlobalSystemMediaTransportControlsSession second = null;
                         int secondScore = int.MinValue;
 
@@ -381,9 +383,9 @@ namespace Amc
                             var cand = sessions[i];
                             if (!bound(cand.SourceAppUserModelId ?? "")) continue;
                             string sig;
-                            bool advancing;
-                            int score = ScoreSession(cand, out sig, out advancing);
-                            if (sig == _pickSig) { curSess = cand; curScore = score; curAdvancing = advancing; }
+                            bool advancing, playing;
+                            int score = ScoreSession(cand, out sig, out advancing, out playing);
+                            if (sig == _pickSig) { curSess = cand; curScore = score; curAdvancing = advancing; curPlaying = playing; }
                             if (score > bestScore)
                             {
                                 second = best;
@@ -391,6 +393,7 @@ namespace Amc
                                 best = cand;
                                 bestScore = score;
                                 bestSig = sig;
+                                bestPlaying = playing;
                             }
                             else if (score > secondScore)
                             {
@@ -405,7 +408,13 @@ namespace Amc
                         if (best != null && curSess != null && !ReferenceEquals(best, curSess))
                         {
                             bool switchNow = false;
-                            if (!curAdvancing && bestScore >= curScore + 3)
+                            // A session that is actually playing beats one that only carries a
+                            // timeline: NetEase keeps a paused session with yesterday's track
+                            // next to the live one, and the paused one scores 7 while the live
+                            // one scores 8 - never enough for the +3 barrier, so the card sat
+                            // frozen on the paused session (no lyric advance, no spin).
+                            bool promote = !curPlaying && bestPlaying;
+                            if (!curAdvancing && (promote || bestScore >= curScore + 3))
                             {
                                 if (bestSig == _challengerSig) _challengerPolls++;
                                 else { _challengerSig = bestSig; _challengerPolls = 1; }
@@ -577,7 +586,7 @@ namespace Amc
         /// proves playback, and a paused shell that merely remembers the previous track scores low.
         /// Only local calls are used here - the expensive media-properties read stays in Read().
         /// </summary>
-        int ScoreSession(GlobalSystemMediaTransportControlsSession s, out string sig, out bool advancing)
+        int ScoreSession(GlobalSystemMediaTransportControlsSession s, out string sig, out bool advancing, out bool playing)
         {
             TimeSpan start = TimeSpan.Zero, end = TimeSpan.Zero, pos = TimeSpan.Zero;
             try
@@ -595,10 +604,15 @@ namespace Amc
             // (8) whenever both were bound.
             if (hasTl) score += 6;
             if (pos > TimeSpan.Zero) score += 1;
+            playing = false;
             try
             {
                 if (s.GetPlaybackInfo().PlaybackStatus ==
-                    GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing) score += 8;
+                    GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+                {
+                    score += 8;
+                    playing = true;
+                }
             }
             catch { }
             if (hasTl)
