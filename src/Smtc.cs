@@ -26,6 +26,9 @@ namespace Amc
         public string Album = "";
         public TimeSpan Pos;
         public TimeSpan Dur;
+        /// <summary>Where the media timeline starts. Non-zero for streams and a few live sources:
+        /// positions we show are relative to it, and a seek must add it back.</summary>
+        public TimeSpan Start;
         public DateTimeOffset Stamp;          // wall clock of the timeline sample
         public DateTime StampLocal;           // local clock when we received it
         public bool Playing;
@@ -815,6 +818,7 @@ namespace Amc
                 LogStale("timeline", np.Aumid, ex);
             }
             np.Dur = tlEnd > tlStart ? (tlEnd - tlStart) : TimeSpan.Zero;
+            np.Start = tlOk ? tlStart : TimeSpan.Zero;
             // NetEase reports EndTime = 0; its own play queue still knows the real length, and the
             // progress bar has no scale without it.
             if (np.Dur.TotalSeconds < 1 && Players.IsNetEase(np.Aumid))
@@ -833,14 +837,16 @@ namespace Amc
             // A placeholder reading carries no duration either; the last real one still applies.
             if (placeholder && np.Dur.TotalSeconds < 1 && _fbDur.TotalSeconds > 1) np.Dur = _fbDur;
             var nowLocal = DateTime.Now;
-            double reported = tlOk ? tlPos.TotalSeconds : (_anchorValid ? _anchorPos.TotalSeconds : 0.0);
+            // Everything the card shows is relative to the timeline start (normally 0), so a
+            // stream with a non-zero start still lines its bar, lyrics and seek up correctly.
+            double reported = tlOk ? (tlPos - tlStart).TotalSeconds : (_anchorValid ? _anchorPos.TotalSeconds : 0.0);
             bool frozen = false;
             double predicted = 0.0;
             if (!_anchorValid)
             {
                 // start our free-run clock slightly ahead of the truncated value: the app reports
                 // whole seconds, so the true position at that instant is somewhere in [P, P+1).
-                _anchorPos = tlPos + TimeSpan.FromSeconds(0.35);
+                _anchorPos = TimeSpan.FromSeconds(reported + 0.35);
                 _anchorPlaying = np.Playing;
                 _anchorAt = nowLocal;
                 _anchorValid = true;
@@ -851,7 +857,7 @@ namespace Amc
                 // report 0.35 while playing and 0.0 the moment you pause, which used to restart the
                 // bar. Freeze the clock where our own estimate says it is.
                 double est = _anchorPos.TotalSeconds + (_anchorPlaying ? (nowLocal - _anchorAt).TotalSeconds : 0.0);
-                if (est < 0 || est > np.Dur.TotalSeconds + 1.0) est = tlPos.TotalSeconds;
+                if (est < 0 || est > np.Dur.TotalSeconds + 1.0) est = (tlOk ? tlPos - tlStart : tlPos).TotalSeconds;
                 _anchorPos = TimeSpan.FromSeconds(est);
                 _anchorAt = nowLocal;
                 _anchorPlaying = np.Playing;
@@ -889,7 +895,7 @@ namespace Amc
                 {
                     LyricsService.Log("smtc seek-follow reported=" + reported.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
                         + " predicted=" + predicted.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
-                    _anchorPos = tlPos + TimeSpan.FromSeconds(0.35);
+                    _anchorPos = TimeSpan.FromSeconds(reported + 0.35);
                     _anchorAt = nowLocal;
                     _frozenPolls = 0;
                     _lastReported = reported;
@@ -912,7 +918,7 @@ namespace Amc
                     LyricsService.Log("smtc resync seek delta=" + delta.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                         + " reported=" + reported.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
                         + " frozen=" + frozen + " play=" + np.Playing);
-                    _anchorPos = tlPos + TimeSpan.FromSeconds(0.35);
+                    _anchorPos = TimeSpan.FromSeconds(reported + 0.35);
                     _anchorAt = nowLocal;
                 }
                 else if (ad > 2.0 && !Players.IsLaggyTimeline(np.Aumid))
@@ -1280,6 +1286,9 @@ namespace Amc
             if (WindowMode) { LyricsService.Log("transport seek ignored (window mode)"); return; }
             var t = TimeSpan.FromSeconds(seconds);
             if (t < TimeSpan.Zero) t = TimeSpan.Zero;
+            // The card's position is relative to the timeline start; the session wants absolute.
+            var snap = Current;
+            if (snap != null && snap.Has) t += snap.Start;
             long ticks = t.Ticks;
             Transport("seek", _sess, delegate (GlobalSystemMediaTransportControlsSession x)
             {
