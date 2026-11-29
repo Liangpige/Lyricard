@@ -289,14 +289,6 @@ namespace Amc
             Both("lbl.opacity", "整体不透明度", "Opacity");
             Both("lbl.controlsColor", "下方按钮颜色", "Button colour");
             Both("lbl.clearBg", "透明背景（只留文字）", "Transparent background");
-            Both("lbl.stroke", "描边", "Stroke");
-            Both("lbl.textStroke", "文字描边颜色", "Text stroke colour");
-            Both("lbl.textStrokeW", "文字描边粗细", "Text stroke width");
-            Both("lbl.iconStroke", "图标描边颜色", "Icon stroke colour");
-            Both("lbl.iconStrokeW", "图标描边粗细", "Icon stroke width");
-            Both("lbl.shapeStroke", "图形描边颜色", "Shape stroke colour");
-            Both("lbl.shapeStrokeW", "图形描边粗细", "Shape stroke width");
-            Both("lbl.strokeHint", "粗细 0.00 = 关闭；文字 / 图标 / 图形三套各自独立。", "Width 0.00 turns a set off; text, icons and shapes are independent.");
             Both("lbl.spin", "封面旋转", "Spin artwork");
 
             Both("lbl.autostart", "开机自启", "Start with Windows");

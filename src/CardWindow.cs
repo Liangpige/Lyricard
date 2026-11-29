@@ -89,12 +89,6 @@ namespace Amc
         Grid _barRow;
         Border _barTrack;
         Border _barFill;
-        Rectangle _barOutline;      // shape stroke drawn over the whole progress bar
-        Rectangle _cardStroke;      // shape stroke traced on the card rim
-        Ellipse _artRing;           // the 1px ring around a round cover
-        readonly List<TextBlock> _textGhosts = new List<TextBlock>();   // outline copies
-        readonly List<TextBlock> _artistGhosts = new List<TextBlock>(); // the ones living on the canvas
-        string _textGhostSig = "";
         StackPanel _controls;
         double _controlsScale = 1.0;
         FrameworkElement _content;
@@ -403,12 +397,6 @@ namespace Amc
         /// </summary>
         void Render()
         {
-            SyncTextStrokes();
-            RenderCore();
-        }
-
-        void RenderCore()
-        {
             if (_canvas == null || _card == null) return;
             CardConfig model = Model;
             // Character caps live in the template as "may show N characters"; resolve them to a
@@ -623,13 +611,7 @@ namespace Amc
                 // colour edits, so the row kept its old colour until the app was restarted.
                 if (ckey != _barsColorKey)
                 {
-                    Brush rs = StrokeBrush(_cfg.ShapeStrokeColor, _cfg.ShapeStrokeWidth);
-                    for (int i = 0; i < _bars.Length; i++)
-                    {
-                        _bars[i].Fill = new SolidColorBrush(c);
-                        _bars[i].Stroke = rs;
-                        _bars[i].StrokeThickness = rs == null ? 0 : _cfg.ShapeStrokeWidth;
-                    }
+                    for (int i = 0; i < _bars.Length; i++) _bars[i].Fill = new SolidColorBrush(c);
                     _barsColorKey = ckey;
                     LyricsService.Log("bars recolour " + ckey + " -> #" + c.A.ToString("X2") + c.R.ToString("X2") + c.G.ToString("X2") + c.B.ToString("X2"));
                 }
@@ -649,8 +631,6 @@ namespace Amc
             for (int i = 0; i < n; i++)
             {
                 Rectangle q = new Rectangle { Width = bw, Height = 1.0, Fill = new SolidColorBrush(c), RadiusX = bw * 0.35, RadiusY = bw * 0.35 };
-                Brush bs = StrokeBrush(_cfg.ShapeStrokeColor, _cfg.ShapeStrokeWidth);
-                if (bs != null) { q.Stroke = bs; q.StrokeThickness = _cfg.ShapeStrokeWidth; }
                 Canvas.SetLeft(q, i * (bw + gap));
                 Canvas.SetTop(q, r.H - 1.0);
                 _barsHost.Children.Add(q);
@@ -997,201 +977,6 @@ namespace Amc
         /// thickness/colours, artwork size, text margins/alignment, control placement. Called once
         /// after the UI is built and again whenever the settings panel changes something.
         /// </summary>
-        /// <summary>
-        /// Text cannot be stroked by WPF directly, so every text module gets eight invisible-ish
-        /// copies of itself sitting one pixel-step behind in eight directions, painted in the
-        /// stroke colour. The real TextBlock stays on top and keeps its own fill, so what shows
-        /// around the glyphs is a ring of the stroke colour. Copies are rebuilt only when the
-        /// text (or the stroke settings) actually change.
-        /// </summary>
-        void SyncTextStrokes()
-        {
-            double w = _cfg.TextStrokeWidth;
-            Brush sb = StrokeBrush(_cfg.TextStrokeColor, w);
-            if (sb == null || _title == null || _lyric == null)
-            {
-                DropArtistGhosts();
-                _textGhostSig = "";
-                return;
-            }
-
-            string sig = w.ToString("0.###") + "|" + _cfg.TextStrokeColor + "|"
-                       + _runTitle.Text + "\u0001" + _runArtist.Text + "\u0001" + _lyric.Text
-                       + "|" + _cfg.TitleScale + "|" + _cfg.ArtistScale + "|" + _cfg.LyricScale
-                       + "|" + _cfg.TitleWeight + "|" + _cfg.ArtistWeight + "|" + _cfg.LyricWeight;
-            if (sig == _textGhostSig && _textGhosts.Count > 0) return;
-            _textGhostSig = sig;
-
-            _textGhosts.Clear();
-            Panel titlePanel = PanelOf(_hostTitle);
-            Panel lyricPanel = PanelOf(_hostLyric);
-            titlePanel.Children.Clear();
-            lyricPanel.Children.Clear();
-            DropArtistGhosts();
-
-            // 8 directions; the diagonals are pulled in by 1/sqrt(2) so the ring reads even.
-            double[] dx = { 1, -1, 0, 0, 0.7071, -0.7071, 0.7071, -0.7071 };
-            double[] dy = { 0, 0, 1, -1, 0.7071, 0.7071, -0.7071, -0.7071 };
-            // The standalone artist is parented straight to the canvas (see BuildUi), so it has no
-            // panel to host ghosts; they ride on the canvas and copy its coordinates instead.
-            bool looseArtist = _artist != null && _artist.Visibility == Visibility.Visible && _root != null;
-
-            for (int i = 0; i < 8; i++)
-            {
-                TextBlock gt = GhostOf(_title, sb);
-                GhostInlines(gt, _title);
-                gt.RenderTransform = new TranslateTransform(dx[i] * w, dy[i] * w);
-                titlePanel.Children.Add(gt);
-                _textGhosts.Add(gt);
-
-                TextBlock gl = GhostOf(_lyric, sb);
-                gl.Text = _lyric.Text;
-                gl.RenderTransform = new TranslateTransform(dx[i] * w, dy[i] * w);
-                lyricPanel.Children.Add(gl);
-                _textGhosts.Add(gl);
-
-                if (looseArtist)
-                {
-                    TextBlock ga = GhostOf(_artist, sb);
-                    ga.Text = _artist.Text;
-                    ga.Width = _artist.Width;
-                    ga.TextTrimming = TextTrimming.CharacterEllipsis;
-                    ga.RenderTransform = new TranslateTransform(dx[i] * w, dy[i] * w);
-                    Canvas.SetLeft(ga, Canvas.GetLeft(_artist));
-                    Canvas.SetTop(ga, Canvas.GetTop(_artist));
-                    Panel.SetZIndex(ga, -1);
-                    _root.Children.Add(ga);
-                    _artistGhosts.Add(ga);
-                }
-            }
-
-            // the real blocks end up on top of their own ghosts
-            titlePanel.Children.Add(_title);
-            lyricPanel.Children.Add(_lyric);
-        }
-
-        /// <summary>Removes the canvas-bound artist ghosts (the text is about to be rebuilt).</summary>
-        void DropArtistGhosts()
-        {
-            foreach (TextBlock g in _artistGhosts)
-            {
-                if (_root != null) _root.Children.Remove(g);
-            }
-            _artistGhosts.Clear();
-            foreach (TextBlock g in _textGhosts) g.Visibility = Visibility.Collapsed;
-            _textGhosts.Clear();
-        }
-
-        /// <summary>The hosts are typed FrameworkElement; the ghost layer needs the panel view.</summary>
-        static Panel PanelOf(FrameworkElement fe)
-        {
-            Panel p = fe as Panel;
-            if (p == null) throw new InvalidOperationException("text host is not a panel: " + (fe == null ? "null" : fe.GetType().FullName));
-            return p;
-        }
-
-        /// <summary>Same face and alignment as the source, painted in the stroke colour.</summary>
-        TextBlock GhostOf(TextBlock src, Brush stroke)
-        {
-            return new TextBlock
-            {
-                FontFamily = src.FontFamily,
-                FontSize = src.FontSize,
-                FontWeight = src.FontWeight,
-                FontStretch = src.FontStretch,
-                FontStyle = src.FontStyle,
-                Foreground = stroke,
-                TextWrapping = TextWrapping.NoWrap,
-                TextTrimming = TextTrimming.None,
-                TextAlignment = src.TextAlignment,
-                HorizontalAlignment = src.HorizontalAlignment,
-                VerticalAlignment = src.VerticalAlignment,
-                IsHitTestVisible = false,
-                Margin = src.Margin
-            };
-        }
-
-        void GhostInlines(TextBlock ghost, TextBlock src)
-        {
-            foreach (System.Windows.Documents.Inline inl in src.Inlines)
-            {
-                Run r = inl as Run;
-                if (r == null) continue;
-                ghost.Inlines.Add(new Run(r.Text)
-                {
-                    FontSize = r.FontSize,
-                    FontWeight = r.FontWeight,
-                    BaselineAlignment = r.BaselineAlignment
-                });
-            }
-        }
-
-        /// <summary>Null when the width is zero, i.e. that stroke set is off.</summary>
-        Brush StrokeBrush(string hex, double w)
-        {
-            if (w <= 0.001) return null;
-            Color? c = TryHex(hex);
-            return new SolidColorBrush(c.HasValue ? c.Value : Colors.Black);
-        }
-
-        /// <summary>Pushes the shape stroke onto the bar outline, both cover rings and the card rim.</summary>
-        void ApplyStrokes()
-        {
-            double sw = _cfg.ShapeStrokeWidth;
-            Brush sb = StrokeBrush(_cfg.ShapeStrokeColor, sw);
-
-            if (_barOutline != null)
-            {
-                double thick = _cfg.BarThickness;
-                _barOutline.Height = thick;
-                _barOutline.RadiusX = thick / 2.0;
-                _barOutline.RadiusY = thick / 2.0;
-                _barOutline.Stroke = sb;
-                _barOutline.StrokeThickness = sw;
-                _barOutline.Visibility = sb == null ? Visibility.Collapsed : Visibility.Visible;
-            }
-            if (_bars != null)
-            {
-                for (int i = 0; i < _bars.Length; i++)
-                {
-                    _bars[i].Stroke = sb;
-                    _bars[i].StrokeThickness = sb == null ? 0 : sw;
-                }
-            }
-            // The cover ring keeps its faint default when no stroke is set; with a stroke it
-            // becomes the user's line.
-            if (_artRing != null) { _artRing.Stroke = sb == null ? White(0.13) : sb; _artRing.StrokeThickness = sb == null ? 1 : sw; }
-            if (_artSquareRing != null) { _artSquareRing.Stroke = sb == null ? White(0.13) : sb; _artSquareRing.StrokeThickness = sb == null ? 1 : sw; }
-            // The card's built-in 1px rim steps aside while a stroke replaces it (thickness stays
-            // at 1 on the Border: it is a layout property, dropping it would shift the content).
-            if (_card != null && sb != null) _card.BorderBrush = null;
-            SyncCardStroke();
-        }
-
-        /// <summary>Keeps the rim overlay glued to the card, inset by half the stroke so the line
-        /// never clips against the window edge.</summary>
-        void SyncCardStroke()
-        {
-            SyncTextStrokes();
-            if (_cardStroke == null || _card == null) return;
-            double sw = _cfg.ShapeStrokeWidth;
-            Brush sb = StrokeBrush(_cfg.ShapeStrokeColor, sw);
-            if (sb == null)
-            {
-                _cardStroke.Visibility = Visibility.Collapsed;
-                return;
-            }
-            _cardStroke.Stroke = sb;
-            _cardStroke.StrokeThickness = sw;
-            _cardStroke.Width = Math.Max(0.0, _card.ActualWidth - sw);
-            _cardStroke.Height = Math.Max(0.0, _card.ActualHeight - sw);
-            _cardStroke.RadiusX = 18;
-            _cardStroke.RadiusY = 18;
-            _cardStroke.Visibility = Visibility.Visible;
-            Canvas.SetLeft(_cardStroke, sw / 2.0);
-            Canvas.SetTop(_cardStroke, sw / 2.0);
-        }
-
         public void ApplyLook()
         {
             // Colour edits change no geometry, so nothing used to push them through ApplyBars().
@@ -1237,7 +1022,6 @@ namespace Amc
             _barFill.CornerRadius = new CornerRadius(thick / 2.0);
             _barTrack.Background = BarTrackBrush();
             _barFill.Background = BarFillBrush();
-            ApplyStrokes();
 
             if (_buttons != null)
             {
@@ -1305,15 +1089,6 @@ namespace Amc
             _root = root;
             _canvas = root;
             _card.Child = root;
-            _cardStroke = new Rectangle
-            {
-                StrokeThickness = 0,
-                IsHitTestVisible = false,
-                Visibility = Visibility.Collapsed
-            };
-            root.Children.Add(_cardStroke);
-            Panel.SetZIndex(_cardStroke, 1000);
-            _card.SizeChanged += delegate { SyncCardStroke(); };
 
             // --- title + artist on one line: title bold, artist dimmer and smaller ---
             var titleHost = new Grid { ClipToBounds = true };
@@ -1336,9 +1111,6 @@ namespace Amc
             _runArtist = new Run("") { FontSize = 11.5, Foreground = White(0.62), BaselineAlignment = BaselineAlignment.TextBottom };
             _title.Inlines.Add(_runTitle);
             _title.Inlines.Add(_runArtist);
-            // The idle/label path sets text without going through Render, so the ghost layer also
-            // listens to layout: a text change always invalidates the block's own layout.
-            _title.LayoutUpdated += delegate { SyncTextStrokes(); };
             titleHost.Children.Add(_title);
             root.Children.Add(titleHost);
 
@@ -1378,7 +1150,6 @@ namespace Amc
                 Text = "",
                 RenderTransform = new TranslateTransform(0, 0)
             };
-            _lyric.LayoutUpdated += delegate { SyncTextStrokes(); };
             lyricHost.Children.Add(_lyric);
             root.Children.Add(lyricHost);
 
@@ -1404,20 +1175,6 @@ namespace Amc
             _barRow = barGrid;
             barGrid.Children.Add(_barTrack);
             barGrid.Children.Add(_barFill);
-            // Stroke sits on its own layer: painting it as a BorderThickness would eat into the
-            // three pixel bar and leave a hollow tube. The rectangle hugs the bar from outside.
-            _barOutline = new Rectangle
-            {
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                VerticalAlignment = VerticalAlignment.Center,
-                Height = 3,
-                RadiusX = 1.5,
-                RadiusY = 1.5,
-                StrokeThickness = 0,
-                IsHitTestVisible = false,
-                Visibility = Visibility.Collapsed
-            };
-            barGrid.Children.Add(_barOutline);
             barGrid.MouseLeftButtonDown += OnBarClick;
             root.Children.Add(barGrid);
 
@@ -1464,8 +1221,7 @@ namespace Amc
             _artTop.RenderTransformOrigin = new Point(0.5, 0.5);
             _artTop.RenderTransform = _artRotate;
             artGrid.Children.Add(_artTop);
-            _artRing = new Ellipse { Stroke = White(0.13), StrokeThickness = 1, Name = "ring" };
-            artGrid.Children.Add(_artRing);
+            artGrid.Children.Add(new Ellipse { Stroke = White(0.13), StrokeThickness = 1, Name = "ring" });
             // Same layout slot as the disc, so switching shape never moves or resizes the cover.
             // Hit-testable on purpose: the disc catches the press and the card drags with it, so the
             // square has to do the same or pressing the sleeve does nothing.
@@ -1613,8 +1369,6 @@ namespace Amc
                 Fill = GlyphBrush(),
                 IsHitTestVisible = false
             };
-            Brush gs = StrokeBrush(_cfg.IconStrokeColor, _cfg.IconStrokeWidth);
-            if (gs != null) { r.Stroke = gs; r.StrokeThickness = _cfg.IconStrokeWidth; }
             Canvas.SetLeft(r, x);
             Canvas.SetTop(r, y);
             return r;
@@ -1622,13 +1376,12 @@ namespace Amc
 
         Shape GlyphTri(string data)
         {
-            Brush triStroke = StrokeBrush(_cfg.IconStrokeColor, _cfg.IconStrokeWidth);
             var p = new System.Windows.Shapes.Path
             {
                 Data = Geometry.Parse(data),
                 Fill = GlyphBrush(),
-                Stroke = triStroke ?? GlyphBrush(),
-                StrokeThickness = triStroke != null ? _cfg.IconStrokeWidth : 1.5,
+                Stroke = GlyphBrush(),
+                StrokeThickness = 1.5,
                 StrokeLineJoin = PenLineJoin.Round,
                 IsHitTestVisible = false
             };

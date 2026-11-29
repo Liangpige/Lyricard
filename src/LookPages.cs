@@ -189,22 +189,6 @@ namespace Amc
             // the other card-wide switches instead of on one of the text stops.
             box.Children.Add(Row(Strings.T("lbl.textShadow"), Toggle(_cfg.TextShadow, delegate(bool v)
             { _cfg.TextShadow = v; _card.ApplyBackdropNow(); _cfg.Save(); })));
-            // Stroke lives here with the other card-wide switches: three sets (text / icon / shape),
-            // each with a colour and a 0-2px width. The colour and width rows pair up two per line.
-            box.Children.Add(Section(Strings.T("lbl.stroke")));
-            box.Children.Add(Row(Strings.T("lbl.textStroke"), ColorRow("", _cfg.TextStrokeColor, delegate(string v)
-            { _cfg.TextStrokeColor = v; _card.ApplyLook(); _cfg.Save(); })));
-            box.Children.Add(Row(Strings.T("lbl.textStrokeW"), Stepper(_cfg.TextStrokeWidth, 0.0, 2.0, 0.25, "0.00", delegate(double v)
-            { _cfg.TextStrokeWidth = v; _card.ApplyLook(); _cfg.Save(); })));
-            box.Children.Add(Row(Strings.T("lbl.iconStroke"), ColorRow("", _cfg.IconStrokeColor, delegate(string v)
-            { _cfg.IconStrokeColor = v; _card.ApplyLook(); _cfg.Save(); })));
-            box.Children.Add(Row(Strings.T("lbl.iconStrokeW"), Stepper(_cfg.IconStrokeWidth, 0.0, 2.0, 0.25, "0.00", delegate(double v)
-            { _cfg.IconStrokeWidth = v; _card.ApplyLook(); _cfg.Save(); })));
-            box.Children.Add(Row(Strings.T("lbl.shapeStroke"), ColorRow("", _cfg.ShapeStrokeColor, delegate(string v)
-            { _cfg.ShapeStrokeColor = v; _card.ApplyLook(); _cfg.Save(); })));
-            box.Children.Add(Row(Strings.T("lbl.shapeStrokeW"), Stepper(_cfg.ShapeStrokeWidth, 0.0, 2.0, 0.25, "0.00", delegate(double v)
-            { _cfg.ShapeStrokeWidth = v; _card.ApplyLook(); _cfg.Save(); })));
-            box.Children.Add(Hint(Strings.T("lbl.strokeHint")));
         }
 
         /// <summary>歌名: size, alignment, colour, and whether the artist shares its line.</summary>
