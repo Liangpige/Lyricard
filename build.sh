@@ -107,8 +107,9 @@ if [ "${1:-}" = "dist" ] || [ "${1:-}" = "desktop" ]; then
     ZIPW="$(cygpath -w "$ZIP")"
     powershell.exe -NoProfile -Command "Compress-Archive -Path '$OUTW\\*' -DestinationPath '$ZIPW' -Force" 2>&1 | head -3
     ls -l "$ZIP"
-    # The owner wants a fresh package on the Desktop every single time.
-    powershell.exe -NoProfile -Command "\$d=[Environment]::GetFolderPath('Desktop'); \$t=Join-Path \$d '$NAME.zip'; Copy-Item -LiteralPath '$ZIPW' -Destination \$t -Force; if (Test-Path \$t) { Write-Output ('desktop: ' + \$t + ' (' + (Get-Item \$t).Length + ' bytes)') } else { Write-Output 'desktop copy FAILED' }"
+    # The owner wants a fresh package on the Desktop every single time, and the
+    # previous version's zip should not pile up next to it.
+    powershell.exe -NoProfile -Command "\$d=[Environment]::GetFolderPath('Desktop'); \$t=Join-Path \$d '$NAME.zip'; Copy-Item -LiteralPath '$ZIPW' -Destination \$t -Force; Get-ChildItem -LiteralPath \$d -Filter 'Lyricard-v*.zip' -File | Where-Object { \$_.FullName -ne \$t } | Remove-Item -Force; if (Test-Path \$t) { Write-Output ('desktop: ' + \$t + ' (' + (Get-Item \$t).Length + ' bytes)') } else { Write-Output 'desktop copy FAILED' }"
 
   fi
 fi
