@@ -83,6 +83,11 @@ namespace Amc
             // build is a plain executable. It publishes a full SMTC session -- title, artist, album,
             // cover and progress -- since 1.3.x, so it binds like any other player.
             Make("saltplayer", "Salt Player", new string[] { "sakawish", "saltplayer" }, new string[] { "saltplayer.exe" }),
+            // LX Music (洛雪音乐助手) is Electron: its renderer drives navigator.mediaSession
+            // (setActionHandler + MediaMetadata), which Chromium maps onto the Windows SMTC,
+            // so it publishes a real session. The portable build never calls
+            // setAppUserModelId, so the id is either the app name or the exe path -- match both.
+            Make("lxmusic", "LX Music", new string[] { "lx-music", "lxmusic" }, new string[] { "lx-music-desktop.exe" }),
             Make("musicbee", "MusicBee", new string[] { "musicbee" }, new string[] { "musicbee.exe" }),
             Make("wmp", "Windows 媒体播放器", new string[] { "zunemusic", "wmplayer", "media player" }, new string[] { "wmplayer.exe", "music.ui.exe" })
         };
@@ -598,6 +603,23 @@ namespace Amc
             return null;
         }
 
+        /// <summary>True when a process with one of this player's exe names is alive right now.</summary>
+        static bool AnyProcessRunning(PlayerInfo p)
+        {
+            for (int i = 0; i < p.Exes.Length; i++)
+            {
+                string name = p.Exes[i];
+                if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                    name = name.Substring(0, name.Length - 4);
+                try
+                {
+                    if (System.Diagnostics.Process.GetProcessesByName(name).Length > 0) return true;
+                }
+                catch { }
+            }
+            return false;
+        }
+
         /// <summary>
         /// Known players that are installed and/or running, plus any extra session that the
         /// user could bind manually (returned separately so the UI can offer "add other").
@@ -620,6 +642,10 @@ namespace Amc
                 d.Info = p;
                 for (int j = 0; j < p.Exes.Length; j++)
                     if (installed.ContainsKey(p.Exes[j])) { d.Installed = true; break; }
+                // Portable builds (the LX Music green zip is one) never touch the start menu or
+                // App Paths, so a running process is the only trace they leave behind. Treat it
+                // like "running": the row becomes usable as soon as the app is open.
+                if (!d.Installed && !d.Running && AnyProcessRunning(p)) d.Running = true;
                 for (int j = 0; j < running.Count; j++)
                 {
                     if (MatchAumid(running[j]) == p)
