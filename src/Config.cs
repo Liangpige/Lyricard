@@ -40,6 +40,12 @@ namespace Amc
         // Hide the card while a window is fullscreen on its monitor. Off by default: a
         // mis-detection here looks exactly like "the card vanished for no reason".
         public bool HideFullscreen = false;
+
+        /// <summary>
+        /// NetEase fallback: when its SMTC publisher is broken, read the track from the client's
+        /// own window title instead. Off by default; see the settings page for the trade-offs.
+        /// </summary>
+        public bool NetEaseWindowMode = false;
         /// <summary>What a mouse-wheel notch over the card does: scale | volume | off.</summary>
         public string WheelAction = "off";
         // Default off: a fresh copy should never touch somebody else's Run key on first launch.
@@ -416,6 +422,10 @@ namespace Amc
                         case "ClickThrough":
                             if (bool.TryParse(v, out b)) { ClickThrough = b; if (b && ClickThroughMode == "off") ClickThroughMode = "full"; }
                             break;
+                        case "NetEaseWindowMode":
+                            if (bool.TryParse(v, out b)) NetEaseWindowMode = b;
+                            SmtcService.WindowMode = NetEaseWindowMode;
+                            break;
                         case "HideFullscreen":
                             if (bool.TryParse(v, out b)) HideFullscreen = b;
                             break;
@@ -673,6 +683,7 @@ namespace Amc
                 sb.AppendLine("ClickThrough=" + ClickThrough);
                 sb.AppendLine("ClickThroughMode=" + ClickThroughMode);
                 sb.AppendLine("HideFullscreen=" + HideFullscreen);
+                sb.AppendLine("NetEaseWindowMode=" + NetEaseWindowMode);
                 sb.AppendLine("WheelAction=" + WheelAction);
                 sb.AppendLine("AutoStart=" + AutoStart);
                 sb.AppendLine("AutoCheckUpdate=" + AutoCheckUpdate);

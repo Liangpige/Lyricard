@@ -98,6 +98,15 @@ namespace Amc
             Both("page.home.language", "界面语言", "Language");
             Both("page.settings.fullscreen", "全屏时隐藏", "Fullscreen");
             Both("lbl.hideFullscreen", "有窗口全屏时隐藏卡片", "Hide the card when a window is fullscreen");
+            Both("page.settings.nemode", "网易云识曲补偿", "NetEase fallback");
+            Both("lbl.neWindowMode", "网易云读窗口标题识曲", "Read NetEase's window title");
+            Both("ne.hint",
+                "有时网易云 SMTC 不可用（当你的卡片识别不到网易云的播放信息），打开此开关，它会改为读取网易云窗口标题（歌名和艺人）识别歌曲。封面通过 QQ 音乐非官方 API 接口获取，需联网，封面可能跟网易云的不一样。播放/暂停/上一曲/下一曲等卡片按钮失效。时长通过网易云播放队列或歌词时间戳推测，偶尔会出现时长不匹配问题。",
+                "When NetEase's SMTC is unusable (the card shows nothing while it plays), this switch reads the track from NetEase's own window title instead. Artwork comes from an unofficial QQ Music endpoint, so it needs a network and may differ from NetEase's own cover. The card's play/pause/prev/next buttons stop working. Duration is guessed from NetEase's queue or the lyric timestamps, so it can be wrong.");
+            Both("ne.hint2",
+                "十分建议通过给您的网易云安装完善 SMTC 功能的插件（网上有，去搜一下）解决问题。",
+                "Strongly recommended: install a plugin that fixes SMTC for your NetEase client (search online) instead of using this.");
+            Both("ne.hint3", "此功能建议作为备选使用。", "Treat this as a fallback only.");
             Both("page.settings.fullscreen.hint", "前台窗口铺满卡片所在的那块屏幕时，卡片自动收起，退出全屏后自己回来。其它屏幕上的全屏不影响。", "When a fullscreen window covers the monitor the card sits on, the card steps aside and comes back when you leave fullscreen. Fullscreen on another monitor does not count.");
             Both("page.settings.wheel", "卡片滚轮", "Mouse wheel on the card");
             Both("wheel.scale", "缩放卡片", "Scale the card");

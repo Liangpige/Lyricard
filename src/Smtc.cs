@@ -75,6 +75,13 @@ namespace Amc
         public volatile Snapshot Current = new Snapshot();
 
         /// <summary>
+        /// Set from config: take NetEase's track from its own window title instead of SMTC. For
+        /// clients whose SMTC publisher is broken - the trade-offs (no transport control, guessed
+        /// duration, online cover) are spelled out on the settings page.
+        /// </summary>
+        public static bool WindowMode;
+
+        /// <summary>
         /// Set from the config: returns true when this AUMID belongs to a player the user has
         /// bound. Null (or a null config list) keeps the legacy Apple-Music-first behaviour.
         /// </summary>
@@ -229,12 +236,104 @@ namespace Amc
             _stop = true;
         }
 
+        // ---- window-only backend: NetEase's SMTC is unusable on some builds ----------------
+        static string _woTitle, _woArtist;
+        static double _woPos;
+        static double _woDur;
+        static DateTime _woStamp = DateTime.MinValue;
+        static bool _woPlaying;
+        static bool _woLogged;
+
+        /// <summary>
+        /// Builds a snapshot without touching SMTC: the track comes from NetEase's window title,
+        /// "playing" from its audio peak, the position from our own clock, and the duration from
+        /// its play queue (falling back to the last lyric timestamp). Seeking is invisible here, so
+        /// the clock restarts only when the title changes.
+        /// </summary>
+        void PollWindowOnly()
+        {
+            string artist;
+            string title = NetEaseWindowTrack(out artist);
+            DateTime now = DateTime.Now;
+            if (string.IsNullOrEmpty(title))
+            {
+                _woTitle = null;
+                _woStamp = now;
+                if (Current != null && Current.Has) Current = new Snapshot();
+                return;
+            }
+            bool playing = AudioPeak.IsProcessAudible("cloudmusic.exe", 0.010);
+            if (!string.Equals(title, _woTitle, StringComparison.Ordinal) ||
+                !string.Equals(artist, _woArtist, StringComparison.Ordinal) || _woStamp == DateTime.MinValue)
+            {
+                _woTitle = title;
+                _woArtist = artist;
+                _woPos = 0;
+                _woStamp = now;
+                _woDur = NetEaseQueue.LookupDuration(title, artist);
+                if (!_woLogged)
+                {
+                    _woLogged = true;
+                    LyricsService.Log("window mode: " + title + " - " + artist);
+                }
+                if (_woDur < 1)
+                {
+                    string t = title, a = artist;
+                    var th = new Thread(delegate()
+                    {
+                        try
+                        {
+                            LyricDoc d = new LyricsService().Get(t, a, 0, false);
+                            if (d == null || d.Lines == null || d.Lines.Count == 0) return;
+                            double end = 0;
+                            for (int i = 0; i < d.Lines.Count; i++)
+                                if (d.Lines[i].Time > end) end = d.Lines[i].Time;
+                            if (end > 5) _woDur = end + 4;
+                        }
+                        catch { }
+                    });
+                    th.IsBackground = true;
+                    th.Start();
+                }
+            }
+            else if (_woPlaying)
+            {
+                _woPos += Math.Max(0.0, (now - _woStamp).TotalSeconds);
+                _woStamp = now;
+            }
+            else
+            {
+                _woStamp = now;
+            }
+            _woPlaying = playing;
+            var n = new Snapshot();
+            n.Has = true;
+            n.Aumid = "cloudmusic.exe";
+            n.Title = title;
+            n.Artist = artist;
+            n.Album = "";
+            n.Pos = TimeSpan.FromSeconds(Math.Max(0.0, _woPos));
+            n.Dur = TimeSpan.FromSeconds(Math.Max(0.0, _woDur));
+            n.Stamp = DateTimeOffset.Now;
+            n.StampLocal = now;
+            n.Playing = playing;
+            n.PosUntrusted = true;
+            Current = n;
+        }
+
         void Loop()
         {
             while (!_stop)
             {
                 try
                 {
+                    if (WindowMode)
+                    {
+                        PollWindowOnly();
+                        Thread.Sleep(300);
+                        continue;
+                    }
+
                     if (_mgr == null)
                         _mgr = Wait(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());
 
