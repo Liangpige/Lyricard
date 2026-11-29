@@ -602,7 +602,7 @@ namespace Amc
             if (_cfg.AdaptBars) return ParseHex(_bgBright ? _cfg.BarsLight : _cfg.BarsDark, out tmp) ? tmp : Colors.White;
             if (ParseHex(_cfg.BarsColor, out tmp)) c = tmp;
             // The spectrum has its own key. It used to borrow the bar colours, which meant editing
-            // 进度条 repainted the bars behind the user's back (2026-11-28 主人报的 bug).
+            // 进度条 repainted the bars behind the user's back (a user-reported bug).
             return c;
         }
 
@@ -1377,7 +1377,7 @@ namespace Amc
         }
 
         // One key, one colour: the transport row no longer borrows the lyric colour, because that
-        // made 歌词颜色 silently repaint the buttons (2026-11-28 主人报的 bug). Old configs keep
+        // made 歌词颜色 silently repaint the buttons (a user-reported bug). Old configs keep
         // their look — Config.PinFollowedColours() freezes the borrowed value once at load.
         Color GlyphColor()
         {

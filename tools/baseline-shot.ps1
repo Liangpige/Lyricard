@@ -1,9 +1,17 @@
 # Captures the card at a given Scale so every later refactor step can be diffed against it.
-# Usage: baseline-shot.ps1 -Scale 1.0 -Name 1x
-param([double]$Scale = 1.0, [string]$Name = "shot", [int]$WaitMs = 2800, [string]$OutDir = "C:\Users\HYJ\AppData\Local\Temp\shots")
+# Usage: baseline-shot.ps1 -Exe <path to Lyricard.exe> [-Config <config.ini>] [-Scale 1.0] [-Name 1x]
+param(
+  [Parameter(Mandatory=$true)][string]$Exe,
+  [string]$Config = "",
+  [double]$Scale = 1.0,
+  [string]$Name = "shot",
+  [int]$WaitMs = 2800,
+  [string]$OutDir = (Join-Path $env:TEMP "lyricard-shots")
+)
 $ErrorActionPreference = "Stop"
-$cfg = "E:\APPLE MUSIC GeCi\data\config.ini"
-$exe = "E:\APPLE MUSIC GeCi\Lyricard.exe"
+$exe = $Exe
+if (-not $Config) { $Config = Join-Path (Split-Path $Exe -Parent) "data\config.ini" }
+$cfg = $Config
 $out = $OutDir
 if (-not (Test-Path $out)) { New-Item -ItemType Directory -Path $out | Out-Null }
 

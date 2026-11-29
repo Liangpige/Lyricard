@@ -21,8 +21,9 @@ GAC="C:/Windows/Microsoft.NET/assembly/GAC_MSIL"
 REF="C:/Program Files (x86)/Reference Assemblies/Microsoft/Framework/.NETFramework/v4.7.2"
 
 APP="Lyricard"
-VERSION="0.4.0"
-INSTALL="/e/APPLE MUSIC GeCi"
+VERSION="0.4.1"
+# Where "bash build.sh" deploys. Leave empty (or set LYRICARD_INSTALL) to only build.
+INSTALL="${LYRICARD_INSTALL:-}"
 
 mkdir -p "$PROJ/bin"
 rm -f "$PROJ/bin/$APP.exe" "$PROJ/bin/AppleMusicCard.exe"
