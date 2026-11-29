@@ -21,7 +21,7 @@ GAC="C:/Windows/Microsoft.NET/assembly/GAC_MSIL"
 REF="C:/Program Files (x86)/Reference Assemblies/Microsoft/Framework/.NETFramework/v4.7.2"
 
 APP="Lyricard"
-VERSION="0.4.4"
+VERSION="0.4.3"
 # Where "bash build.sh" deploys. Leave empty (or set LYRICARD_INSTALL) to only build.
 INSTALL="${LYRICARD_INSTALL:-}"
 
