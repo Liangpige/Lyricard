@@ -117,9 +117,66 @@ namespace Amc
         int _deltaN;
         string _phLogged;
 
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern int GetWindowTextW(IntPtr h, System.Text.StringBuilder sb, int n);
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern int GetClassNameW(IntPtr h, System.Text.StringBuilder sb, int n);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool EnumWindows(WinEnumProc cb, IntPtr lp);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern int GetWindowThreadProcessId(IntPtr h, out int pid);
+        delegate bool WinEnumProc(IntPtr h, IntPtr lp);
+
+        /// <summary>
+        /// NetEase's main window title is "Song - Artist" and follows playback. Read it when its
+        /// SMTC metadata is a placeholder - someone else's window, read with GetWindowText, no
+        /// injection and nothing that breaks when the client ships a new build.
+        /// </summary>
+        static string NetEaseWindowTrack(out string artist)
+        {
+            artist = "";
+            string found = null;
+            try
+            {
+                foreach (System.Diagnostics.Process p in System.Diagnostics.Process.GetProcessesByName("cloudmusic"))
+                {
+                    int pid;
+                    try { pid = p.Id; }
+                    finally { p.Dispose(); }
+                    WinEnumProc cb = delegate(IntPtr h, IntPtr lp)
+                    {
+                        int owner;
+                        GetWindowThreadProcessId(h, out owner);
+                        if (owner != pid) return true;
+                        var cls = new System.Text.StringBuilder(64);
+                        if (GetClassNameW(h, cls, 64) == 0) return true;
+                        if (cls.ToString() != "OrpheusBrowserHost") return true;
+                        var sb = new System.Text.StringBuilder(512);
+                        if (GetWindowTextW(h, sb, 512) <= 0) return true;
+                        string title = sb.ToString().Trim();
+                        if (title.Length == 0 || title == "网易云音乐") return true;
+                        found = title;
+                        return false;
+                    };
+                    EnumWindows(cb, IntPtr.Zero);
+                    if (found != null) break;
+                }
+            }
+            catch { return null; }
+            if (found == null) return null;
+            int cut = found.LastIndexOf(" - ", StringComparison.Ordinal);
+            if (cut > 0)
+            {
+                artist = found.Substring(cut + 3).Trim();
+                return found.Substring(0, cut).Trim();
+            }
+            return found;
+        }
+
         /// <summary>Placeholders some players publish while they have nothing to report yet.</summary>
         static bool IsPlaceholderTitle(string t)
         {
+            if (System.Environment.GetEnvironmentVariable("AMC_FORCE_PLACEHOLDER") == "1") return true;
             if (string.IsNullOrEmpty(t)) return true;
             string s = t.Trim().ToLowerInvariant();
             return s.Length == 0 || s == "loading" || s == "loading..." || s == "buffering"
@@ -401,11 +458,26 @@ namespace Amc
             // publishing it long after the song is audible. That is not a new track: keep the last
             // real one, otherwise the card reads "Loading" for the whole session.
             bool placeholder = false;
-            if (samePlayer && IsPlaceholderTitle(np.Title))
+            if (IsPlaceholderTitle(np.Title))
             {
-                np.Title = _fbTitle;
-                np.Artist = _fbArtist;
-                np.Album = _fbAlbum;
+                // NetEase's SMTC publisher can spend a whole session on "Loading". Its own main
+                // window still carries "Song - Artist" and follows playback, so read that first;
+                // holding the previous title only as a last resort.
+                string wnArtist = "";
+                string wnTitle = Players.IsNetEase(np.Aumid)
+                    ? NetEaseWindowTrack(out wnArtist) : null;
+                if (!string.IsNullOrEmpty(wnTitle))
+                {
+                    np.Title = wnTitle;
+                    np.Artist = wnArtist;
+                    np.Album = "";
+                }
+                else if (samePlayer)
+                {
+                    np.Title = _fbTitle;
+                    np.Artist = _fbArtist;
+                    np.Album = _fbAlbum;
+                }
                 placeholder = true;
                 if (_phLogged != np.Aumid)
                 {
