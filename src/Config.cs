@@ -51,6 +51,7 @@ namespace Amc
 
         /// <summary>Whether the first-run "free software, do not pay for it" notice was already shown.</summary>
         public bool FirstRunShown = false;
+        public string MissPurge = "";
         /// <summary>Read the progress from a CEF player's debug port instead of its SMTC timeline.</summary>
         public bool CdpProgress = false;
         /// <summary>Port that player was started with (--remote-debugging-port).</summary>
@@ -390,6 +391,16 @@ namespace Amc
             c.PinFollowedColours();
             TtmlSource.Enabled = c.TtmlLyrics;
             c.CdpProgress_Apply();
+            // 0.4.8: builds before c1325dd cached "no lyrics" even when the fetch died on the
+            // wire. Those markers survive the upgrade and keep locking songs for six hours,
+            // so clear them once per build stamp.
+            if (c.MissPurge != "0.4.8")
+            {
+                c.MissPurge = "0.4.8";
+                int purged = LyricsService.PurgeMisses();
+                if (purged > 0) LyricsService.Log("purged " + purged + " stale no-lyrics markers");
+                c.Save();
+            }
             return c;
         }
 
@@ -456,6 +467,9 @@ namespace Amc
                             break;
                         case "FirstRunShown":
                             if (bool.TryParse(v, out b)) FirstRunShown = b;
+                            break;
+                        case "MissPurge":
+                            MissPurge = v ?? "";
                             break;
                         case "CdpProgress":
                             if (bool.TryParse(v, out b)) CdpProgress = b;
@@ -725,6 +739,7 @@ namespace Amc
                 sb.AppendLine("NetEaseWindowMode=" + NetEaseWindowMode);
                 sb.AppendLine("TtmlLyrics=" + TtmlLyrics);
                 sb.AppendLine("FirstRunShown=" + FirstRunShown);
+                sb.AppendLine("MissPurge=" + MissPurge);
                 foreach (var kv in Players.LearnedPairs())
                     sb.AppendLine("PlayerPath." + kv.Key + "=" + kv.Value);
                 sb.AppendLine("CdpProgress=" + CdpProgress);

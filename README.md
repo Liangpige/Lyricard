@@ -5,7 +5,7 @@
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](#快速使用)
-[![Version](https://img.shields.io/badge/version-v0.4.7-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
+[![Version](https://img.shields.io/badge/version-v0.4.8-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-success.svg)](#自己编译)
 
 ![](docs/card.png)
@@ -127,10 +127,11 @@ Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询
 
 ## 歌词
 
-- 三源并行：QQ 音乐 / 网易云 / lrclib；本地 `data\lrc\*.lrc` **优先且权威** —— 命中就直接用，越过网络缓存和「找不到」的负缓存。
+- 四源并行：QQ 音乐 / 网易云 / 酷狗 / lrclib（中文歌先问 QQ 与网易云，英文歌先问 lrclib）；本地 `data\lrc\*.lrc` **优先且权威** —— 命中就直接用，越过网络缓存和「找不到」的负缓存。
 - 本地文件按 BOM → UTF-8（严格）→ GBK 依次尝试解码，中文 `.lrc` 不会乱码；只覆盖半首、尾巴很长的歌词也照用（片段过滤只针对网络结果）。
 - 本地 `.lrc` 必须带时间轴（每行以 `[mm:ss.xx]` 开头）；纯文本歌词不接受。
-- 网络结果打分：标题 0.50 + 艺人 0.30 + 时长 0.20，双边时长差 >12 秒直接判 0；单时间戳的整篇丢掉。
+- 网络结果打分：标题（原名 / 去括号 / 去装饰四种形态取最高）×2 + 艺人 ×1 + 时长 ×1；时长差 >3.5 倍直接判 0，不到 60 秒的试听版直接丢，版本标签不同（live / DJ / 伴奏…）打 0.92；拿不到时长时封顶 0.78。单时间戳的整篇丢掉。
+- 网络抖动（连接被重置、超时）会立刻重试一次；这一次仍然失败的话**不会**写成「没有歌词」的负缓存，10 秒、12 秒后各再试一次 —— 否则一次断网就会让这首歌沉默六小时。升级到本版时会把旧版误写的这类标记清空一次。
 - 「选择歌词…」列出候选并显示匹配度（≥0.88 绿、≥0.70 琥珀），挑一个就固定下来。
 - 缓存按需清理（间隔天数可设，默认只记日期不自动删），可导出到 `data\lrc-export\`。
 - 另有一路 **AMLL 公开词库**（`amll-dev/amll-ttml-db`，CC0、只取数据不并代码）：按各平台自己的歌曲 ID 去 `ncm-lyrics/`、`qq-lyrics/` 取 TTML，和平台 LRC **一起打分**（行数 + 覆盖时长，分低的让位），没命中就照旧走平台接口。缓存在 `data\ttml\`，未命中记 7 天负缓存，不会每次都白等超时。设置页「歌词增强」可以关掉。
@@ -174,7 +175,7 @@ Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询
 
 ```bash
 LYRICARD_INSTALL="/path/to/your/install" bash build.sh   # 编译 + 部署（不设变量只编译）
-bash build.sh dist       # 另外生成 dist/Lyricard-v0.4.7.zip（并复制到桌面、清掉桌面上其它版本的 zip）
+bash build.sh dist       # 另外生成 dist/Lyricard-v0.4.8.zip（并复制到桌面、清掉桌面上其它版本的 zip）
 bash build.sh desktop    # 同 dist
 ```
 
@@ -216,7 +217,7 @@ Players such as NetEase never publish a real position through the system session
 - **Cover treatment**: circle/square, spin (round only), size, saturation, highlight rolloff, brightness, contrast, warmth, hue, vignette, and a duotone ramp (dark stop → light stop, with mix). All of it runs inside the single pass that already happens when the art changes, so it costs nothing per frame.
 - **Spectrum bars** are real: WASAPI loopback → 1024-point FFT → log-spaced bands, with configurable count, thickness, attack, release and colour. If capture is unavailable the row reads silence rather than faking a waveform.
 - **Ten players** out of the box (Apple Music, Spotify, NetEase, QQ Music, Kugou, MD3Music, Salt Player, LX Music, MusicBee, Windows Media Player); the home page always lists every one of them and dims the ones it cannot see on this machine; positions come from SMTC anchors plus the card's own clock, with per-player handling for clients that lie about state or never report a position.
-- **Lyrics** come from QQ Music, NetEase and lrclib in parallel, plus local `.lrc` files; a picker lists candidates with match percentages. An optional AMLL corpus (CC0) adds TTML timing for NetEase and QQ Music, scored against the platform lyric instead of always winning.
+- **Lyrics** come from QQ Music, NetEase, Kugou and lrclib in parallel, plus local `.lrc` files; a picker lists candidates with match percentages. An optional AMLL corpus (CC0) adds TTML timing for NetEase and QQ Music, scored against the platform lyric instead of always winning. A fetch that dies on the wire is retried once and never cached as "no lyrics"; upgrading to this build clears the stale markers earlier versions left behind.
 - **First run** shows one notice when the window is opened by hand: this is free and open source, so a paid copy means a reseller — ask for a refund and report them. It never appears on autostart.
 - **Privacy**: no telemetry, no account, no analytics. The only network calls are lyric lookups and the GitHub Releases API for the updater; the only registry write is the `HKCU\...\Run` autostart entry.
 

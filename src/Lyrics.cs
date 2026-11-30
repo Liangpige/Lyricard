@@ -322,6 +322,29 @@ namespace Amc
             return true;
         }
 
+        /// <summary>
+        /// Delete every "no lyrics" marker in the cache and report how many went away.
+        /// Markers written by older builds cannot be told apart from real answers, and one
+        /// network blip used to buy a song six hours of silence - clearing them once after an
+        /// upgrade is cheaper than asking the user to wait it out.
+        /// </summary>
+        public static int PurgeMisses()
+        {
+            int n = 0;
+            try
+            {
+                string dir = CacheDir;
+                if (!Directory.Exists(dir)) return 0;
+                foreach (string f in Directory.GetFiles(dir, "*.miss"))
+                {
+                    try { File.Delete(f); n++; }
+                    catch { }
+                }
+            }
+            catch { }
+            return n;
+        }
+
         public static string CacheDir
         {
             get
@@ -1072,14 +1095,11 @@ namespace Amc
             var outp = new List<Cand>();
             if (src == "kugou")
             {
-                // Kugou's search answer mixes encodings per field, and no single reading of it
-                // recovers Chinese titles cleanly. Rather than show a lyric whose title is
-                // 铏氭嫙, Kugou is only used for titles we can read: Latin/digit queries.
-                if (HasCjk(title) || HasCjk(artist))
-                {
-                    Log("  kugou skip cjk t=" + title);
-                    return outp;
-                }
+                // Kugou's search answer mixes encodings per field: the same page can be UTF-8
+                // for one song and GB18030 for the next. Both readings are parsed below and the
+                // scorer decides - a mojibake title scores ~0 and is dropped, a good one is a
+                // source we would otherwise not have. (Until 0.4.8 Chinese titles skipped Kugou
+                // entirely, which cost one of four sources on exactly the songs that need them.)
                 string url = "http://mobiles.kugou.com/api/v3/search/song?format=json&showtype=1&page=1&pagesize=12&keyword="
                              + Uri.EscapeDataString(q);
                 byte[] bytes = GetBytes(url, "http://www.kugou.com/", 6);
