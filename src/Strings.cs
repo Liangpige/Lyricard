@@ -122,8 +122,8 @@ namespace Amc
                 "Looks the player's song id up in the public AMLL TTML database (CC0 data only): a hit is scored against the plain LRC (line count and span, lower score steps aside) instead of overriding it; a miss falls back silently. NetEase and QQ Music map directly; {0} file(s) cached in data\\ttml.");
             Both("page.home.cef", "调试模式启动", "Debug-port start");
             Both("cef.hint",
-                "「{0}」是 Chromium 内核，带调试端口启动后能直接读到页面里的播放进度条，比系统媒体时间轴准得多。点下面的按钮会以 --remote-debugging-port={1} 启动它，并顺手打开「进度读取」；如果它已经在播放，会先退出再启动，播放会中断。",
-                "\"{0}\" runs on Chromium, so a DevTools port lets us read the page's own progress bar, far finer than the system media timeline. The button below starts it with --remote-debugging-port={1} and switches the reader on; if it is already playing it will be closed first, so playback is interrupted.");
+                "这几个播放器是 Chromium 内核，带调试端口启动后能直接读到页面里的播放进度条，比系统媒体时间轴准得多。点按钮会用 --remote-debugging-port 启动它（每家用不同的端口），并顺手打开「进度读取」；如果它已经在播放，会先退出再启动，播放会中断。",
+                "These players run on Chromium, so a DevTools port lets us read the page's own progress bar, far finer than the system media timeline. The buttons start them with --remote-debugging-port (a different port each) and switch the reader on; a player that is already playing is closed first, so playback is interrupted.");
             Both("cef.start", "以调试模式启动「{0}」", "Start \"{0}\" with the debug port");
             Both("cef.state.on", "进度读取：已开启", "Reader: on");
             Both("cef.state.off", "进度读取：未开启", "Reader: off");

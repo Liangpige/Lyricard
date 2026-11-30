@@ -18,12 +18,16 @@ namespace Amc
         /// <summary>Players whose UI is a Chromium page, so a DevTools port can expose progress.</summary>
         public static bool IsCef(string key)
         {
-            return key == "netease" || key == "lxmusic";
+            return key == "netease" || key == "spotify" || key == "kugou" || key == "qqmusic";
         }
 
+        /// <summary>One port per player: two Chromium apps cannot share a debugging port.</summary>
         public static int PortFor(string key)
         {
-            return key == "lxmusic" ? 9223 : 9222;
+            if (key == "spotify") return 9301;
+            if (key == "kugou") return 9302;
+            if (key == "qqmusic") return 9303;
+            return 9222;
         }
 
         public static string NameFor(string key)
@@ -93,19 +97,34 @@ namespace Amc
             string learned = Players.LearnedPath(key);
             if (!string.IsNullOrEmpty(learned) && File.Exists(learned)) return learned;
 
-            string[] guesses = key == "lxmusic"
-                ? new string[]
-                  {
-                      @"%LOCALAPPDATA%\Programs\lx-music-desktop\lx-music-desktop.exe",
-                      @"%PROGRAMFILES%\lx-music-desktop\lx-music-desktop.exe",
-                      @"%PROGRAMFILES(X86)%\lx-music-desktop\lx-music-desktop.exe"
-                  }
-                : new string[]
-                  {
-                      @"%PROGRAMFILES(X86)%\Netease\CloudMusic\cloudmusic.exe",
-                      @"%PROGRAMFILES%\Netease\CloudMusic\cloudmusic.exe",
-                      @"%LOCALAPPDATA%\Netease\CloudMusic\cloudmusic.exe"
-                  };
+            string[] guesses;
+            if (key == "spotify")
+                guesses = new string[]
+                {
+                    @"%APPDATA%\Spotify\Spotify.exe",
+                    @"%LOCALAPPDATA%\Microsoft\WindowsApps\SpotifyAB.SpotifyMusic_zpdnekdrzrea0\Spotify.exe"
+                };
+            else if (key == "kugou")
+                guesses = new string[]
+                {
+                    @"%PROGRAMFILES(X86)%\KGMusic\KGMusic.exe",
+                    @"%PROGRAMFILES(X86)%\KGMusic\KuGou.exe",
+                    @"%PROGRAMFILES%\KGMusic\KGMusic.exe",
+                    @"%LOCALAPPDATA%\KGMusic\KGMusic.exe"
+                };
+            else if (key == "qqmusic")
+                guesses = new string[]
+                {
+                    @"%PROGRAMFILES(X86)%\Tencent\QQMusic\QQMusic.exe",
+                    @"%PROGRAMFILES%\Tencent\QQMusic\QQMusic.exe"
+                };
+            else
+                guesses = new string[]
+                {
+                    @"%PROGRAMFILES(X86)%\Netease\CloudMusic\cloudmusic.exe",
+                    @"%PROGRAMFILES%\Netease\CloudMusic\cloudmusic.exe",
+                    @"%LOCALAPPDATA%\Netease\CloudMusic\cloudmusic.exe"
+                };
             for (int i = 0; i < guesses.Length; i++)
             {
                 string p = Environment.ExpandEnvironmentVariables(guesses[i]);

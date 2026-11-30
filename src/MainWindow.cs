@@ -979,8 +979,8 @@ namespace Amc
             box.Children.Add(Hint(Strings.T("page.home.autostart.hint")));
 
             // a CEF player can hand us the page's own progress bar; offer to start it that way
-            string cefKey = BoundCefKey();
-            if (cefKey != null) box.Children.Add(CefCard(cefKey));
+            string[] cefKeys = BoundCefKeys();
+            if (cefKeys.Length > 0) box.Children.Add(CefCard(cefKeys));
 
             // players: only what the user ticked here may drive the card
             box.Children.Add(Section(Strings.T("page.home.players")));
@@ -1081,34 +1081,38 @@ namespace Amc
         }
 
         /// <summary>Small grey paragraph used for explanations under a control.</summary>
-        /// <summary>The first ticked player whose UI is a Chromium page (only those can expose CDP).</summary>
-        string BoundCefKey()
+        /// <summary>Every ticked player whose UI is a Chromium page (only those can expose CDP).</summary>
+        string[] BoundCefKeys()
         {
+            var list = new List<string>();
             for (int i = 0; i < Players.Known.Length; i++)
             {
                 string k = Players.Known[i].Key;
-                if (PlayerLaunch.IsCef(k) && IsBoundKey(k)) return k;
+                if (PlayerLaunch.IsCef(k) && IsBoundKey(k)) list.Add(k);
             }
-            return null;
+            return list.ToArray();
         }
 
-        /// <summary>One card on the home page: start the player with its DevTools port and turn the reader on.</summary>
-        UIElement CefCard(string key)
+        /// <summary>One card on the home page: one button per Chromium player, each with its own port.</summary>
+        UIElement CefCard(string[] keys)
         {
             var box = new StackPanel();
-            int port = PlayerLaunch.PortFor(key);
-            bool on = _cfg.CdpProgress && _cfg.CdpPort == port;
             box.Children.Add(Section(Strings.T("page.home.cef")));
-            box.Children.Add(Hint(Strings.F("cef.hint", PlayerLaunch.NameFor(key), port.ToString())));
-
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 6) };
-            string keyCopy = key;
-            row.Children.Add(Pill(Strings.F("cef.start", PlayerLaunch.NameFor(key)), delegate { StartCef(keyCopy); }, !on));
-            string state = on ? Strings.T("cef.state.on") : Strings.T("cef.state.off");
-            var lbl = Label(state, 12, on ? TextMain : TextDim, FontWeights.Normal);
-            lbl.Margin = new Thickness(10, 0, 0, 0);
-            row.Children.Add(lbl);
-            box.Children.Add(row);
+            box.Children.Add(Hint(Strings.T("cef.hint")));
+            for (int i = 0; i < keys.Length; i++)
+            {
+                string key = keys[i];
+                int port = PlayerLaunch.PortFor(key);
+                bool on = _cfg.CdpProgress && _cfg.CdpPort == port;
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 6) };
+                string keyCopy = key;
+                row.Children.Add(Pill(Strings.F("cef.start", PlayerLaunch.NameFor(key)), delegate { StartCef(keyCopy); }, !on));
+                string state = on ? Strings.T("cef.state.on") : Strings.T("cef.state.off");
+                var lbl = Label(state, 12, on ? TextMain : TextDim, FontWeights.Normal);
+                lbl.Margin = new Thickness(10, 0, 0, 0);
+                row.Children.Add(lbl);
+                box.Children.Add(row);
+            }
             return box;
         }
 
