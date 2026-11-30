@@ -1218,15 +1218,14 @@ namespace Amc
             {
                 if (c.Src == "netease")
                 {
-                    // TTML first: the AMLL database is keyed by the very id we already hold, and
-                    // its lines are word-timed, which is why it beats the LRC endpoint whenever it
-                    // has the song. Anything short of three lines falls through to LRC.
+                    // TTML is a candidate, not a shortcut: fetch it alongside the LRC and let
+                    // DocScore decide, so a three-line stub in the database cannot displace a
+                    // complete LRC just because it is "newer".
                     LyricDoc tt = TtmlSource.Fetch(c.Id, "netease");
-                    if (tt != null && tt.Lines.Count >= 3) return tt;
 
                     string url = "https://music.163.com/api/song/lyric?id=" + c.Id + "&lv=1&tv=-1";
                     string body = Get(url, null);
-                    if (string.IsNullOrEmpty(body)) return null;
+                    if (string.IsNullOrEmpty(body)) return tt;
                     var lj = J.Parse(body);
                     if (body.IndexOf("\"pureMusic\":true", StringComparison.Ordinal) >= 0)
                     {
@@ -1236,8 +1235,8 @@ namespace Amc
                         return pm;
                     }
                     string lrc = lj["lrc"] != null ? lj["lrc"].Str("lyric") : null;
-                    if (string.IsNullOrEmpty(lrc)) return null;
-                    return Parse(lrc, "netease");
+                    if (string.IsNullOrEmpty(lrc)) return tt;
+                    return Better(tt, Parse(lrc, "netease"));
                 }
                 if (c.Src == "kugou")
                 {
@@ -1269,23 +1268,48 @@ namespace Amc
                 if (c.Src == "qq")
                 {
                     // Same database, different folder: it is keyed by the QQ songmid we already
-                    // hold, so the QQ copy of TTML costs one request and no lookup.
+                    // hold, so the QQ copy of TTML costs one request and no lookup. It competes
+                    // with the LRC below on DocScore, it does not replace it.
                     LyricDoc tt = TtmlSource.Fetch(c.Id, "qq");
-                    if (tt != null && tt.Lines.Count >= 3) return tt;
 
                     string url = "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=" + Uri.EscapeDataString(c.Id) + "&format=json&nobase64=1";
                     string body = Get(url, "https://y.qq.com/");
-                    if (string.IsNullOrEmpty(body)) return null;
+                    if (string.IsNullOrEmpty(body)) return tt;
                     int b = body.IndexOf('{');
                     if (b < 0) return null;
                     var lj = J.Parse(body.Substring(b));
                     string lrc = lj.Str("lyric");
-                    if (string.IsNullOrEmpty(lrc)) return null;
-                    return Parse(lrc, "qq");
+                    if (string.IsNullOrEmpty(lrc)) return tt;
+                    return Better(tt, Parse(lrc, "qq"));
                 }
             }
             catch (Exception ex) { Log("  lyric fail " + c.Src + " " + ex.GetType().Name); }
             return null;
+        }
+
+        /// <summary>Timed lines plus the span they cover. A stub with three lines scores far
+        /// below a complete file, which is the whole point of letting TTML compete.</summary>
+        static double DocScore(LyricDoc d)
+        {
+            if (d == null || d.Lines.Count < 3) return -1.0;
+            int n = d.Lines.Count;
+            double span = d.Lines[n - 1].Time - d.Lines[0].Time;
+            if (span < 0) span = 0;
+            return Math.Min(n, 200) * 0.01 + Math.Min(span, 600.0) / 600.0 * 0.50;
+        }
+
+        /// <summary>Higher score wins; a tie keeps TTML because its timings come from the
+        /// audio pass that produced them. Logs the losing side so the choice is visible.</summary>
+        static LyricDoc Better(LyricDoc ttml, LyricDoc lrc)
+        {
+            if (ttml == null || ttml.Lines.Count < 3) return lrc;
+            if (lrc == null || lrc.Lines.Count < 3) return ttml;
+            double st = DocScore(ttml);
+            double sl = DocScore(lrc);
+            bool takeTtml = st >= sl;
+            Log("  ttml vs lrc ttml=" + F2(st) + "(" + ttml.Lines.Count + ")"
+                + " lrc=" + F2(sl) + "(" + lrc.Lines.Count + ") -> " + (takeTtml ? "ttml" : "lrc"));
+            return takeTtml ? ttml : lrc;
         }
 
         static LyricDoc TryLrclib(string title, string artist, double duration)

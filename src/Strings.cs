@@ -110,8 +110,8 @@ namespace Amc
             Both("page.settings.ttml", "歌词增强", "Lyric boost");
             Both("lbl.ttml", "优先使用 AMLL 的 TTML 词库", "Prefer the AMLL TTML database");
             Both("ttml.hint",
-                "按播放器给出的歌曲 ID 从 AMLL 公开词库（CC0，只取数据不并代码）取逐词 TTML：命中时优先于普通 LRC，没命中自动回落。网易云与 QQ 音乐有直接对应，已缓存 {0} 个文件，存放在 data\\ttml。",
-                "Looks the player's song id up in the public AMLL TTML database (CC0 data only): a hit wins over plain LRC, a miss falls back silently. NetEase and QQ Music map directly; {0} file(s) cached in data\\ttml.");
+                "按播放器给出的歌曲 ID 从 AMLL 公开词库（CC0，只取数据不并代码）取逐词 TTML：它和普通 LRC 一样参与打分（行数与覆盖时长，分数低的让位），没命中自动回落。网易云与 QQ 音乐有直接对应，已缓存 {0} 个文件，存放在 data\\ttml。",
+                "Looks the player's song id up in the public AMLL TTML database (CC0 data only): a hit is scored against the plain LRC (line count and span, lower score steps aside) instead of overriding it; a miss falls back silently. NetEase and QQ Music map directly; {0} file(s) cached in data\\ttml.");
             Both("page.settings.cdp", "进度读取（实验）", "Progress (experimental)");
             Both("lbl.cdp", "从播放器调试端口读进度", "Read progress from the player's debug port");
             Both("cdp.hint",
