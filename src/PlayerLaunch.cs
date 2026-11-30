@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Threading;
 using Microsoft.Win32;
 
@@ -192,6 +193,55 @@ namespace Amc
                 detail = ex.GetType().Name + ": " + ex.Message;
                 return false;
             }
+        }
+
+        /// <summary>The player's own window is not wanted after a debug launch: fold it away.</summary>
+        [DllImport("user32.dll")]
+        static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+        [DllImport("user32.dll")]
+        static extern bool IsWindowVisible(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        static extern int GetWindowTextLength(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+
+        delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
+
+        const int SW_MINIMIZE = 6;
+
+        /// <summary>Minimise every visible top-level window the player owns (taskbar stays).</summary>
+        public static int Minimize(string key)
+        {
+            var procs = Processes(key);
+            if (procs.Count == 0) return 0;
+            var ids = new Dictionary<uint, bool>();
+            for (int i = 0; i < procs.Count; i++)
+            {
+                try { ids[(uint)procs[i].Id] = true; }
+                catch { }
+            }
+            int folded = 0;
+            try
+            {
+                EnumWindows(delegate(IntPtr h, IntPtr l)
+                {
+                    uint pid;
+                    GetWindowThreadProcessId(h, out pid);
+                    if (!ids.ContainsKey(pid)) return true;
+                    if (!IsWindowVisible(h)) return true;
+                    if (GetWindowTextLength(h) == 0) return true;
+                    if (ShowWindow(h, SW_MINIMIZE)) folded++;
+                    return true;
+                }, IntPtr.Zero);
+            }
+            catch { }
+            return folded;
         }
 
         /// <summary>Ask the running player to close. No Kill: if it refuses, we say so and stop.</summary>

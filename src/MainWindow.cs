@@ -1177,6 +1177,11 @@ namespace Amc
                         _cfg.Save();
                         CdpBridge.Enabled = true;
                         CdpBridge.Apply();
+                        if (!alreadyOpen)
+                        {
+                            int folded = PlayerLaunch.Minimize(key);
+                            LyricServiceLog("cef minimize " + key + " windows=" + folded);
+                        }
                         RebuildAll();
                         MessageBox.Show(this, Strings.F("cef.ok", name, port.ToString()), Strings.T("cef.title"),
                             MessageBoxButton.OK, MessageBoxImage.Information);
