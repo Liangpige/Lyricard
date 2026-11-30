@@ -60,11 +60,18 @@ namespace Amc
             return _lastError.Length == 0 ? "idle" : "fail:" + _lastError;
         }
 
+        static double _txtPrev = -1;
+        static double _mediaPrev = -1;
+        static DateTime _mediaAt;
+
         public static void Reset()
         {
             Close();
             _lastError = "";
             _lastSrc = "";
+            _txtPrev = -1;
+            _mediaPrev = -1;
+            _mediaAt = DateTime.MinValue;
         }
 
         /// <summary>
@@ -81,11 +88,47 @@ namespace Amc
             double t = v.Num("t", -1);
             if (t < 0) return false;
             double d = v.Num("d", 0);
-            pos = t;
-            dur = d;
             paused = v.Num("p", 0) > 0.5;
             string src = v.Str("src");
             if (src != null) _lastSrc = src;
+
+            if (src == "text")
+            {
+                // A number scraped off the page is only a clock if it moves. A paused player sits on
+                // 00:00 forever, and trusting that pinned the card to zero and starved SMTC.
+                double raw = t;
+                bool moves = _txtPrev >= 0 && raw > _txtPrev + 0.15;
+                _txtPrev = raw;
+                if (!moves)
+                {
+                    _lastSrc = "text-wait";
+                    if ((DateTime.Now - _lastLog).TotalSeconds > 5)
+                    {
+                        _lastLog = DateTime.Now;
+                        LyricsService.Log("cdp text not moving t=" + raw.ToString("0.00", CultureInfo.InvariantCulture));
+                    }
+                    return false;
+                }
+            }
+            // A player that claims to be playing but never moves is not a clock either: NetEase
+            // serves an <audio> element whose currentTime is pinned to 0, and believing it drags the
+            // card back to the start every second.
+            if (!paused && _mediaPrev >= 0 && (DateTime.Now - _mediaAt).TotalSeconds >= 0.8
+                && Math.Abs(t - _mediaPrev) < 0.05)
+            {
+                _lastSrc = src == null ? "frozen" : src + "-frozen";
+                if ((DateTime.Now - _lastLog).TotalSeconds > 5)
+                {
+                    _lastLog = DateTime.Now;
+                    LyricsService.Log("cdp frozen while playing t=" + t.ToString("0.00", CultureInfo.InvariantCulture) +
+                                      " src=" + (src == null ? "?" : src));
+                }
+                return false;
+            }
+            _mediaPrev = t;
+            _mediaAt = DateTime.Now;
+            pos = t;
+            dur = d;
 
             if ((DateTime.Now - _lastLog).TotalSeconds > 5)
             {

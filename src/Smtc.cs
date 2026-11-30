@@ -75,6 +75,25 @@ namespace Amc
         Thread _thread;
         volatile bool _stop;
 
+        /// <summary>
+        /// What our own clock believes: the anchor, advanced by wall time while it was playing.
+        /// This never overrides the session - it is what runs when nothing else answers - but it
+        /// lets the chain report "clock" instead of silently pretending the position never moves.
+        /// </summary>
+        ClockReading FallbackReading()
+        {
+            ClockReading r = new ClockReading();
+            if (!_anchorValid) return r;
+            double dt = (DateTime.Now - _anchorAt).TotalSeconds;
+            r.Valid = true;
+            r.Pos = _anchorPos.TotalSeconds + (_anchorPlaying ? dt : 0.0);
+            r.Dur = 0;
+            r.Playing = _anchorPlaying;
+            r.ConfidenceMs = 1000;
+            r.Kind = "clock";
+            return r;
+        }
+
         public volatile Snapshot Current = new Snapshot();
 
         /// <summary>
@@ -120,6 +139,8 @@ namespace Amc
         DateTime _anchorAt;
         bool _anchorPlaying;
         bool _anchorValid;
+        readonly IPlaybackClock _cdpClock = new CdpClock();
+        IPlaybackClock _stopwatch;
         double _lastReported = -1;
         int _frozenPolls;
         int _audiblePolls;
@@ -838,20 +859,26 @@ namespace Amc
             if (placeholder && np.Dur.TotalSeconds < 1 && _fbDur.TotalSeconds > 1) np.Dur = _fbDur;
 
             // Optional: a CEF player started with its debug port answers with the media element's
-            // own clock, which is far better than what some clients publish over SMTC. A failure
-            // here is silent; the snapshot above simply stays in charge.
-            if (CdpBridge.Enabled)
+            // own clock, which is far better than what some clients publish over SMTC. The clocks
+            // are tried in order; a source that stops answering silently loses its turn, and every
+            // switch is logged once ("clock source -> ...") so a bug report can name the winner.
+            ClockReading sessionReading = new ClockReading();
+            sessionReading.Valid = tlOk;
+            sessionReading.Pos = (tlPos - tlStart).TotalSeconds;
+            sessionReading.Dur = np.Dur.TotalSeconds;
+            sessionReading.Playing = np.Playing;
+            sessionReading.ConfidenceMs = 400;
+            sessionReading.Kind = "smtc";
+            if (_stopwatch == null) _stopwatch = new StopwatchClock(FallbackReading);
+            ClockReading picked;
+            if (PlaybackClocks.Read(CdpBridge.Enabled ? _cdpClock : null, new FixedClock(sessionReading), _stopwatch, out picked)
+                && picked.Kind == "cdp")
             {
-                double cPos, cDur;
-                bool cPaused;
-                if (CdpBridge.TrySample(out cPos, out cDur, out cPaused))
-                {
-                    tlOk = true;
-                    tlPos = TimeSpan.FromSeconds(cPos);
-                    tlStart = TimeSpan.Zero;
-                    if (cDur > 0.5) np.Dur = TimeSpan.FromSeconds(cDur);
-                    np.Playing = !cPaused;
-                }
+                tlOk = true;
+                tlPos = TimeSpan.FromSeconds(picked.Pos);
+                tlStart = TimeSpan.Zero;
+                if (picked.Dur > 0.5) np.Dur = TimeSpan.FromSeconds(picked.Dur);
+                np.Playing = picked.Playing;
             }
 
             var nowLocal = DateTime.Now;
