@@ -119,16 +119,23 @@ namespace Amc
                      + " mean=" + mean.ToString("0.0", CultureInfo.InvariantCulture)
                      + " rot=" + rot.ToString("0.0", CultureInfo.InvariantCulture)
                      + " edge=" + edge.ToString("0.0", CultureInfo.InvariantCulture);
+                // Every tile rule below also demands rotation invariance. That is the property that
+                // actually separates a drawn disc from a photograph: bright flat sleeves (a pale
+                // photo, a soft portrait) can clear the chroma and blur gates on their own -- one
+                // such cover was killed at rot=18.9 and the card kept the previous song's art --
+                // but turning a real photo by 90 degrees changes it a lot, while a drawn tile comes
+                // back nearly identical. Keep the tiles (rot is near zero for all of them); let the
+                // photos through.
+                bool drawn = rot <= 10.0;
                 // Two tiles to catch: the neutral grey one (Kugou's "K" logo), and the pink/blue
                 // blurred CD that is flat and bright but decidedly not neutral -- the grey test alone
                 // scored it 0.00 and let it through as a real cover.
-                bool neutralTile = share >= 0.70 && std <= 34.0 && mean >= 150.0;
-                bool flatTintTile = lowChroma >= 0.60 && std <= 22.0 && mean >= 150.0;
+                bool neutralTile = drawn && share >= 0.70 && std <= 34.0 && mean >= 150.0;
+                bool flatTintTile = drawn && lowChroma >= 0.60 && std <= 22.0 && mean >= 150.0;
                 // Third variant: the same disc wearing a colour wash (purple here), which keeps the
-                // chroma stats out of reach of both rules above. Flat + rotation-invariant is the
-                // signature of a drawn graphic rather than a photograph.
+                // chroma stats out of reach of both rules above.
                 bool discTile = rot <= 8.0 && std <= 26.0 && mean >= 120.0;
-                bool smoothTile = edge <= 4.5 && std <= 30.0 && mean >= 110.0;
+                bool smoothTile = drawn && edge <= 3.5 && std <= 30.0 && mean >= 110.0;
                 return neutralTile || flatTintTile || discTile || smoothTile;
             }
             catch (Exception ex)
