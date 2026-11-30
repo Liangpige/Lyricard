@@ -348,6 +348,12 @@ namespace Amc
         // Set by the "换一个歌词源" menu item: one-shot, ignored after this call.
         public static string SkipSource;
 
+        // A transport failure is not the same answer as "the sources do not have this song":
+        // the first is worth retrying, the second is worth remembering. Get() clears this flag,
+        // and the negative cache is skipped whenever a lookup died on the wire.
+        static bool _netFail;
+        public static bool LastLookupNetworkFail { get { return _netFail; } }
+
         /// <summary>
         /// Search every source for the current track and hand back the ranked candidates instead
         /// of silently picking one. The card only shows a single line, so when the guess is wrong
@@ -427,6 +433,7 @@ namespace Amc
         {
             string skipSrc = SkipSource;
             SkipSource = null;
+            _netFail = false;
             // "another source" while the local folder was serving: don't persist the result,
             // otherwise the network copy would shadow the user's own file forever.
             bool skipLocal = (skipSrc == "local");
@@ -522,7 +529,11 @@ namespace Amc
                     if (File.Exists(miss)) File.Delete(miss);
                     return found;
                 }
-                File.WriteAllText(miss, DateTime.Now.ToString("o"));
+                // Only remember a real answer. If the sources died on the wire, the next tick
+                // (or the next play of this song) deserves another try instead of six hours of
+                // "no lyrics available".
+                if (!_netFail) File.WriteAllText(miss, DateTime.Now.ToString("o"));
+                else Log("  no negative cache (network failure) " + key);
             }
             catch { }
             return null;
@@ -1462,57 +1473,56 @@ namespace Amc
         }
 
         /// <summary>
-        /// Kugou's JSON is GB18030, not UTF-8: read as UTF-8 and every Chinese name turns into
-        /// U+FFFD, which is why its candidates looked unusable at first. Decode both ways and keep
-        /// whichever produced fewer replacement characters.
+        /// One HTTP request, retried once on a transport error. A single blip used to poison the
+        /// whole lookup: the card then cached "no lyrics" for six hours although the sources had
+        /// the song. Decoding is left to the callers, which disagree about the encoding.
         /// </summary>
-        static string GetFlexible(string url, string referer, int timeoutSeconds)
-        {
-            try
-            {
-                Net.EnsureTls();
-                var req = (HttpWebRequest)WebRequest.Create(url);
-                req.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
-                req.Headers.Add("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8");
-                if (!string.IsNullOrEmpty(referer)) req.Referer = referer;
-                req.Timeout = timeoutSeconds * 1000;
-                req.ReadWriteTimeout = timeoutSeconds * 1000;
-                using (var resp = (HttpWebResponse)req.GetResponse())
-                using (var ms = new System.IO.MemoryStream())
-                {
-                    using (var st = resp.GetResponseStream()) st.CopyTo(ms);
-                    byte[] bytes = ms.ToArray();
-                    string gb;
-                    try { gb = Encoding.GetEncoding(936).GetString(bytes); }
-                    catch { gb = null; }
-                    string utf = Encoding.UTF8.GetString(bytes);
-                    if (gb == null) return utf;
-                    return CountBroken(gb) <= CountBroken(utf) ? gb : utf;
-                }
-            }
-            catch (Exception ex) { Log("  http fail " + ex.GetType().Name + " " + url); return null; }
-        }
-
-        /// <summary>Same request, but hand back the bytes: Kugou's answer is not uniformly encoded.</summary>
         static byte[] GetBytes(string url, string referer, int timeoutSeconds)
         {
-            try
+            for (int attempt = 0; ; attempt++)
             {
-                Net.EnsureTls();
-                var req = (HttpWebRequest)WebRequest.Create(url);
-                req.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
-                req.Headers.Add("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8");
-                if (!string.IsNullOrEmpty(referer)) req.Referer = referer;
-                req.Timeout = timeoutSeconds * 1000;
-                req.ReadWriteTimeout = timeoutSeconds * 1000;
-                using (var resp = (HttpWebResponse)req.GetResponse())
-                using (var ms = new System.IO.MemoryStream())
+                try
                 {
-                    using (var st = resp.GetResponseStream()) st.CopyTo(ms);
-                    return ms.ToArray();
+                    Net.EnsureTls();
+                    var req = (HttpWebRequest)WebRequest.Create(url);
+                    req.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
+                    req.Headers.Add("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8");
+                    if (!string.IsNullOrEmpty(referer)) req.Referer = referer;
+                    req.Timeout = timeoutSeconds * 1000;
+                    req.ReadWriteTimeout = timeoutSeconds * 1000;
+                    using (var resp = (HttpWebResponse)req.GetResponse())
+                    using (var ms = new System.IO.MemoryStream())
+                    {
+                        using (var st = resp.GetResponseStream()) st.CopyTo(ms);
+                        return ms.ToArray();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    if (attempt == 0 && ex is WebException)
+                    {
+                        Log("  http retry after " + ex.GetType().Name + " " + url);
+                        System.Threading.Thread.Sleep(250);
+                        continue;
+                    }
+                    if (ex is WebException) _netFail = true;
+                    Log("  http fail " + ex.GetType().Name + " " + url);
+                    return null;
                 }
             }
-            catch (Exception ex) { Log("  http fail " + ex.GetType().Name + " " + url); return null; }
+        }
+
+        /// <summary>Kugou answers in GB18030, other sources in UTF-8: keep the reading that fits.</summary>
+        static string GetFlexible(string url, string referer, int timeoutSeconds)
+        {
+            byte[] bytes = GetBytes(url, referer, timeoutSeconds);
+            if (bytes == null || bytes.Length == 0) return null;
+            string gb;
+            try { gb = Encoding.GetEncoding(936).GetString(bytes); }
+            catch { gb = null; }
+            string utf = Encoding.UTF8.GetString(bytes);
+            if (gb == null) return utf;
+            return CountBroken(gb) <= CountBroken(utf) ? gb : utf;
         }
 
         /// <summary>Percent-encode as GB18030: Kugou decodes its query as GBK, not UTF-8.</summary>
@@ -1548,20 +1558,10 @@ namespace Amc
 
         static string Get(string url, string referer, int timeoutSeconds)
         {
-            try
-            {
-                Net.EnsureTls();
-                var req = (HttpWebRequest)WebRequest.Create(url);
-                req.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
-                req.Headers.Add("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8");
-                if (!string.IsNullOrEmpty(referer)) req.Referer = referer;
-                req.Timeout = timeoutSeconds * 1000;
-                req.ReadWriteTimeout = timeoutSeconds * 1000;
-                using (var resp = (HttpWebResponse)req.GetResponse())
-                using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
-                    return sr.ReadToEnd();
-            }
-            catch (Exception ex) { Log("  http fail " + ex.GetType().Name + " " + url); return null; }
+            byte[] bytes = GetBytes(url, referer, timeoutSeconds);
+            if (bytes == null) return null;
+            using (var sr = new StreamReader(new System.IO.MemoryStream(bytes), Encoding.UTF8, true))
+                return sr.ReadToEnd();
         }
     }
 }

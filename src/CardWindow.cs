@@ -3017,6 +3017,17 @@ namespace Amc
                     LyricDoc doc = null;
                     try { doc = _lyr.Get(t, a, dur, false); }
                     catch { doc = null; }
+                    // A lookup that died on the wire deserves another chance while the song is
+                    // still playing (the sources were fine, the network was not). A lookup that
+                    // simply found nothing is left alone: retrying would only cost time.
+                    for (int attempt = 0; doc == null && LyricsService.LastLookupNetworkFail && attempt < 2; attempt++)
+                    {
+                        System.Threading.Thread.Sleep(attempt == 0 ? 4000 : 12000);
+                        if (_pendingKey != key) return;
+                        LyricsService.Log("lyric retry " + (attempt + 1) + " t=" + t);
+                        try { doc = _lyr.Get(t, a, dur, true); }
+                        catch { doc = null; }
+                    }
                     Dispatcher.BeginInvoke(new Action(delegate
                     {
                         if (_pendingKey != key) return;
