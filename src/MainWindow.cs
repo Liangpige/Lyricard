@@ -1270,6 +1270,41 @@ namespace Amc
         {
             var box = new StackPanel();
 
+            // TTML first: the AMLL database is keyed by the NetEase id we already have, so a hit
+            // costs one fetch and gives the lyric page word-level timing without any plugin.
+            box.Children.Add(Section(Strings.T("page.settings.ttml")));
+            box.Children.Add(Row(Strings.T("lbl.ttml"),
+                Toggle(_cfg.TtmlLyrics, delegate(bool v)
+                {
+                    _cfg.TtmlLyrics = v;
+                    TtmlSource.Enabled = v;
+                    _cfg.Save();
+                    LyricsService.Log("ttml lyrics -> " + (v ? "on" : "off"));
+                    RebuildAll();
+                })));
+            box.Children.Add(Hint(Strings.F("ttml.hint", TtmlSource.CachedCountCached())));
+
+            // Optional accurate clock: a CEF player with its debug port open answers with its own
+            // media element position. Off by default — an open debug port is a local backdoor.
+            box.Children.Add(Section(Strings.T("page.settings.cdp")));
+            box.Children.Add(Row(Strings.T("lbl.cdp"),
+                Toggle(_cfg.CdpProgress, delegate(bool v)
+                {
+                    _cfg.CdpProgress = v;
+                    CdpBridge.Enabled = v;
+                    CdpBridge.Reset();
+                    _cfg.Save();
+                    LyricsService.Log("cdp progress -> " + (v ? "on" : "off"));
+                    RebuildAll();
+                })));
+            box.Children.Add(Hint(Strings.F("cdp.hint", "--remote-debugging-port=" + _cfg.CdpPort)));
+            box.Children.Add(Hint(CdpBridge.StatusText()));
+
+            // Read-only: which injector/plugins the player already carries, so "install InfLink"
+            // is advice we can check instead of a guess.
+            box.Children.Add(Section(Strings.T("page.settings.plugins")));
+            box.Children.Add(Hint(NcmPlugins.Describe()));
+
             // NetEase fallback: its SMTC publisher is broken on some builds, and the card then
             // shows nothing while it plays. Reading the client's window title works but costs the
             // transport buttons and an exact duration, so the copy says so and points at plugins.

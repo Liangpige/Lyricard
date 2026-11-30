@@ -1218,6 +1218,12 @@ namespace Amc
             {
                 if (c.Src == "netease")
                 {
+                    // TTML first: the AMLL database is keyed by the very id we already hold, and
+                    // its lines are word-timed, which is why it beats the LRC endpoint whenever it
+                    // has the song. Anything short of three lines falls through to LRC.
+                    LyricDoc tt = TtmlSource.Fetch(c.Id);
+                    if (tt != null && tt.Lines.Count >= 3) return tt;
+
                     string url = "https://music.163.com/api/song/lyric?id=" + c.Id + "&lv=1&tv=-1";
                     string body = Get(url, null);
                     if (string.IsNullOrEmpty(body)) return null;
@@ -1503,6 +1509,12 @@ namespace Amc
             int n = 0;
             foreach (char c in s) if (c == '\uFFFD') n++;
             return n;
+        }
+
+        /// <summary>Plain text fetch for the TTML source (same TLS/UA/timeout rules as the providers).</summary>
+        internal static string FetchText(string url, int timeoutSeconds)
+        {
+            return Get(url, null, timeoutSeconds);
         }
 
         static string Get(string url, string referer, int timeoutSeconds)

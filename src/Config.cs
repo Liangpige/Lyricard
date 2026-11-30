@@ -46,6 +46,12 @@ namespace Amc
         /// own window title instead. Off by default; see the settings page for the trade-offs.
         /// </summary>
         public bool NetEaseWindowMode = false;
+        /// <summary>Look the song up in the AMLL TTML database before the platform LRC sources.</summary>
+        public bool TtmlLyrics = true;
+        /// <summary>Read the progress from a CEF player's debug port instead of its SMTC timeline.</summary>
+        public bool CdpProgress = false;
+        /// <summary>Port that player was started with (--remote-debugging-port).</summary>
+        public int CdpPort = 9222;
         /// <summary>What a mouse-wheel notch over the card does: scale | volume | off.</summary>
         public string WheelAction = "off";
         // Default off: a fresh copy should never touch somebody else's Run key on first launch.
@@ -336,6 +342,13 @@ namespace Amc
             get { return Path.Combine(Dir, "config.ini"); }
         }
 
+        /// <summary>Push the two CDP keys into the service that owns the port settings.</summary>
+        void CdpProgress_Apply()
+        {
+            CdpBridge.Enabled = CdpProgress;
+            CdpBridge.Port = CdpPort > 0 && CdpPort < 65536 ? CdpPort : 9222;
+        }
+
         public static Config Load()
         {
             var c = new Config();
@@ -371,6 +384,8 @@ namespace Amc
             catch { }
             c.ClampAll();
             c.PinFollowedColours();
+            TtmlSource.Enabled = c.TtmlLyrics;
+            c.CdpProgress_Apply();
             return c;
         }
 
@@ -425,6 +440,18 @@ namespace Amc
                         case "NetEaseWindowMode":
                             if (bool.TryParse(v, out b)) NetEaseWindowMode = b;
                             SmtcService.WindowMode = NetEaseWindowMode;
+                            break;
+                        case "TtmlLyrics":
+                            if (bool.TryParse(v, out b)) TtmlLyrics = b;
+                            TtmlSource.Enabled = TtmlLyrics;
+                            break;
+                        case "CdpProgress":
+                            if (bool.TryParse(v, out b)) CdpProgress = b;
+                            CdpProgress_Apply();
+                            break;
+                        case "CdpPort":
+                            if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) CdpPort = n;
+                            CdpProgress_Apply();
                             break;
                         case "HideFullscreen":
                             if (bool.TryParse(v, out b)) HideFullscreen = b;
@@ -684,6 +711,9 @@ namespace Amc
                 sb.AppendLine("ClickThroughMode=" + ClickThroughMode);
                 sb.AppendLine("HideFullscreen=" + HideFullscreen);
                 sb.AppendLine("NetEaseWindowMode=" + NetEaseWindowMode);
+                sb.AppendLine("TtmlLyrics=" + TtmlLyrics);
+                sb.AppendLine("CdpProgress=" + CdpProgress);
+                sb.AppendLine("CdpPort=" + CdpPort.ToString(CultureInfo.InvariantCulture));
                 sb.AppendLine("WheelAction=" + WheelAction);
                 sb.AppendLine("AutoStart=" + AutoStart);
                 sb.AppendLine("AutoCheckUpdate=" + AutoCheckUpdate);

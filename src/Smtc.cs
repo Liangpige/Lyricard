@@ -836,6 +836,24 @@ namespace Amc
             }
             // A placeholder reading carries no duration either; the last real one still applies.
             if (placeholder && np.Dur.TotalSeconds < 1 && _fbDur.TotalSeconds > 1) np.Dur = _fbDur;
+
+            // Optional: a CEF player started with its debug port answers with the media element's
+            // own clock, which is far better than what some clients publish over SMTC. A failure
+            // here is silent; the snapshot above simply stays in charge.
+            if (CdpBridge.Enabled)
+            {
+                double cPos, cDur;
+                bool cPaused;
+                if (CdpBridge.TrySample(out cPos, out cDur, out cPaused))
+                {
+                    tlOk = true;
+                    tlPos = TimeSpan.FromSeconds(cPos);
+                    tlStart = TimeSpan.Zero;
+                    if (cDur > 0.5) np.Dur = TimeSpan.FromSeconds(cDur);
+                    np.Playing = !cPaused;
+                }
+            }
+
             var nowLocal = DateTime.Now;
             // Everything the card shows is relative to the timeline start (normally 0), so a
             // stream with a non-zero start still lines its bar, lyrics and seek up correctly.

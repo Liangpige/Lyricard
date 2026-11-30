@@ -107,6 +107,21 @@ namespace Amc
                 "十分建议通过给您的网易云安装完善 SMTC 功能的插件（网上有，去搜一下）解决问题。",
                 "Strongly recommended: install a plugin that fixes SMTC for your NetEase client (search online) instead of using this.");
             Both("ne.hint3", "此功能建议作为备选使用。", "Treat this as a fallback only.");
+            Both("page.settings.ttml", "歌词增强", "Lyric boost");
+            Both("lbl.ttml", "优先使用 AMLL 的 TTML 词库", "Prefer the AMLL TTML database");
+            Both("ttml.hint",
+                "按网易云歌曲 ID 从 AMLL 公开词库（CC0，只取数据不并代码）取逐词 TTML：命中时优先于普通 LRC，没命中自动回落。已缓存 {0} 个文件，存放在 data\\ttml。",
+                "Looks the NetEase song id up in the public AMLL TTML database (CC0 data only): a hit wins over plain LRC, a miss falls back silently. {0} file(s) cached in data\\ttml.");
+            Both("page.settings.cdp", "进度读取（实验）", "Progress (experimental)");
+            Both("lbl.cdp", "从播放器调试端口读进度", "Read progress from the player's debug port");
+            Both("cdp.hint",
+                "需要先用 {0} 参数启动播放器（网易云、LX Music 这类 CEF 播放器支持），再打开本开关：位置来自页面里的媒体元素，比客户端自己报的 SMTC 时间轴准。调试端口没有鉴权，同机任何程序都能连，所以默认关闭；连不上会自动退回 SMTC，不会报错。",
+                "Start the player with {0} first (CEF players such as NetEase or LX Music), then switch this on: the position comes from the page's own media element and beats the client's SMTC timeline. The debug port has no authentication and any local program can connect, so it stays off by default; a failed connection silently falls back to SMTC.");
+            Both("page.settings.plugins", "插件状态", "Plugins");
+            Both("plugin.none", "未检测到 BetterNCM 插件。装 InfLink-rs 之类的插件可以让网易云自己给出准确时间轴，比任何绕过方案都稳。", "No BetterNCM plugins found. A plugin such as InfLink-rs makes NetEase publish a real timeline, which beats any workaround.");
+            Both("plugin.found", "检测到 BetterNCM：{0} 个插件。{1}", "BetterNCM found: {0} plugin(s). {1}");
+            Both("plugin.inflink", "其中包含 InfLink（SMTC 时间轴补全）。", "Including InfLink (timeline fix).");
+            Both("plugin.plain", "未见 InfLink；装它可补齐 SMTC 时间轴。", "No InfLink; installing it fixes the timeline.");
             Both("page.settings.fullscreen.hint", "前台窗口铺满卡片所在的那块屏幕时，卡片自动收起，退出全屏后自己回来。其它屏幕上的全屏不影响。", "When a fullscreen window covers the monitor the card sits on, the card steps aside and comes back when you leave fullscreen. Fullscreen on another monitor does not count.");
             Both("page.settings.wheel", "卡片滚轮", "Mouse wheel on the card");
             Both("wheel.scale", "缩放卡片", "Scale the card");
