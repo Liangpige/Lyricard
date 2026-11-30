@@ -120,6 +120,23 @@ namespace Amc
             Both("ttml.hint",
                 "按播放器给出的歌曲 ID 从 AMLL 公开词库（CC0，只取数据不并代码）取逐词 TTML：它和普通 LRC 一样参与打分（行数与覆盖时长，分数低的让位），没命中自动回落。网易云与 QQ 音乐有直接对应，已缓存 {0} 个文件，存放在 data\\ttml。",
                 "Looks the player's song id up in the public AMLL TTML database (CC0 data only): a hit is scored against the plain LRC (line count and span, lower score steps aside) instead of overriding it; a miss falls back silently. NetEase and QQ Music map directly; {0} file(s) cached in data\\ttml.");
+            Both("page.home.cef", "调试模式启动", "Debug-port start");
+            Both("cef.hint",
+                "「{0}」是 Chromium 内核，带调试端口启动后能直接读到页面里的播放进度条，比系统媒体时间轴准得多。点下面的按钮会以 --remote-debugging-port={1} 启动它，并顺手打开「进度读取」；如果它已经在播放，会先退出再启动，播放会中断。",
+                "\"{0}\" runs on Chromium, so a DevTools port lets us read the page's own progress bar, far finer than the system media timeline. The button below starts it with --remote-debugging-port={1} and switches the reader on; if it is already playing it will be closed first, so playback is interrupted.");
+            Both("cef.start", "以调试模式启动「{0}」", "Start \"{0}\" with the debug port");
+            Both("cef.state.on", "进度读取：已开启", "Reader: on");
+            Both("cef.state.off", "进度读取：未开启", "Reader: off");
+            Both("cef.title", "调试模式启动", "Debug-port start");
+            Both("cef.needClose",
+                "需要先退出「{0}」才能带调试端口重新启动，当前播放会中断。\n\n继续吗？",
+                "\"{0}\" has to close before it can restart with the debug port, so playback will be interrupted.\n\nContinue?");
+            Both("cef.closeFail", "「{0}」没有在 6 秒内退出，已取消。请手动退出后再点一次。", "\"{0}\" did not close within 6 seconds; nothing was started. Quit it yourself and try again.");
+            Both("cef.launchFail", "启动失败：{0}", "Could not start the player: {0}");
+            Both("cef.portFail", "已启动，但端口 {0} 在 10 秒内没有响应。可能被占用，或被安全软件拦下。", "The player started but port {0} did not answer within 10 seconds. It may be taken or blocked by security software.");
+            Both("cef.ok", "「{0}」已带调试端口启动（{1}），进度读取已打开。放一首歌看看进度条是否跟着走。", "\"{0}\" is running with the debug port ({1}) and the reader is on. Play something and check that the bar moves.");
+            Both("cef.verifyFail", "端口是通的，但从「{0}」的页面里读不到在走的进度，已把开关关回去。这个版本可能没把进度写进页面。", "The port answered, but no moving position could be read from \"{0}\", so the switch has been turned back off. This version may not publish progress to the page.");
+
             Both("page.settings.cdp", "进度读取（实验）", "Progress (experimental)");
             Both("lbl.cdp", "从播放器调试端口读进度", "Read progress from the player's debug port");
             Both("cdp.hint",

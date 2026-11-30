@@ -18,6 +18,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Markup;
 using System.Windows.Shapes;
+using System.Threading;
 using System.Windows.Threading;
 
 namespace Amc
@@ -977,6 +978,10 @@ namespace Amc
                 })));
             box.Children.Add(Hint(Strings.T("page.home.autostart.hint")));
 
+            // a CEF player can hand us the page's own progress bar; offer to start it that way
+            string cefKey = BoundCefKey();
+            if (cefKey != null) box.Children.Add(CefCard(cefKey));
+
             // players: only what the user ticked here may drive the card
             box.Children.Add(Section(Strings.T("page.home.players")));
 
@@ -1075,6 +1080,126 @@ namespace Amc
         }
 
         /// <summary>Small grey paragraph used for explanations under a control.</summary>
+        /// <summary>The first ticked player whose UI is a Chromium page (only those can expose CDP).</summary>
+        string BoundCefKey()
+        {
+            for (int i = 0; i < Players.Known.Length; i++)
+            {
+                string k = Players.Known[i].Key;
+                if (PlayerLaunch.IsCef(k) && IsBoundKey(k)) return k;
+            }
+            return null;
+        }
+
+        /// <summary>One card on the home page: start the player with its DevTools port and turn the reader on.</summary>
+        UIElement CefCard(string key)
+        {
+            var box = new StackPanel();
+            int port = PlayerLaunch.PortFor(key);
+            bool on = _cfg.CdpProgress && _cfg.CdpPort == port;
+            box.Children.Add(Section(Strings.T("page.home.cef")));
+            box.Children.Add(Hint(Strings.F("cef.hint", PlayerLaunch.NameFor(key), port.ToString())));
+
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 6) };
+            string keyCopy = key;
+            row.Children.Add(Pill(Strings.F("cef.start", PlayerLaunch.NameFor(key)), delegate { StartCef(keyCopy); }, !on));
+            string state = on ? Strings.T("cef.state.on") : Strings.T("cef.state.off");
+            var lbl = Label(state, 12, on ? TextMain : TextDim, FontWeights.Normal);
+            lbl.Margin = new Thickness(10, 0, 0, 0);
+            row.Children.Add(lbl);
+            box.Children.Add(row);
+            return box;
+        }
+
+        void StartCef(string key)
+        {
+            int port = PlayerLaunch.PortFor(key);
+            string name = PlayerLaunch.NameFor(key);
+
+            if (PlayerLaunch.PortAlive(port))
+            {
+                EnableCef(key, port, true);
+                return;
+            }
+
+            if (PlayerLaunch.IsRunning(key))
+            {
+                var answer = MessageBox.Show(this,
+                    Strings.F("cef.needClose", name),
+                    Strings.T("cef.title"), MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (answer != MessageBoxResult.Yes) return;
+                string why;
+                if (!PlayerLaunch.Close(key, 6000, out why))
+                {
+                    MessageBox.Show(this, Strings.F("cef.closeFail", name), Strings.T("cef.title"),
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                Thread.Sleep(700);
+            }
+
+            string detail;
+            if (!PlayerLaunch.Launch(key, out detail))
+            {
+                MessageBox.Show(this, Strings.F("cef.launchFail", detail), Strings.T("cef.title"),
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            if (!PlayerLaunch.WaitReady(port, 10000))
+            {
+                MessageBox.Show(this, Strings.F("cef.portFail", port.ToString()), Strings.T("cef.title"),
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            EnableCef(key, port, false);
+        }
+
+        /// <summary>Turn the reader on only after it produced real readings; otherwise put the switch back.</summary>
+        void EnableCef(string key, int port, bool alreadyOpen)
+        {
+            string name = PlayerLaunch.NameFor(key);
+            var worker = new Thread(delegate()
+            {
+                string detail;
+                bool ok = PlayerLaunch.Verify(port, out detail);
+                LyricServiceLog("cef start " + key + " port=" + port + " already=" + (alreadyOpen ? "1" : "0") + " verify=" + (ok ? "1" : "0") + " " + detail);
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (ok)
+                    {
+                        _cfg.CdpProgress = true;
+                        _cfg.CdpPort = port;
+                        _cfg.Save();
+                        CdpBridge.Enabled = true;
+                        CdpBridge.Apply();
+                        RebuildAll();
+                        MessageBox.Show(this, Strings.F("cef.ok", name, port.ToString()), Strings.T("cef.title"),
+                            MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                    else
+                    {
+                        CdpBridge.Enabled = false;
+                        CdpBridge.Apply();
+                        if (_cfg.CdpProgress)
+                        {
+                            _cfg.CdpProgress = false;
+                            _cfg.Save();
+                        }
+                        RebuildAll();
+                        MessageBox.Show(this, Strings.F("cef.verifyFail", name), Strings.T("cef.title"),
+                            MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+                }));
+            });
+            worker.IsBackground = true;
+            worker.Start();
+        }
+
+        static void LyricServiceLog(string text)
+        {
+            LyricsService.Log(text);
+        }
+
         TextBlock Hint(string text)
         {
             var t = Label(text, 11, TextFaint, FontWeights.Normal);
