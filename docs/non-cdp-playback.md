@@ -209,7 +209,9 @@ else if (samePlayer) { np.Title = _fbTitle; np.Artist = _fbArtist; np.Album = _f
 
 ```csharp
 // src/Smtc.cs:1274
-void Transport(string label, GlobalSystemMediaTransportControlsSession s, Func<...> call, Func<...> flip = null)
+void Transport(string label, GlobalSystemMediaTransportControlsSession s,
+               Func<GlobalSystemMediaTransportControlsSession, Windows.Foundation.IAsyncOperation<bool>> call,
+               Func<GlobalSystemMediaTransportControlsSession, Windows.Foundation.IAsyncOperation<bool>> flip = null)
 {
     RunOnWorker(delegate {
         string before = SessionState(s);
@@ -248,7 +250,7 @@ while (a.Status == AsyncStatus.Started && guard < 2500) ...
 封面字节来自 `props.Thumbnail.OpenReadAsync()`，用 FNV-1a 哈希判断「是不是同一张」：
 
 ```csharp
-// src/Smtc.cs:1230
+// src/Smtc.cs:1242
 static string ArtHash(byte[] data)
 {
     ulong h = 14695981039346656037UL;
@@ -408,7 +410,7 @@ np.Start = tlOk ? tlStart : TimeSpan.Zero;
 同理，**我们把位置换算成「相对时间轴起点」来显示与定位歌词**：
 
 ```csharp
-double reported = tlOk ? (tlPos - tlStart).TotalSeconds : ...;
+double reported = tlOk ? (tlPos - tlStart).TotalSeconds : (_anchorValid ? _anchorPos.TotalSeconds : 0.0);
 ```
 
 而发 seek 的时候要加回去：
