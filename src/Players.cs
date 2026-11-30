@@ -624,6 +624,27 @@ namespace Amc
         /// Known players that are installed and/or running, plus any extra session that the
         /// user could bind manually (returned separately so the UI can offer "add other").
         /// </summary>
+        /// <summary>
+        /// Which built-in players have a live process right now, as one comparable string.
+        /// Cheap on purpose: it only asks the process table, never the start menu, so the home
+        /// page can poll it every few seconds to notice a player that was started after the page
+        /// was drawn (the list used to be a snapshot taken at render time).
+        /// </summary>
+        public static string RunningSignature()
+        {
+            var sb = new System.Text.StringBuilder();
+            try
+            {
+                for (int i = 0; i < Known.Length; i++)
+                {
+                    sb.Append(Known[i].Key);
+                    sb.Append(AnyProcessRunning(Known[i]) ? '1' : '0');
+                }
+            }
+            catch { }
+            return sb.ToString();
+        }
+
         public static List<DetectedPlayer> Detect(string[] runningAumids, out List<string> unknownAumids)
         {
             unknownAumids = new List<string>();

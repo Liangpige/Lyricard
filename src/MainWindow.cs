@@ -18,6 +18,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Markup;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 
 namespace Amc
 {
@@ -113,6 +114,28 @@ namespace Amc
         }
 
         /// <summary>Show the single main window (creating it once); safe to call repeatedly.</summary>
+        /// <summary>
+        /// Watches the process table while the home page is on screen. The list is rebuilt only
+        /// when a player starts or stops, so nothing flickers while the user is toggling things.
+        /// </summary>
+        void StartPlayersWatch()
+        {
+            if (_playersTick != null) { _playersTick.Start(); return; }
+            _playersTick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            _playersTick.Tick += delegate
+            {
+                if (_playersSig == null) return;
+                if (!IsVisible || _page != "home") return;
+                string sig;
+                try { sig = Players.RunningSignature(); } catch { return; }
+                if (sig == _playersSig) return;
+                _playersSig = sig;
+                LyricsService.Log("players changed -> repaint list");
+                RebuildAll();
+            };
+            _playersTick.Start();
+        }
+
         public static MainWindow Open(Config cfg, CardWindow card)
         {
             if (_open == null)
@@ -121,6 +144,7 @@ namespace Amc
                 _open.Closed += delegate { _open = null; };
             }
             if (!_open.IsVisible) _open.Show();
+            _open.StartPlayersWatch();
             if (_open.WindowState == WindowState.Minimized) _open.WindowState = WindowState.Normal;
             _open.Activate();
 
@@ -872,6 +896,11 @@ namespace Amc
         // Set when a rail stop is picked: the next render of the look page opens at its top
         // instead of keeping the offset of the stop we just left.
         bool _scrollTopOnce;
+        // The home page's player list used to be a snapshot taken when the page was drawn, so a
+        // player started afterwards stayed "not detected" until the page was re-entered. Poll the
+        // process table (cheap) and rebuild only when the set of running players actually changes.
+        DispatcherTimer _playersTick;
+        string _playersSig;
 
         // ---- update state (see Updater.cs) ----
         TextBlock _updText;
@@ -953,6 +982,7 @@ namespace Amc
 
             System.Collections.Generic.List<string> unknown;
             var detected = Players.Detect(SmtcService.SessionAumids, out unknown);
+            _playersSig = Players.RunningSignature();
             // The list shows every built-in player, installed or not, so it no longer changes
             // shape behind the user's back (a not-installed entry is dimmed and inert). Only
             // detection decides whether the switch works.
