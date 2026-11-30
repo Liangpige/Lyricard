@@ -125,7 +125,6 @@ namespace Amc
             Both("cef.closeFail", "「{0}」没有在 6 秒内退出，已取消。请手动退出后再点一次。", "\"{0}\" did not close within 6 seconds; nothing was started. Quit it yourself and try again.");
             Both("cef.launchFail", "启动失败：{0}", "Could not start the player: {0}");
             Both("cef.portFail", "已启动，但端口 {0} 在 10 秒内没有响应。可能被占用，或被安全软件拦下。", "The player started but port {0} did not answer within 10 seconds. It may be taken or blocked by security software.");
-            Both("cef.ok", "「{0}」已带调试端口启动（{1}），进度读取已打开。放一首歌看看进度条是否跟着走。", "\"{0}\" is running with the debug port ({1}) and the reader is on. Play something and check that the bar moves.");
             Both("cef.verifyFail", "端口是通的，但从「{0}」的页面里读不到在走的进度，已把开关关回去。这个版本可能没把进度写进页面。", "The port answered, but no moving position could be read from \"{0}\", so the switch has been turned back off. This version may not publish progress to the page.");
 
             Both("page.settings.cdp", "进度读取（实验）", "Progress (experimental)");

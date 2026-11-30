@@ -1183,8 +1183,6 @@ namespace Amc
                             LyricServiceLog("cef minimize " + key + " windows=" + folded);
                         }
                         RebuildAll();
-                        MessageBox.Show(this, Strings.F("cef.ok", name, port.ToString()), Strings.T("cef.title"),
-                            MessageBoxButton.OK, MessageBoxImage.Information);
                     }
                     else
                     {
