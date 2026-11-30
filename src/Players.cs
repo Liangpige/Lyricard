@@ -7,6 +7,7 @@
 // ---------------------------------------------------------------------------
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -604,6 +605,62 @@ namespace Amc
         }
 
         /// <summary>True when a process with one of this player's exe names is alive right now.</summary>
+        // Portable builds (the LX Music green zip, a self-extracted player …) never touch the
+        // start menu, App Paths or the uninstall list, so the only trace they leave is a running
+        // process. Remember where that process lived; next launch, the file alone proves the
+        // player is installed, and the debug-port button can start it while it is closed.
+        static readonly Dictionary<string, string> _learned =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>True when a newly learned path has not been written to config.ini yet.</summary>
+        public static bool LearnedDirty;
+
+        public static void LearnPath(string key, string path)
+        {
+            if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(path)) return;
+            string old;
+            if (_learned.TryGetValue(key, out old) && string.Equals(old, path, StringComparison.OrdinalIgnoreCase)) return;
+            _learned[key] = path;
+            LearnedDirty = true;
+        }
+
+        public static string LearnedPath(string key)
+        {
+            string path;
+            return (!string.IsNullOrEmpty(key) && _learned.TryGetValue(key, out path)) ? path : null;
+        }
+
+        public static IEnumerable<KeyValuePair<string, string>> LearnedPairs()
+        {
+            return _learned;
+        }
+
+        /// <summary>Full path of the running exe for this player, or null when it is closed.</summary>
+        static string RunningExe(PlayerInfo p)
+        {
+            for (int i = 0; i < p.Exes.Length; i++)
+            {
+                string name = p.Exes[i];
+                if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name = name.Substring(0, name.Length - 4);
+                try
+                {
+                    var ps = Process.GetProcessesByName(name);
+                    for (int j = 0; j < ps.Length; j++)
+                    {
+                        try
+                        {
+                            string path = ps[j].MainModule.FileName;
+                            if (!string.IsNullOrEmpty(path) && File.Exists(path)) return path;
+                        }
+                        catch { }
+                        finally { ps[j].Dispose(); }
+                    }
+                }
+                catch { }
+            }
+            return null;
+        }
+
         static bool AnyProcessRunning(PlayerInfo p)
         {
             for (int i = 0; i < p.Exes.Length; i++)
@@ -666,7 +723,23 @@ namespace Amc
                 // Portable builds (the LX Music green zip is one) never touch the start menu or
                 // App Paths, so a running process is the only trace they leave behind. Treat it
                 // like "running": the row becomes usable as soon as the app is open.
-                if (!d.Installed && !d.Running && AnyProcessRunning(p)) d.Running = true;
+                if (!d.Running)
+                {
+                    string runExe = RunningExe(p);
+                    if (runExe != null)
+                    {
+                        LearnPath(p.Key, runExe);
+                        d.Running = true;
+                    }
+                }
+                // A remembered path that still exists is proof enough: portable players leave no
+                // registry trace, and "未检测到" for something the user just used is worse than
+                // trusting the file we saw last time.
+                if (!d.Installed)
+                {
+                    string learned = LearnedPath(p.Key);
+                    if (!string.IsNullOrEmpty(learned) && File.Exists(learned)) d.Installed = true;
+                }
                 for (int j = 0; j < running.Count; j++)
                 {
                     if (MatchAumid(running[j]) == p)

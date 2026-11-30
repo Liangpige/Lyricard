@@ -428,6 +428,11 @@ namespace Amc
 
         void ApplyKey(string k, string v)
         {
+                    if (k != null && k.StartsWith("PlayerPath.", StringComparison.OrdinalIgnoreCase))
+                    {
+                        Players.LearnPath(k.Substring("PlayerPath.".Length), v);
+                        return;
+                    }
                     double d;
                     bool b;
                     int n;
@@ -720,6 +725,8 @@ namespace Amc
                 sb.AppendLine("NetEaseWindowMode=" + NetEaseWindowMode);
                 sb.AppendLine("TtmlLyrics=" + TtmlLyrics);
                 sb.AppendLine("FirstRunShown=" + FirstRunShown);
+                foreach (var kv in Players.LearnedPairs())
+                    sb.AppendLine("PlayerPath." + kv.Key + "=" + kv.Value);
                 sb.AppendLine("CdpProgress=" + CdpProgress);
                 sb.AppendLine("CdpPort=" + CdpPort.ToString(CultureInfo.InvariantCulture));
                 sb.AppendLine("WheelAction=" + WheelAction);

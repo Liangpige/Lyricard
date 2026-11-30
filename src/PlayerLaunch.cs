@@ -89,6 +89,10 @@ namespace Amc
                 if (hit != null) return hit;
             }
 
+            // Remembered from the last time it ran: portable builds leave nothing else behind.
+            string learned = Players.LearnedPath(key);
+            if (!string.IsNullOrEmpty(learned) && File.Exists(learned)) return learned;
+
             string[] guesses = key == "lxmusic"
                 ? new string[]
                   {

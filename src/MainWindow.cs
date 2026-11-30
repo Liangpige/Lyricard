@@ -987,6 +987,7 @@ namespace Amc
 
             System.Collections.Generic.List<string> unknown;
             var detected = Players.Detect(SmtcService.SessionAumids, out unknown);
+            if (Players.LearnedDirty) { Players.LearnedDirty = false; _cfg.Save(); }
             _playersSig = Players.RunningSignature();
             // The list shows every built-in player, installed or not, so it no longer changes
             // shape behind the user's back (a not-installed entry is dimmed and inert). Only
