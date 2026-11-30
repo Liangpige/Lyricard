@@ -9,7 +9,7 @@ namespace Amc
 {
     /// <summary>
     /// TTML lyric source backed by the public AMLL database (CC0 data). A file is looked up by
-    /// the NetEase song id that the search step already gives us, so no extra lookup is needed.
+    /// the song id that the search step already gives us (NetEase numeric id, QQ songmid), so no extra lookup is needed.
     /// Only line timing is kept: the card draws one line at a time and the existing offset knob
     /// stays the only timing control, so per-word timing would add cost without changing a pixel.
     /// Downloads are cached under data\ttml; a second play never touches the network.
@@ -23,9 +23,22 @@ namespace Amc
         // is not, and it serves the same file with a long cache. Raw is the fallback.
         static readonly string[] Hosts =
         {
-            "https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main/ncm-lyrics/",
-            "https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main/ncm-lyrics/"
+            "https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main/",
+            "https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main/"
         };
+
+        /// <summary>
+        /// Directory inside the database for a lyric provider. The database keeps one folder per
+        /// platform and names each file after the id that platform uses, so the id we already hold
+        /// from the search step is all we need. Providers without a folder (kugou, lrclib) have no
+        /// TTML copy and answer null here.
+        /// </summary>
+        static string FolderOf(string source)
+        {
+            if (string.Equals(source, "netease", StringComparison.OrdinalIgnoreCase)) return "ncm-lyrics/";
+            if (string.Equals(source, "qq", StringComparison.OrdinalIgnoreCase)) return "qq-lyrics/";
+            return null;
+        }
 
         static string Dir
         {
@@ -36,9 +49,11 @@ namespace Amc
         /// Returns a line-timed document for the given NetEase song id, or null when the file is
         /// missing, unreachable or carries nothing usable. Callers fall back to the LRC endpoint.
         /// </summary>
-        public static LyricDoc Fetch(string songId)
+        public static LyricDoc Fetch(string songId, string source)
         {
             if (!Enabled) return null;
+            string folder = FolderOf(source);
+            if (folder == null) return null;
             string id = CleanId(songId);
             if (id.Length == 0) return null;
 
@@ -63,7 +78,7 @@ namespace Amc
 
                 for (int i = 0; i < Hosts.Length; i++)
                 {
-                    string body = LyricsService.FetchText(Hosts[i] + id + ".ttml", 2);
+                    string body = LyricsService.FetchText(Hosts[i] + folder + id + ".ttml", 2);
                     if (string.IsNullOrEmpty(body)) continue;
                     // A miss answers with an html error page; a real file carries a tt element.
                     if (body.IndexOf("<tt", StringComparison.Ordinal) < 0) continue;
@@ -137,7 +152,11 @@ namespace Amc
             for (int i = 0; i < raw.Length; i++)
             {
                 char ch = raw[i];
-                if (ch >= '0' && ch <= '9') sb.Append(ch);
+                // NetEase ids are digits, QQ ids are alphanumeric songmids ("0000Dso20pNy35"):
+                // dropping letters would make every QQ lookup empty. Anything that could climb
+                // out of the cache directory is rejected instead.
+                bool ok = (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '-' || ch == '_';
+                if (ok && sb.Length < 64) sb.Append(ch);
             }
             return sb.ToString();
         }
