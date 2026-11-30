@@ -113,6 +113,27 @@ namespace Amc
                 return;
             }
 
+            if (args != null && args.Length >= 1 && args[0] == "--cdpprobe")
+            {
+                // Which of the four layers answers on this port, and with what numbers. Used to
+                // decide whether a new CEF player needs a per-player tweak or nothing at all.
+                int probePort = 9222;
+                if (args.Length >= 2) int.TryParse(args[1], out probePort);
+                try { Console.OutputEncoding = System.Text.Encoding.UTF8; } catch { }
+                string report;
+                try { report = CdpBridge.Probe(probePort); }
+                catch (Exception ex) { report = "probe failed: " + ex.GetType().Name + " " + ex.Message; }
+                try
+                {
+                    string path = Path.Combine(Config.Dir, "cdpprobe.txt");
+                    File.WriteAllText(path, report + Environment.NewLine);
+                    LyricsService.Log("cdpprobe -> " + path);
+                }
+                catch { }
+                try { Console.WriteLine(report); } catch { }
+                return;
+            }
+
             if (args != null && args.Length >= 1 && args[0] == "--uninstall")
             {
                 bool silent = HasArg(args, "--silent");
