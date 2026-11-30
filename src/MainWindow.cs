@@ -1751,6 +1751,7 @@ namespace Amc
                     MessageBoxButton.OKCancel, MessageBoxImage.Question);
                 if (r != MessageBoxResult.OK) return;
                 LyricsService.ClearCache();
+                TtmlSource.DropCache();
                 _cfg.LastCacheClean = DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
                 _cfg.Save();
                 SetPage("lyrics");

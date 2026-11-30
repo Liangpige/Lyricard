@@ -5,7 +5,7 @@
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](#快速使用)
-[![Version](https://img.shields.io/badge/version-v0.4.6-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
+[![Version](https://img.shields.io/badge/version-v0.4.7-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-success.svg)](#自己编译)
 
 ![](docs/card.png)
@@ -107,7 +107,10 @@ Apple Music（Windows 版）、Spotify、网易云音乐、QQ 音乐、酷狗音
 - 读取不稳的播放器（网易云某些版本一次请求要等很久）不会被一两次失败打断：单次读取 1.5 秒超时，失败时沿用**当前播放器**上一次的标题与进度，换播放器才重置。
 - 同一个播放器可能同时挂着好几个系统会话（网易云常见：真会话 + 几个空壳）。选会话时按「正在播放 + 时间轴 + 位置是否在前进」打分，并且要求换人连续两轮领先，避免在会话之间来回跳（每跳一次封面都要重新等几秒）。按钮发出去的命令会回头核对播放器状态，没反应就在同一播放器上换一个会话/反向再试一次，日志里记 `transport <命令> ok= moved=`。
 - 有的网易云版本整场只上报标题 `Loading`（没有艺人、时长为 0）。这种占位标题会被当成「没有新信息」丢掉，同一播放器沿用上一次真实的歌名，所以卡片不会在播放中途变成 `Loading`。
-- 如果网易云的 SMTC 干脆不可用，设置页顶部有个**「网易云读窗口标题识曲」**开关（默认关）：打开后不再读 SMTC，改读网易云自己的窗口标题（歌名 + 艺人）、靠声音判断播放、时长从播放队列或歌词时间戳推。代价是卡片上的播放/暂停/上下曲按钮失效、封面改走 QQ 音乐联网兜底、时长偶尔不准 —— 所以它只是备选，最佳解仍然是给网易云装个把 SMTC 补充完整的插件。
+- 主页那份播放器列表每 4 秒对一次进程表：播放器开/关都会自己变，不用点「重新扫描」。
+- 绿色版播放器（例如 LX Music 的压缩包版）不写开始菜单、不写卸载项，第一次**运行过**之后会把它的 exe 路径记进配置（`PlayerPath.<key>`），之后关着也照样显示「已安装」，还能用主页的「调试模式启动」。
+- 如果网易云的 SMTC 干脆不可用，设置页顶部有个
+**「网易云读窗口标题识曲」**开关（默认关）：打开后不再读 SMTC，改读网易云自己的窗口标题（歌名 + 艺人）、靠声音判断播放、时长从播放队列或歌词时间戳推。代价是卡片上的播放/暂停/上下曲按钮失效、封面改走 QQ 音乐联网兜底、时长偶尔不准 —— 所以它只是备选，最佳解仍然是给网易云装个把 SMTC 补充完整的插件。
 
 > **有的播放器要先在它自己的设置里打开 SMTC**，否则 Lyricard 根本收不到它。
 > Apple Music、Spotify、Windows 媒体播放器默认就是开的；**网易云 / QQ 音乐 / 酷狗** 要在各自的
@@ -130,13 +133,17 @@ Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询
 - 网络结果打分：标题 0.50 + 艺人 0.30 + 时长 0.20，双边时长差 >12 秒直接判 0；单时间戳的整篇丢掉。
 - 「选择歌词…」列出候选并显示匹配度（≥0.88 绿、≥0.70 琥珀），挑一个就固定下来。
 - 缓存按需清理（间隔天数可设，默认只记日期不自动删），可导出到 `data\lrc-export\`。
+- 另有一路 **AMLL 公开词库**（`amll-dev/amll-ttml-db`，CC0、只取数据不并代码）：按各平台自己的歌曲 ID 去 `ncm-lyrics/`、`qq-lyrics/` 取 TTML，和平台 LRC **一起打分**（行数 + 覆盖时长，分低的让位），没命中就照旧走平台接口。缓存在 `data\ttml\`，未命中记 7 天负缓存，不会每次都白等超时。设置页「歌词增强」可以关掉。
 
 ## 高精度进度（实验，默认关）
 
 网易云这类客户端不把真实进度写进系统会话，卡片只能靠自走时钟估。设置页「进度读取（实验）」打开后，改用播放器**自带调试端口**直接读页面：
 
-- 启动参数 `--remote-debugging-port=9222`（LX Music 用 9223）。播放器得**带着这个参数启动**，已经在跑的先关掉；这个开关不会替你重启播放器。
+- 最省事的用法：主页「调试模式启动」卡里的按钮 —— 它用网易云自己的 exe 带 `--remote-debugging-port=9222` 重新启动（**正在播的会先退出，播放会中断**），启动后把它的窗口折到任务栏，并顺手打开进度读取。成功不弹窗，按钮旁直接显示「进度读取：已开启」；失败会告诉你卡在哪一步。
+- 也可以自己给快捷方式加 `--remote-debugging-port=9222` 再启动；播放器已经在跑时再带参启动只会唤醒旧实例，端口不会开。
 - 读的是页面里的播放进度条（`<input type="range">` 的 `value`/`max` 是浮点秒），没有媒体元素时退回时间文本；只对**正在驱动卡片的那个播放器**生效，另一个播放器的端口不会影响它。
+- 在播放器里拖动进度条，卡片会立刻跟过去（这条跳变直接采信页面的进度条，不再受「网易云时间轴不可信」那套启发式限制）。
+- 读取是 400 ms 轮询 + 2.5 s 缓存，卡片只在新样本到达时对齐一次、并按样本年龄补偿，所以进度条不会来回跳。
 - 端口没有鉴权，同机任何程序都能连，所以默认关闭；连不上、数值不刷新都会自动退回系统时间轴，不报错。
 - 思路与四层探测参考了 [Lilt2](https://github.com/shanger-shimeng/Lilt2)（上若拾梦 / Finnley_evokia）的 CEF 读取器，在此致谢。
 
@@ -150,6 +157,7 @@ Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询
 - 日志（`data\amc.log`）只记状态与计数，不记账号、不记曲库。
 - 注册表只写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Lyricard`（开机自启，可在主页关）。
 - 权限是 `asInvoker`：不需要管理员。
+- 第一次**手动**打开主页面时会提示一次「这是免费开源软件，付费购买请退款并举报商家」，之后不再弹（`--background` 自启不会弹）。
 
 ## 快速使用
 
@@ -165,9 +173,9 @@ Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询
 仓库里没有工程文件，用系统自带的 csc 直接编译：
 
 ```bash
-bash build.sh            # 编译 + 部署到安装目录
-bash build.sh dist       # 另外生成 dist/Lyricard-v0.4.0.zip
-bash build.sh desktop    # dist + 复制 zip 到桌面
+LYRICARD_INSTALL="/path/to/your/install" bash build.sh   # 编译 + 部署（不设变量只编译）
+bash build.sh dist       # 另外生成 dist/Lyricard-v0.4.7.zip（并复制到桌面、清掉桌面上其它版本的 zip）
+bash build.sh desktop    # 同 dist
 ```
 
 - 纯 C# 5、无 XAML、无第三方库、无 NuGet 依赖；`build.sh` 里显式列出源文件，新增文件记得加进去。
@@ -201,11 +209,15 @@ Players such as NetEase never publish a real position through the system session
 - **Colours follow the backdrop**: six look pages can each switch on a light/dark pair, sampled from a 6 px ring around the card ten times a second (0.55/0.47 hysteresis). While it runs, that page's hand-picked colour row dims out; the values stay. Empty track colour means a 30% wash so the fill never merges into the track.
 - **One player can expose several sessions** (NetEase often shows one real session plus a few shells). Lyricard scores them by playing state, timeline and whether the position is advancing, and only switches when a challenger leads for two polls — every switch restarts the cover pipeline. Media commands are verified after sending: if nothing moved, it retries on another session of the same player or flips the command, logging `transport <cmd> ok= moved=`.
 - **NetEase quirks are handled, not hidden**: some builds report the title `\"Loading\"` for a whole session (no artist, zero duration) — such placeholder titles are dropped and the last real track is kept. If NetEase offers no working metadata at all, a switch at the top of Settings reads the client's own window title instead, taking playing state from its audio and the duration from its queue or the lyric timestamps; it costs the transport buttons and a network-fetched cover, so it is a fallback.
+- **The home page keeps itself honest**: the player list re-checks the process table every 4 s, so starting or closing a player updates the row without pressing Rescan; a portable build that never registered itself (LX Music's zip) is remembered the first time it actually runs, and then stays "installed" even when closed.
+- **The settings tab has its own rail too**: General (click-through, wheel, full-screen hiding) and Compatibility (lyrics boost, progress readout, plugin status).
+- **Debug-port reading, one click**: with NetEase selected, the *Debug-mode launch* card on the home page restarts it with `--remote-debugging-port=9222`, folds its window away and switches the reader on — silently, because success is visible in the card itself. Dragging the player's progress bar moves the card immediately, and the readout is anchored once per sample (age-compensated), so the bar never bounces.
 - **Presets** store the look *and* the template, so applying one restores the whole card, not just its colours.
 - **Cover treatment**: circle/square, spin (round only), size, saturation, highlight rolloff, brightness, contrast, warmth, hue, vignette, and a duotone ramp (dark stop → light stop, with mix). All of it runs inside the single pass that already happens when the art changes, so it costs nothing per frame.
 - **Spectrum bars** are real: WASAPI loopback → 1024-point FFT → log-spaced bands, with configurable count, thickness, attack, release and colour. If capture is unavailable the row reads silence rather than faking a waveform.
 - **Ten players** out of the box (Apple Music, Spotify, NetEase, QQ Music, Kugou, MD3Music, Salt Player, LX Music, MusicBee, Windows Media Player); the home page always lists every one of them and dims the ones it cannot see on this machine; positions come from SMTC anchors plus the card's own clock, with per-player handling for clients that lie about state or never report a position.
-- **Lyrics** come from QQ Music, NetEase and lrclib in parallel, plus local `.lrc` files; a picker lists candidates with match percentages.
+- **Lyrics** come from QQ Music, NetEase and lrclib in parallel, plus local `.lrc` files; a picker lists candidates with match percentages. An optional AMLL corpus (CC0) adds TTML timing for NetEase and QQ Music, scored against the platform lyric instead of always winning.
+- **First run** shows one notice when the window is opened by hand: this is free and open source, so a paid copy means a reseller — ask for a refund and report them. It never appears on autostart.
 - **Privacy**: no telemetry, no account, no analytics. The only network calls are lyric lookups and the GitHub Releases API for the updater; the only registry write is the `HKCU\...\Run` autostart entry.
 
 Build: `bash build.sh` (in-box csc, explicit file list; set `LYRICARD_INSTALL` to deploy), `bash build.sh dist` for a zip. MIT licensed.
