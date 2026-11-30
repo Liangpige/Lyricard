@@ -92,7 +92,12 @@ namespace Amc
         {
             get
             {
-                string u = _pageUrl == null ? "" : _pageUrl.ToLowerInvariant();
+                // _pageUrl is cleared by Reset(); a socket that was already open would then
+                // never record it again, and the gate would silently stay shut. _pendingUrl is
+                // the last target we looked at, so it is a safe second source.
+                string src = _pageUrl;
+                if (src == null || src.Length == 0) src = _pendingUrl;
+                string u = src == null ? "" : src.ToLowerInvariant();
                 if (u.Length == 0) return "";
                 if (u.IndexOf("orpheus://", StringComparison.Ordinal) >= 0) return "netease";
                 if (u.IndexOf("lx-music", StringComparison.Ordinal) >= 0) return "lxmusic";
@@ -334,6 +339,44 @@ namespace Amc
                 dur = _dur;
                 paused = _paused;
                 return true;
+            }
+        }
+
+        /// <summary>Runs one expression on the page and returns its value, for --cdpeval.</summary>
+        public static string EvalOnce(string js, int port)
+        {
+            if (port > 0) { _activePort = port; Port = port; }
+            Enabled = true;
+            try
+            {
+                J v = Eval(js);
+                if (v == null) return "null (" + (_lastError == null ? "?" : _lastError) + ")";
+                if (v.Kind == J.K.Str) return v.S;
+                if (v.Kind == J.K.Obj) return v.ToString();
+                return v.ToString();
+            }
+            finally
+            {
+                Close();
+                Enabled = false;
+            }
+        }
+
+        /// <summary>Throttles the "gate refused" line to one per five seconds.</summary>
+        public static DateTime GateLogAt = DateTime.MinValue;
+
+        /// <summary>One line for the log when the gate refuses a reading: who, how fresh, what layer.</summary>
+        public static string State()
+        {
+            lock (_lock)
+            {
+                return "ok=" + (_ok ? "1" : "0") +
+                       " age=" + ((DateTime.Now - _at).TotalSeconds * 1000.0).ToString("0", CultureInfo.InvariantCulture) + "ms" +
+                       " pos=" + _pos.ToString("0.00", CultureInfo.InvariantCulture) +
+                       " paused=" + (_paused ? "1" : "0") +
+                       " src=" + (_lastSrc == null || _lastSrc.Length == 0 ? "-" : _lastSrc) +
+                       " key=" + PlayerKey +
+                       " page=" + (_pageUrl == null || _pageUrl.Length == 0 ? "-" : _pageUrl);
             }
         }
 

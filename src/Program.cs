@@ -134,6 +134,21 @@ namespace Amc
                 return;
             }
 
+            if (args != null && args.Length >= 1 && args[0] == "--cdpeval")
+            {
+                // Debug helper: run one expression on the player page and print the answer.
+                int evalPort = 9222;
+                if (args.Length >= 2) int.TryParse(args[1], out evalPort);
+                string js = args.Length >= 3 ? args[2] : "document.title";
+                string r;
+                try { r = CdpBridge.EvalOnce(js, evalPort); }
+                catch (Exception ex) { r = "eval failed: " + ex.GetType().Name + " " + ex.Message; }
+                try { Console.OutputEncoding = System.Text.Encoding.UTF8; } catch { }
+                try { Console.WriteLine(r); } catch { }
+                try { LyricsService.Log("cdpeval -> " + r); } catch { }
+                return;
+            }
+
             if (args != null && args.Length >= 1 && args[0] == "--uninstall")
             {
                 bool silent = HasArg(args, "--silent");

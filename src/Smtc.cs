@@ -878,8 +878,23 @@ namespace Amc
             PlayerInfo cdpPlayer = Players.MatchAumid(np.Aumid);
             bool cdpFits = CdpBridge.Enabled && cdpKey.Length > 0 &&
                            cdpPlayer != null && cdpKey == cdpPlayer.Key;
-            if (PlaybackClocks.Read(cdpFits ? _cdpClock : null, new FixedClock(sessionReading), _stopwatch, out picked)
-                && picked.Kind == "cdp")
+            bool read = PlaybackClocks.Read(cdpFits ? _cdpClock : null, new FixedClock(sessionReading), _stopwatch, out picked);
+            if (!cdpFits && CdpBridge.Enabled && (DateTime.Now - CdpBridge.GateLogAt).TotalSeconds > 10)
+            {
+                // The reader runs but this session is not its player: say so once in a while.
+                CdpBridge.GateLogAt = DateTime.Now;
+                LyricsService.Log("cdp gate off " + CdpBridge.State());
+            }
+            if (cdpFits && (picked.Kind == null || picked.Kind != "cdp"))
+            {
+                // Once every five seconds is enough to see a stuck gate without flooding the log.
+                if ((DateTime.Now - CdpBridge.GateLogAt).TotalSeconds > 5)
+                {
+                    CdpBridge.GateLogAt = DateTime.Now;
+                    LyricsService.Log("cdp gate no-win " + CdpBridge.State());
+                }
+            }
+            if (read && picked.Kind == "cdp")
             {
                 tlOk = true;
                 tlPos = TimeSpan.FromSeconds(picked.Pos);
@@ -943,7 +958,19 @@ namespace Amc
                 // (> 1 s, so not the 0.3 s lie) really was moved.
                 bool seekBack = Players.IsLaggyTimeline(np.Aumid) && np.Playing
                                 && reported > 1.0 && delta < -6.0;
-                if (seekBack)
+                // The DevTools reading is the player's own progress bar, not a guess: a jump is a
+                // real seek, so follow it immediately - playing or paused - and skip the "laggy
+                // timeline" heuristics that exist only because NetEase's SMTC numbers wander.
+                bool cdpTrusted = picked.Kind != null && picked.Kind == "cdp";
+                if (cdpTrusted)
+                {
+                    _anchorPos = TimeSpan.FromSeconds(reported + 0.35);
+                    _anchorAt = nowLocal;
+                    _frozenPolls = 0;
+                    _lastReported = reported;
+                    frozen = false;
+                }
+                else if (seekBack)
                 {
                     LyricsService.Log("smtc seek-follow reported=" + reported.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
                         + " predicted=" + predicted.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
