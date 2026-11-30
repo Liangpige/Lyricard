@@ -131,6 +131,15 @@ Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询
 - 「选择歌词…」列出候选并显示匹配度（≥0.88 绿、≥0.70 琥珀），挑一个就固定下来。
 - 缓存按需清理（间隔天数可设，默认只记日期不自动删），可导出到 `data\lrc-export\`。
 
+## 高精度进度（实验，默认关）
+
+网易云这类客户端不把真实进度写进系统会话，卡片只能靠自走时钟估。设置页「进度读取（实验）」打开后，改用播放器**自带调试端口**直接读页面：
+
+- 启动参数 `--remote-debugging-port=9222`（LX Music 用 9223）。播放器得**带着这个参数启动**，已经在跑的先关掉；这个开关不会替你重启播放器。
+- 读的是页面里的播放进度条（`<input type="range">` 的 `value`/`max` 是浮点秒），没有媒体元素时退回时间文本；只对**正在驱动卡片的那个播放器**生效，另一个播放器的端口不会影响它。
+- 端口没有鉴权，同机任何程序都能连，所以默认关闭；连不上、数值不刷新都会自动退回系统时间轴，不报错。
+- 思路与四层探测参考了 [Lilt2](https://github.com/shanger-shimeng/Lilt2)（上若拾梦 / Finnley_evokia）的 CEF 读取器，在此致谢。
+
 ## 更新
 
 「关于」页 → 检查更新：读 GitHub Releases 的最新版本，比版本号；有新版会显示大小，点「下载并安装」静默下载到临时目录、校验 sha256（用资产 digest），退出后替换 exe 并重启。不改注册表、不写系统目录。
@@ -172,6 +181,15 @@ bash build.sh desktop    # dist + 复制 zip 到桌面
 - 卡片是透明分层窗口，命中测试按逐像素 alpha 判断：点在字缝、框线外这种「看着在卡片上、实际透明」的位置，点击会穿透。
 - 双色调和所有封面调节只在换封面时算一次；改了参数会重算一次，不是逐帧滤镜。
 
+### High-precision position (experimental, off by default)
+
+Players such as NetEase never publish a real position through the system session, so the card estimates it with its own clock. Turning on **Progress readout (experimental)** in Settings makes it read the player's own debug port instead:
+
+- start the player with `--remote-debugging-port=9222` (9223 for LX Music). The player must be started with that flag; the switch never restarts a running player.
+- the reader takes the page's progress bar (`value`/`max` of an `<input type="range">` are float seconds) and falls back to the time text; it only applies to the player that is driving the card.
+- the port has no authentication and any local program can connect, so it stays off by default; a failed or frozen read falls back to the system timeline silently.
+- credit: the four-layer approach follows [Lilt2](https://github.com/shanger-shimeng/Lilt2) (上若拾梦 / Finnley_evokia).
+
 ## English
 
 **Lyricard** is a floating lyrics card for Windows 10/11, built with plain C# 5 + WPF and nothing else: one exe, no installer, no admin rights, no third-party libraries.
@@ -195,3 +213,5 @@ Build: `bash build.sh` (in-box csc, explicit file list; set `LYRICARD_INSTALL` t
 ## 许可
 
 MIT，见 [LICENSE](LICENSE)。歌词来自 QQ 音乐 / 网易云音乐 / lrclib 的公开接口，非官方，仅供个人同步显示；图标与界面素材自绘，字体使用系统字体。
+
+调试端口读取（`src/CdpBridge.cs`）的四层探测思路参考 Lilt2（上若拾梦 / Finnley_evokia），按 MIT 与作者「不用署名」的意愿保留行内致谢。
