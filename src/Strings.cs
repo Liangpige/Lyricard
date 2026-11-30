@@ -106,15 +106,6 @@ namespace Amc
             Both("page.home.language", "界面语言", "Language");
             Both("page.settings.fullscreen", "全屏时隐藏", "Fullscreen");
             Both("lbl.hideFullscreen", "有窗口全屏时隐藏卡片", "Hide the card when a window is fullscreen");
-            Both("page.settings.nemode", "网易云识曲补偿", "NetEase fallback");
-            Both("lbl.neWindowMode", "网易云读窗口标题识曲", "Read NetEase's window title");
-            Both("ne.hint",
-                "有时网易云 SMTC 不可用（当你的卡片识别不到网易云的播放信息），打开此开关，它会改为读取网易云窗口标题（歌名和艺人）识别歌曲。封面通过 QQ 音乐非官方 API 接口获取，需联网，封面可能跟网易云的不一样。播放/暂停/上一曲/下一曲等卡片按钮失效。时长通过网易云播放队列或歌词时间戳推测，偶尔会出现时长不匹配问题。",
-                "When NetEase's SMTC is unusable (the card shows nothing while it plays), this switch reads the track from NetEase's own window title instead. Artwork comes from an unofficial QQ Music endpoint, so it needs a network and may differ from NetEase's own cover. The card's play/pause/prev/next buttons stop working. Duration is guessed from NetEase's queue or the lyric timestamps, so it can be wrong.");
-            Both("ne.hint2",
-                "十分建议通过给您的网易云安装完善 SMTC 功能的插件（网上有，去搜一下）解决问题。",
-                "Strongly recommended: install a plugin that fixes SMTC for your NetEase client (search online) instead of using this.");
-            Both("ne.hint3", "此功能建议作为备选使用。", "Treat this as a fallback only.");
             Both("page.settings.ttml", "歌词增强", "Lyric boost");
             Both("lbl.ttml", "优先使用 AMLL 的 TTML 词库", "Prefer the AMLL TTML database");
             Both("ttml.hint",
@@ -122,8 +113,8 @@ namespace Amc
                 "Looks the player's song id up in the public AMLL TTML database (CC0 data only): a hit is scored against the plain LRC (line count and span, lower score steps aside) instead of overriding it; a miss falls back silently. NetEase and QQ Music map directly; {0} file(s) cached in data\\ttml.");
             Both("page.home.cef", "调试模式启动", "Debug-port start");
             Both("cef.hint",
-                "这几个播放器是 Chromium 内核，带调试端口启动后能直接读到页面里的播放进度条，比系统媒体时间轴准得多。点按钮会用 --remote-debugging-port 启动它（每家用不同的端口），并顺手打开「进度读取」；如果它已经在播放，会先退出再启动，播放会中断。",
-                "These players run on Chromium, so a DevTools port lets us read the page's own progress bar, far finer than the system media timeline. The buttons start them with --remote-debugging-port (a different port each) and switch the reader on; a player that is already playing is closed first, so playback is interrupted.");
+                "Chromium 内核的播放器带调试端口启动后，能直接读到页面里的播放进度条，比系统媒体时间轴准得多。点按钮会用 --remote-debugging-port 启动它，并顺手打开「进度读取」；如果它已经在播放，会先退出再启动，播放会中断。",
+                "A Chromium player started with a DevTools port can be read straight off its own progress bar, far finer than the system media timeline. The button restarts it with --remote-debugging-port and switches the reader on; a player that is already playing is closed first, so playback is interrupted.");
             Both("cef.start", "以调试模式启动「{0}」", "Start \"{0}\" with the debug port");
             Both("cef.state.on", "进度读取：已开启", "Reader: on");
             Both("cef.state.off", "进度读取：未开启", "Reader: off");

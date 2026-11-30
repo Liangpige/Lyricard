@@ -1213,15 +1213,6 @@ namespace Amc
             return t;
         }
 
-        /// <summary>A wrapped paragraph in the main text colour, for callouts that must be seen.</summary>
-        TextBlock Paragraph(string text, double size, Color color, FontWeight weight)
-        {
-            var t = Label(text, size, color, weight);
-            t.TextWrapping = TextWrapping.Wrap;
-            t.Margin = new Thickness(0, 0, 0, 12);
-            return t;
-        }
-
         static readonly string[] ClickThroughModes = { "off", "full", "transport" };
 
         /// <summary>Home page order: off, everything, buttons only.</summary>
@@ -1538,22 +1529,6 @@ namespace Amc
             box.Children.Add(Section(Strings.T("page.settings.plugins")));
             box.Children.Add(Hint(NcmPlugins.Describe()));
 
-            // NetEase fallback: its SMTC publisher is broken on some builds, and the card then
-            // shows nothing while it plays. Reading the client's window title works but costs the
-            // transport buttons and an exact duration, so the copy says so and points at plugins.
-            box.Children.Add(Section(Strings.T("page.settings.nemode")));
-            box.Children.Add(Row(Strings.T("lbl.neWindowMode"),
-                Toggle(_cfg.NetEaseWindowMode, delegate(bool v)
-                {
-                    _cfg.NetEaseWindowMode = v;
-                    SmtcService.WindowMode = v;
-                    _cfg.Save();
-                    LyricsService.Log("netease window mode -> " + (v ? "on" : "off"));
-                    RebuildAll();
-                })));
-            box.Children.Add(Hint(Strings.T("ne.hint")));
-            box.Children.Add(Paragraph(Strings.T("ne.hint2"), 13.0, TextMain, FontWeights.SemiBold));
-            box.Children.Add(Hint(Strings.T("ne.hint3")));
         }
 
         /// <summary>True when the given rail stop is the page being built.</summary>
