@@ -319,7 +319,9 @@ namespace Amc
             // thing telling you where you are.
             string heading = key == "look"
                 ? Strings.T("nav.appearance") + " \u00b7 " + Strings.T(_lookPage)
-                : Strings.T("nav." + key);
+                : key == "settings"
+                    ? Strings.T("nav.settings") + " \u00b7 " + Strings.T(_settingsPage)
+                    : Strings.T("nav." + key);
             var title = Label(heading, 17, TextMain, FontWeights.SemiBold);
             title.Margin = new Thickness(0, 0, 0, 12);
             box.Children.Add(title);
@@ -765,7 +767,7 @@ namespace Amc
             _page = key;
             // Opening the appearance tab from another page lays the rail down once; switching
             // stops inside it must not replay that (the rail is rebuilt, the motion is not).
-            if (!samePage && key == "look") _railFresh = true;
+            if (!samePage && (key == "look" || key == "settings")) _railFresh = true;
             foreach (var kv in _tabText)
             {
                 bool on = (kv.Key == key);
@@ -815,8 +817,10 @@ namespace Amc
                 // The rail's column is auto-width, so an empty host still costs its own margin
                 // and every other page would start 28 px further right than it ends. Collapsing
                 // the host takes the whole column away instead.
-                if (key != "look") _railHost.Content = null;
-                _railHost.Visibility = key == "look" ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+                // Both the appearance tab and the settings tab are shells with a rail.
+                bool railed = key == "look" || key == "settings";
+                if (!railed) _railHost.Content = null;
+                _railHost.Visibility = railed ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
             }
             _host.Content = PageFrame(key, body);
 
@@ -863,6 +867,7 @@ namespace Amc
         // Set when a rail stop is picked: the page fades in even though it is the same page.
         bool _pageSwitch;
         string _lookPage = "rail.board";
+        string _settingsPage = "sec.general";
         double _pendingScroll;
         // Set when a rail stop is picked: the next render of the look page opens at its top
         // instead of keeping the offset of the stop we just left.
@@ -1283,7 +1288,60 @@ namespace Amc
         UIElement SettingsPage()
         {
             var box = new StackPanel();
+            if (SOn("sec.general")) GeneralStop(box);
+            else CompatStop(box);
+            _lookBox = box;
+            BuildRail();
+            return box;
+        }
 
+        /// <summary>常规: how the card reacts to the mouse and to a full-screen window.</summary>
+        void GeneralStop(StackPanel box)
+        {
+
+
+            // click-through: how the mouse reaches the card. Turning it on makes the card
+            // transparent to the mouse; the tray menu and this page stay clickable to turn it
+            // back off.
+            box.Children.Add(Section(Strings.T("page.settings.clickthrough")));
+            box.Children.Add(Segmented(new string[] { Strings.T("ct.off"), Strings.T("ct.full"), Strings.T("ct.transport") },
+                ClickThroughIndex(), delegate(int i)
+                {
+                    _card.SetClickThrough(ClickThroughModes[i]);
+                    RebuildAll();
+                }));
+            box.Children.Add(Hint(Strings.T("ct.hint")));
+
+            // The wheel is the card's only silent control: without a switch nobody discovers that
+            // it scales, and people who expect it to change volume think it is broken.
+            box.Children.Add(Section(Strings.T("page.settings.wheel")));
+            box.Children.Add(Segmented(new string[]
+                {
+                    Strings.T("wheel.scale"), Strings.T("wheel.volume"), Strings.T("wheel.off")
+                }, WheelIndex(), delegate(int idx)
+                {
+                    _cfg.WheelAction = WheelModes[idx];
+                    _cfg.Save();
+                    LyricsService.Log("wheel -> " + _cfg.WheelAction);
+                    RebuildAll();
+                }));
+            box.Children.Add(Hint(Strings.T("page.settings.wheel.hint")));
+
+            box.Children.Add(Section(Strings.T("page.settings.fullscreen")));
+            box.Children.Add(Row(Strings.T("lbl.hideFullscreen"),
+                Toggle(_cfg.HideFullscreen, delegate(bool v)
+                {
+                    _cfg.HideFullscreen = v;
+                    _card.HideFullscreen = v;
+                    _cfg.Save();
+                    RebuildAll();
+                })));
+            box.Children.Add(Hint(Strings.T("page.settings.fullscreen.hint")));
+        }
+
+        /// <summary>兼容: the optional compatibility paths for players whose own data is thin.</summary>
+        void CompatStop(StackPanel box)
+        {
             // TTML first: the AMLL database is keyed by the NetEase id we already have, so a hit
             // costs one fetch and gives the lyric page word-level timing without any plugin.
             box.Children.Add(Section(Strings.T("page.settings.ttml")));
@@ -1335,51 +1393,13 @@ namespace Amc
             box.Children.Add(Hint(Strings.T("ne.hint")));
             box.Children.Add(Paragraph(Strings.T("ne.hint2"), 13.0, TextMain, FontWeights.SemiBold));
             box.Children.Add(Hint(Strings.T("ne.hint3")));
-
-            // click-through: how the mouse reaches the card. Turning it on makes the card
-            // transparent to the mouse; the tray menu and this page stay clickable to turn it
-            // back off.
-            box.Children.Add(Section(Strings.T("page.settings.clickthrough")));
-            box.Children.Add(Segmented(new string[] { Strings.T("ct.off"), Strings.T("ct.full"), Strings.T("ct.transport") },
-                ClickThroughIndex(), delegate(int i)
-                {
-                    _card.SetClickThrough(ClickThroughModes[i]);
-                    RebuildAll();
-                }));
-            box.Children.Add(Hint(Strings.T("ct.hint")));
-
-            // The wheel is the card's only silent control: without a switch nobody discovers that
-            // it scales, and people who expect it to change volume think it is broken.
-            box.Children.Add(Section(Strings.T("page.settings.wheel")));
-            box.Children.Add(Segmented(new string[]
-                {
-                    Strings.T("wheel.scale"), Strings.T("wheel.volume"), Strings.T("wheel.off")
-                }, WheelIndex(), delegate(int idx)
-                {
-                    _cfg.WheelAction = WheelModes[idx];
-                    _cfg.Save();
-                    LyricsService.Log("wheel -> " + _cfg.WheelAction);
-                    RebuildAll();
-                }));
-            box.Children.Add(Hint(Strings.T("page.settings.wheel.hint")));
-
-            box.Children.Add(Section(Strings.T("page.settings.fullscreen")));
-            box.Children.Add(Row(Strings.T("lbl.hideFullscreen"),
-                Toggle(_cfg.HideFullscreen, delegate(bool v)
-                {
-                    _cfg.HideFullscreen = v;
-                    _card.HideFullscreen = v;
-                    _cfg.Save();
-                    RebuildAll();
-                })));
-            box.Children.Add(Hint(Strings.T("page.settings.fullscreen.hint")));
-
-
-            return box;
         }
 
         /// <summary>True when the given rail stop is the page being built.</summary>
         bool On(string key) { return _lookPage == key; }
+
+        /// <summary>True when the given settings stop is the page being built.</summary>
+        bool SOn(string key) { return _settingsPage == key; }
 
         UIElement LookPage()
         {

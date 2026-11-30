@@ -25,6 +25,16 @@ namespace Amc
             "sec.bar", "rail.buttons", "sec.spectrum", "rail.art", "rail.preset"
         };
 
+        /// <summary>The settings tab's stops: how the app behaves, then the optional extras.</summary>
+        static readonly string[] SettingsRailOrder =
+        {
+            "sec.general", "sec.compat"
+        };
+
+        /// <summary>Stops of the tab on screen, and the stop it currently shows.</summary>
+        string[] RailStops { get { return _page == "look" ? RailOrder : SettingsRailOrder; } }
+        string RailStop { get { return _page == "look" ? _lookPage : _settingsPage; } }
+
         /// <summary>画板: the draft board, its four buttons, and every size the template owns.</summary>
         void BoardStop(StackPanel box)
         {
@@ -547,7 +557,8 @@ namespace Amc
             int at = 0;
             // Fixed order, independent of where the blocks sit in the document: the rail is the
             // table of contents, so it reads the way the user listed the pages.
-            foreach (string key in RailOrder)
+            string[] stops = RailStops;
+            foreach (string key in stops)
             {
                 var row = new RailRow();
                 row.Bg = new SolidColorBrush(RailClear);
@@ -585,8 +596,9 @@ namespace Amc
                 item.MouseLeftButtonUp += delegate
                 {
                     // Each stop is its own page, not a place to scroll to.
-                    if (_lookPage == key) return;
-                    _lookPage = key;
+                    if (RailStop == key) return;
+                    if (_page == "look") _lookPage = key;
+                    else _settingsPage = key;
                     _railSelected = -1;
                     // Open the new stop at its top: SetPage would otherwise keep the offset the
                     // previous stop was scrolled to.
@@ -626,9 +638,11 @@ namespace Amc
         void UpdateRailSelection(bool instant)
         {
             if (_lookBox == null || _railItems.Count == 0) return;
+            string[] stops = RailStops;
+            string active = RailStop;
             int best = 0;
-            for (int i = 0; i < RailOrder.Length && i < _railItems.Count; i++)
-                if (RailOrder[i] == _lookPage) { best = i; break; }
+            for (int i = 0; i < stops.Length && i < _railItems.Count; i++)
+                if (stops[i] == active) { best = i; break; }
             if (best == _railSelected) return;
             _railSelected = best;
             for (int i = 0; i < _railItems.Count; i++)

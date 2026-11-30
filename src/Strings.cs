@@ -267,6 +267,8 @@ namespace Amc
 
             Both("sec.text", "文字", "Text");
             Both("rail.board", "画板", "Canvas");
+            Both("sec.general", "常规", "General");
+            Both("sec.compat", "兼容", "Compatibility");
             Both("rail.title", "歌名", "Title");
             Both("rail.artist", "艺人", "Artist");
             Both("rail.lyrics", "歌词", "Lyrics");
