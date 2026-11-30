@@ -871,7 +871,14 @@ namespace Amc
             sessionReading.Kind = "smtc";
             if (_stopwatch == null) _stopwatch = new StopwatchClock(FallbackReading);
             ClockReading picked;
-            if (PlaybackClocks.Read(CdpBridge.Enabled ? _cdpClock : null, new FixedClock(sessionReading), _stopwatch, out picked)
+            // The debug port belongs to exactly one player, and the picked session may be a
+            // different one (both running at once is the normal case). A port that cannot name
+            // its player is not trusted either: mixing them moves the card to a stranger's clock.
+            string cdpKey = CdpBridge.PlayerKey;
+            PlayerInfo cdpPlayer = Players.MatchAumid(np.Aumid);
+            bool cdpFits = CdpBridge.Enabled && cdpKey.Length > 0 &&
+                           cdpPlayer != null && cdpKey == cdpPlayer.Key;
+            if (PlaybackClocks.Read(cdpFits ? _cdpClock : null, new FixedClock(sessionReading), _stopwatch, out picked)
                 && picked.Kind == "cdp")
             {
                 tlOk = true;

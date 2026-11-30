@@ -1393,8 +1393,9 @@ namespace Amc
                 Toggle(_cfg.CdpProgress, delegate(bool v)
                 {
                     _cfg.CdpProgress = v;
-                    CdpBridge.Enabled = v;
                     CdpBridge.Reset();
+                    CdpBridge.Enabled = v;
+                    CdpBridge.Apply();
                     _cfg.Save();
                     LyricsService.Log("cdp progress -> " + (v ? "on" : "off"));
                     RebuildAll();

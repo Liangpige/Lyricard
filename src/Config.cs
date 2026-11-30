@@ -350,6 +350,7 @@ namespace Amc
         {
             CdpBridge.Enabled = CdpProgress;
             CdpBridge.Port = CdpPort > 0 && CdpPort < 65536 ? CdpPort : 9222;
+            CdpBridge.Apply();
         }
 
         public static Config Load()

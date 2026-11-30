@@ -123,8 +123,8 @@ namespace Amc
             Both("page.settings.cdp", "进度读取（实验）", "Progress (experimental)");
             Both("lbl.cdp", "从播放器调试端口读进度", "Read progress from the player's debug port");
             Both("cdp.hint",
-                "需要先用 {0} 参数启动播放器（网易云、LX Music 这类 CEF 播放器支持），再打开本开关：位置来自页面里的媒体元素，比客户端自己报的 SMTC 时间轴准。调试端口没有鉴权，同机任何程序都能连，所以默认关闭；连不上会自动退回 SMTC，不会报错。",
-                "Start the player with {0} first (CEF players such as NetEase or LX Music), then switch this on: the position comes from the page's own media element and beats the client's SMTC timeline. The debug port has no authentication and any local program can connect, so it stays off by default; a failed connection silently falls back to SMTC.");
+                "需要先用 {0} 参数启动播放器（网易云、LX Music 这类 CEF 播放器支持），再打开本开关。读的是页面里的播放进度条（value/max 是浮点秒，比 SMTC 的时间轴准），读不到媒体元素时才退回时间文本；只对当前正在驱动卡片的那个播放器生效，不会串台。调试端口没有鉴权，同机任何程序都能连，所以默认关闭；连不上会自动退回 SMTC，不会报错。",
+                "Start the player with {0} first (CEF players such as NetEase or LX Music), then switch this on. The reader takes the page's own progress bar (value/max are float seconds, finer than an SMTC timeline) and only falls back to the time text when there is no media element; it applies to the player driving the card and never to another one. The debug port has no authentication and any local program can connect, so it stays off by default; a failed connection silently falls back to SMTC.");
             Both("page.settings.plugins", "插件状态", "Plugins");
             Both("plugin.none", "未检测到播放器插件（目前只认网易云的 BetterNCM）。装 InfLink-rs 这类插件能让播放器自己给出准确时间轴，比任何绕过方案都稳。", "No player plugins found (only NetEase's BetterNCM is recognised so far). A plugin such as InfLink-rs makes the player publish a real timeline, which beats any workaround.");
             Both("plugin.found", "检测到 BetterNCM：{0} 个插件。{1}", "BetterNCM found: {0} plugin(s). {1}");
