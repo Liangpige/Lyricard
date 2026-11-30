@@ -48,6 +48,9 @@ namespace Amc
         public bool NetEaseWindowMode = false;
         /// <summary>Look the song up in the AMLL TTML database before the platform LRC sources.</summary>
         public bool TtmlLyrics = true;
+
+        /// <summary>Whether the first-run "free software, do not pay for it" notice was already shown.</summary>
+        public bool FirstRunShown = false;
         /// <summary>Read the progress from a CEF player's debug port instead of its SMTC timeline.</summary>
         public bool CdpProgress = false;
         /// <summary>Port that player was started with (--remote-debugging-port).</summary>
@@ -445,6 +448,9 @@ namespace Amc
                             if (bool.TryParse(v, out b)) TtmlLyrics = b;
                             TtmlSource.Enabled = TtmlLyrics;
                             break;
+                        case "FirstRunShown":
+                            if (bool.TryParse(v, out b)) FirstRunShown = b;
+                            break;
                         case "CdpProgress":
                             if (bool.TryParse(v, out b)) CdpProgress = b;
                             CdpProgress_Apply();
@@ -712,6 +718,7 @@ namespace Amc
                 sb.AppendLine("HideFullscreen=" + HideFullscreen);
                 sb.AppendLine("NetEaseWindowMode=" + NetEaseWindowMode);
                 sb.AppendLine("TtmlLyrics=" + TtmlLyrics);
+                sb.AppendLine("FirstRunShown=" + FirstRunShown);
                 sb.AppendLine("CdpProgress=" + CdpProgress);
                 sb.AppendLine("CdpPort=" + CdpPort.ToString(CultureInfo.InvariantCulture));
                 sb.AppendLine("WheelAction=" + WheelAction);

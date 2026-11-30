@@ -123,6 +123,20 @@ namespace Amc
             if (!_open.IsVisible) _open.Show();
             if (_open.WindowState == WindowState.Minimized) _open.WindowState = WindowState.Normal;
             _open.Activate();
+
+            // First manual launch only: say out loud that this is free software. The logon launch
+            // never reaches here, so an autostart never interrupts anybody.
+            if (!cfg.FirstRunShown)
+            {
+                cfg.FirstRunShown = true;
+                cfg.Save();
+                try
+                {
+                    MessageBox.Show(_open, Strings.T("firstrun.text"), Strings.T("firstrun.title"),
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch { }
+            }
             return _open;
         }
 

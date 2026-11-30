@@ -84,6 +84,14 @@ namespace Amc
             Both("lbl.barsAttack", "上升速度", "Attack");
             Both("lbl.barsRelease", "回落速度", "Release");
             Both("lbl.barsColor", "频谱颜色", "Spectrum colour");
+            Both("firstrun.title", "关于这个软件", "About this software");
+            Both("firstrun.text",
+                "您正在使用的是免费开源软件（Lyricard / 浮声），任何人都可以免费下载、使用和查看源代码。\n\n" +
+                "如果您是付费购买的，说明卖家在倒卖免费软件：请申请退款并举报该商家。\n\n" +
+                "项目地址：https://github.com/Liangpige/Lyricard",
+                "Lyricard is free and open source: anyone can download it, run it and read the code.\n\n" +
+                "If you paid for it, the seller is reselling free software: ask for a refund and report them.\n\n" +
+                "https://github.com/Liangpige/Lyricard");
             Both("app.version", "v0.4.6", "v0.4.6");
             Both("app.tip", "Lyricard v0.4.6 · 桌面歌词卡片", "Lyricard v0.4.6 · desktop lyric card");
 

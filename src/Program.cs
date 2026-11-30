@@ -99,6 +99,20 @@ namespace Amc
                 return;
             }
 
+            if (args != null && args.Length >= 1 && args[0] == "--origin")
+            {
+                // Prints the build stamp into data\origin.txt, so anybody can check that a copy
+                // claiming to be Lyricard really came from this source tree.
+                try
+                {
+                    string line = BuildStamp.Describe();
+                    LyricsService.Log("origin " + line);
+                    File.WriteAllText(Path.Combine(Config.Dir, "origin.txt"), line + Environment.NewLine);
+                }
+                catch { }
+                return;
+            }
+
             if (args != null && args.Length >= 1 && args[0] == "--uninstall")
             {
                 bool silent = HasArg(args, "--silent");
