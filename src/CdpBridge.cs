@@ -118,11 +118,24 @@ namespace Amc
         static double _pos, _dur;
         static bool _paused;
         static DateTime _at = DateTime.MinValue;
+        static long _seq;
         static double _prevT = -1;
         static DateTime _lastMove = DateTime.MinValue;
         static string _title = "";
         static string _artist = "";
         static string _cover = "";
+
+        /// <summary>Monotonic counter bumped on every accepted sample.</summary>
+        public static long SampleSeq
+        {
+            get { lock (_lock) return _seq; }
+        }
+
+        /// <summary>When the cached sample was taken (local time).</summary>
+        public static DateTime SampleAt
+        {
+            get { lock (_lock) return _at; }
+        }
 
         /// <summary>True when the last attempt connected and answered.</summary>
         public static bool Connected
@@ -307,6 +320,7 @@ namespace Amc
                 _paused = paused;
                 _at = now;
                 _ok = true;
+                _seq++;
                 if (title != null && title.Length > 0) _title = title;
                 if (artist != null && artist.Length > 0) _artist = artist;
                 if (cover != null && cover.Length > 0) _cover = cover;
@@ -457,7 +471,14 @@ namespace Amc
             using (var cts = new CancellationTokenSource(1000))
             {
                 var task = _sock.ReceiveAsync(new ArraySegment<byte>(buf), cts.Token);
-                if (!task.Wait(1100)) return null;
+                if (!task.Wait(1100))
+                {
+                    // Abandoning a pending receive corrupts the socket: the next Eval would
+                    // start a second receive on it, and from then on every answer is lost.
+                    // Drop the connection and let the loop reconnect cleanly.
+                    Close();
+                    return null;
+                }
                 return task.Result;
             }
         }

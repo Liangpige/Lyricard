@@ -146,6 +146,7 @@ namespace Amc
         int _audiblePolls;
         double _deltaSum;
         int _deltaN;
+        long _cdpSeq;
         string _phLogged;
 
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
@@ -964,11 +965,23 @@ namespace Amc
                 bool cdpTrusted = picked.Kind != null && picked.Kind == "cdp";
                 if (cdpTrusted)
                 {
-                    _anchorPos = TimeSpan.FromSeconds(reported + 0.35);
-                    _anchorAt = nowLocal;
-                    _frozenPolls = 0;
-                    _lastReported = reported;
-                    frozen = false;
+                    // Anchor once per *sample*, not once per tick. The cache can be up to 2.5 s
+                    // old, so re-anchoring every poll made the card run ahead of it and then
+                    // snap back - the bar visibly bounced. Age-compensating the sample keeps
+                    // the position monotonic between samples.
+                    long seq = CdpBridge.SampleSeq;
+                    if (seq != _cdpSeq)
+                    {
+                        _cdpSeq = seq;
+                        double age = (nowLocal - CdpBridge.SampleAt).TotalSeconds;
+                        if (age < 0) age = 0;
+                        if (age > 1.5) age = 1.5;
+                        _anchorPos = TimeSpan.FromSeconds(reported + age);
+                        _anchorAt = nowLocal;
+                        _frozenPolls = 0;
+                        _lastReported = reported;
+                        frozen = false;
+                    }
                 }
                 else if (seekBack)
                 {
