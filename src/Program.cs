@@ -211,6 +211,8 @@ namespace Amc
             // the 300-3400 Hz level and log it around each line change. Nothing reads it back yet.
             AudioVoice.ProbeEnabled = cfg.AudioProbe;
             AudioVoice.GateEnabled = cfg.AudioGate;
+            BassReactor.Enabled = cfg.BassReact;
+            BassReactor.Gain = cfg.BassGain;
             if (AudioVoice.ProbeEnabled || AudioVoice.GateEnabled)
             {
                 AudioVoice.Start();

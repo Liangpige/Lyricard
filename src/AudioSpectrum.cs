@@ -122,6 +122,16 @@ namespace Amc
 
         static int _lastWriteTick = -100000;
 
+        // ---- bass reactor state --------------------------------------------
+        // 20 Hz high-pass and 150 Hz low-pass, one pole each, cascaded twice: enough slope to drop
+        // the vocal range, cheap enough to run every frame. Kept between calls so the filter does
+        // not restart on every frame; a gap over 400 ms resets it (capture restarted or device
+        // switched). `BassSpan` is ~11 ms at 48 kHz -- long enough for one cycle of 90 Hz.
+        const int BassSpan = 512;
+        static double _bp1x1, _bp1y1, _bp2x1, _bp2y1;
+        static double _lp1x1, _lp1y1, _lp2x1, _lp2y1;
+        static int _bassLastTick;
+
         /// <summary>Start capturing. Safe to call repeatedly; a no-op once running.</summary>
         public static void Start()
         {
@@ -398,6 +408,56 @@ namespace Amc
             // bins while a pure tone sits in one, and averaging would make the tone look quiet.
             // The bin count is fixed here, so the scale stays comparable between calls.
             return 10.0 * Math.Log10(sum + 1e-12);
+        }
+
+        /// <summary>
+        /// Band-limited RMS of the newest ~11 ms, roughly 0..0.3 for music (1.0 would be brutal).
+        /// Time domain on purpose: the 1024-point FFT resolves 47 Hz per bin, so 20-150 Hz would be
+        /// three bins out of a 21 ms window -- the bars do not care, but a shake needs a punchy
+        /// envelope, and a cascade of one-pole filters gives that for a few microseconds.
+        /// </summary>
+        public static double BassEnergy(out bool ok)
+        {
+            ok = false;
+            float[] mono = new float[BassSpan];
+            int sr;
+            int stale;
+            lock (_lock)
+            {
+                if (_ringTotal < BassSpan) return 0.0;
+                stale = Environment.TickCount - _lastWriteTick;
+                if (stale > 500) return 0.0;
+                int n = RingSize;
+                int start = (_ringWrite - BassSpan + n) % n;
+                for (int i = 0; i < BassSpan; i++) mono[i] = _ring[(start + i) % n];
+                sr = _sampleRate;
+            }
+
+            int now = Environment.TickCount;
+            if (now - _bassLastTick > 400 || _bassLastTick == 0)
+            {
+                _bp1x1 = _bp1y1 = _bp2x1 = _bp2y1 = 0.0;
+                _lp1x1 = _lp1y1 = _lp2x1 = _lp2y1 = 0.0;
+            }
+            _bassLastTick = now;
+
+            double fs = sr <= 0 ? 48000.0 : sr;
+            double ah = 1.0 / (1.0 + 2.0 * Math.PI * 20.0 / fs);           // one-pole high-pass
+            double al = 1.0 - Math.Exp(-2.0 * Math.PI * 150.0 / fs);      // one-pole low-pass
+
+            double sum = 0.0;
+            for (int i = 0; i < BassSpan; i++)
+            {
+                double x = mono[i];
+                _bp1y1 = ah * (_bp1y1 + x - _bp1x1); _bp1x1 = x;
+                _bp2y1 = ah * (_bp2y1 + _bp1y1 - _bp2x1); _bp2x1 = _bp1y1;
+                _lp1y1 += al * (_bp2y1 - _lp1y1);
+                _lp2y1 += al * (_lp1y1 - _lp2y1);
+                sum += _lp2y1 * _lp2y1;
+            }
+
+            ok = true;
+            return Math.Sqrt(sum / BassSpan);
         }
 
         /// <summary>In-place iterative radix-2 FFT on a complex pair.</summary>

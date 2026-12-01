@@ -116,6 +116,12 @@ namespace Amc
             Both("agate.hint",
                 "到点先不切词：分析系统声音的 300–3400 Hz 电平，等它从「安静的谷」里抬起来再切（最多等 0.8 秒）。不需要麦克风；纯乐器段、念白多的歌可能误判，被等满整窗的行超过三分之一就自动关掉这一首。只影响歌词，不动进度条。",
                 "A due line waits: the 300-3400 Hz level of what the machine is playing has to climb out of a quiet gap first (0.8 s cap). No microphone is used; instrumental or spoken-word tracks can be misread, and if more than a third of a song's lines run into the cap the gate switches itself off for that song. Lyrics only — the progress bar is untouched.");
+            Both("sec.bass", "低音震动", "Bass shake");
+            Both("lbl.bassreact", "跟着低频上下浮动", "Ride the bass");
+            Both("lbl.bassgain", "灵敏度", "Sensitivity");
+            Both("bass.hint",
+                "取 20–150 Hz 的低频，整张卡片轻轻上下浮动、封面轻微缩放（文字不缩放）。弹簧式跟随有回弹感，不是简单的线性跟随；144 Hz 屏上也是同一个手感（按真实时间积分）。只影响画面，不动进度条。",
+                "The 20-150 Hz band nudges the whole card up and down and lets the cover swell by 2 %. Text never scales. The spring overshoots once per kick instead of easing linearly, and it is integrated with real time, so a 144 Hz screen feels the same as 60 Hz.");
             Both("page.home.cef", "调试模式启动", "Debug-port start");
             Both("cef.hint",
                 "Chromium 内核的播放器带调试端口启动后，能直接读到页面里的播放进度条，比系统媒体时间轴准得多。点按钮会用 --remote-debugging-port 启动它，并顺手打开「进度读取」；如果它已经在播放，会先退出再启动，播放会中断。",

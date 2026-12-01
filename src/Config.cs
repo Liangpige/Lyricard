@@ -87,6 +87,8 @@ namespace Amc
         // Cover treatment: saturation kept (0..1) and the lowest opacity that the
         // darkest pixels of the cover may fall to (0..1). 1.0 / 1.0 = untouched.
         public double ArtSat = 0.2;
+        public bool BassReact = false;
+        public double BassGain = 1.0;
         /// <summary>Gaussian blur radius on the sleeve, in pixels. 0 turns it off.</summary>
         public double ArtBlur = 0.0;
         public double ArtBlackAlpha = 1.0;
@@ -546,6 +548,8 @@ namespace Amc
                             break;
                         case "ClearBg": if (bool.TryParse(v, out b)) ClearBg = b; break;
                         case "ArtSat": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtSat = d; break;
+                        case "BassReact": BassReact = (v == "True" || v == "true" || v == "1"); break;
+                        case "BassGain": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BassGain = d; break;
                         case "ArtBlur": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtBlur = d; break;
                         case "ArtBlackAlpha": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtBlackAlpha = d; break;
                         case "ArtHiCut": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtHiCut = d; break;
@@ -728,6 +732,7 @@ namespace Amc
             BarScale = Clamp(BarScale, 0.5, 3.0);
             ArtSize = Clamp(ArtSize, 56.0, 160.0);
             ArtistMaxChars = (int)Clamp(ArtistMaxChars, 4, 40);
+            BassGain = Clamp(BassGain, 0.4, 2.0);
         }
 
         /// <summary>Font weight lives on a five step ladder; anything else folds onto it.</summary>
@@ -777,6 +782,8 @@ namespace Amc
                 sb.AppendLine("ListenAll=" + ListenAll);
                 sb.AppendLine("ClearBg=" + ClearBg);
                 sb.AppendLine("ArtSat=" + ArtSat.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("BassReact=" + (BassReact ? "True" : "False"));
+                sb.AppendLine("BassGain=" + BassGain.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("ArtBlur=" + ArtBlur.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("ArtBlackAlpha=" + ArtBlackAlpha.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("ArtHiCut=" + ArtHiCut.ToString("0.###", CultureInfo.InvariantCulture));

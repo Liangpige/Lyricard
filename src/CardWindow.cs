@@ -52,6 +52,14 @@ namespace Amc
         Border _shadowHost;
         ScaleTransform _inScale;
         TranslateTransform _inShift;
+
+        // Bass shake: the card slides, the cover swells. Two extra transforms are spliced into the
+        // groups so the entrance animation and the hover scaling keep working unchanged.
+        TranslateTransform _bassShift;
+        ScaleTransform _bassArtScale;
+        bool _bassHooked;
+        readonly System.Diagnostics.Stopwatch _bassClock = new System.Diagnostics.Stopwatch();
+        double _bassLast;
         int _visSeq;
         IntPtr _hwnd;
         int _topTicks;
@@ -1273,7 +1281,11 @@ namespace Amc
             };
             _artHost = artGrid;
             _artScale = new ScaleTransform(1, 1);
-            artGrid.RenderTransform = _artScale;
+            _bassArtScale = new ScaleTransform(1, 1);
+            TransformGroup artGroup = new TransformGroup();
+            artGroup.Children.Add(_bassArtScale);
+            artGroup.Children.Add(_artScale);
+            artGrid.RenderTransform = artGroup;
             _artEllipse = new Ellipse { Fill = new SolidColorBrush(Color.FromArgb(255, 42, 42, 48)) };
             // the cover itself turns, the ring around it stays put
             _artRotate = new RotateTransform(0);
@@ -2483,6 +2495,37 @@ namespace Amc
         // Apple-ish: short, no bounce, tiny travel. The card settles into place from its own
         // top-right corner instead of popping in, and leaves with a quicker, quieter fade.
 
+        /// <summary>
+        /// Frame-clock driver for the bass shake. Capped at ~60 fps: a 144 Hz panel fires this 144
+        /// times a second and the effect cannot use that; the offset is also rounded to whole device
+        /// pixels, because a half-pixel slide re-rasterises the text and looks soft for no reason.
+        /// </summary>
+        void OnBassFrame(object sender, EventArgs e)
+        {
+            if (!BassReactor.Enabled)
+            {
+                if (_bassShift != null && _bassShift.Y != 0.0) _bassShift.Y = 0.0;
+                if (_bassArtScale != null && _bassArtScale.ScaleX != 1.0)
+                    _bassArtScale.ScaleX = _bassArtScale.ScaleY = 1.0;
+                _bassLast = _bassClock.Elapsed.TotalSeconds;
+                return;
+            }
+            if (_bassShift == null) return;
+
+            double now = _bassClock.Elapsed.TotalSeconds;
+            double dt = now - _bassLast;
+            if (dt < 1.0 / 61.0) return;
+            _bassLast = now;
+
+            BassReactor.Step(dt);
+            double px = 1.0 / DpiScale();
+            double target = Math.Round(BassReactor.Offset / px) * px;
+            if (Math.Abs(target - _bassShift.Y) >= px * 0.5) _bassShift.Y = target;
+            double swell = BassReactor.CoverScale;
+            if (Math.Abs(swell - _bassArtScale.ScaleX) > 0.0005)
+                _bassArtScale.ScaleX = _bassArtScale.ScaleY = swell;
+        }
+
         void EnsureIntroTransforms()
         {
             if (_inScale != null) return;
@@ -2495,7 +2538,17 @@ namespace Amc
             _card.HorizontalAlignment = HorizontalAlignment.Right;
             _card.VerticalAlignment = VerticalAlignment.Top;
             _card.LayoutTransform = _inScale;
-            _card.RenderTransform = _inShift;
+            _bassShift = new TranslateTransform(0.0, 0.0);
+            TransformGroup introGroup = new TransformGroup();
+            introGroup.Children.Add(_bassShift);
+            introGroup.Children.Add(_inShift);
+            _card.RenderTransform = introGroup;
+            if (!_bassHooked)
+            {
+                _bassHooked = true;
+                CompositionTarget.Rendering += OnBassFrame;
+                _bassClock.Start();
+            }
             _card.RenderTransformOrigin = new Point(1.0, 0.0);
 
             // The entrance scales _card through a RenderTransform, and WPF rasterises the card

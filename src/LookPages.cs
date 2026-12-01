@@ -199,6 +199,28 @@ namespace Amc
             // the other card-wide switches instead of on one of the text stops.
             box.Children.Add(Row(Strings.T("lbl.textShadow"), Toggle(_cfg.TextShadow, delegate(bool v)
             { _cfg.TextShadow = v; _card.ApplyBackdropNow(); _cfg.Save(); })));
+
+            // Bass shake: a physical spring, so it is its own card rather than a stepper.
+            box.Children.Add(Section(Strings.T("sec.bass")));
+            box.Children.Add(Row(Strings.T("lbl.bassreact"), Toggle(_cfg.BassReact, delegate(bool v)
+            {
+                _cfg.BassReact = v;
+                BassReactor.Enabled = v;
+                if (!v) BassReactor.Reset();
+                _cfg.Save();
+                RebuildAll();
+            })));
+            {
+                Grid gain = UiKit.Slider(_kit, 0.4, 2.0, _cfg.BassGain, delegate(double v)
+                {
+                    _cfg.BassGain = v;
+                    BassReactor.Gain = v;
+                });
+                // Save on release only: dragging fires on every move and layout.ini is written whole.
+                gain.MouseLeftButtonUp += delegate { _cfg.Save(); };
+                box.Children.Add(Row(Strings.T("lbl.bassgain"), gain));
+            }
+            box.Children.Add(Hint(Strings.T("bass.hint")));
         }
 
         /// <summary>歌名: size, alignment, colour, and whether the artist shares its line.</summary>
