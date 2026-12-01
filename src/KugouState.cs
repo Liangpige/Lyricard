@@ -26,8 +26,16 @@ namespace Amc
         /// <summary>A position written longer ago than this says nothing about now.</summary>
         public const double MaxAge = 40.0;
 
-        /// <summary>The player window trails the value written to disk by about three seconds.</summary>
-        public const double UILag = 3.0;
+        /// <summary>
+        /// Extra seconds added on top of the file value. Measured 2026-12-01: it is zero.
+        /// KuGou writes the position it is at right now, so "pos + age" already equals the
+        /// live position - consecutive writes thirty seconds apart differ by thirty seconds
+        /// of audio. The old value of 3.0 came from watching the window's own clock and
+        /// assuming the file lagged it; it does not, and the surplus pushed every lyric
+        /// three seconds early for the rest of the song (the first anchor lands about
+        /// half a minute in, which is why the opening lines looked right).
+        /// </summary>
+        public const double UILag = 0.0;
 
         const string Section = "PlaybackState";
         const string PosKey = "LastPlayingSongPos";

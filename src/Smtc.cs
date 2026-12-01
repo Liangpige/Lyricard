@@ -991,6 +991,10 @@ namespace Amc
                         // This number is the player's own, not a guess: whatever SMTC was
                         // claiming before the anchor arrived does not taint it.
                         _trusted = true;
+                        // One line per write (about every thirty seconds): enough to see the
+                        // clock being pushed around without flooding the log.
+                        LyricsService.Log("kugou anchor pos=" + kpos.ToString("0.0") + " age=" +
+                                          kage.ToString("0.0") + " live=" + live.ToString("0.0"));
                         if (_kugouLogged != np.Key)
                         {
                             _kugouLogged = np.Key;
