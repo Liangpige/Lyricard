@@ -904,67 +904,72 @@ namespace Amc
             // Remembers which track already reported its lyric-derived length, so the log line
             // appears once per song instead of on every poll.
             string _kugouDurKey = _kugouDurSeen;
-            if (KugouIni && Players.IsKugou(np.Aumid))
+            if (Players.IsKugou(np.Aumid))
             {
-                double kpos, kage;
-                string kname;
-                if (KugouState.TryRead(out kpos, out kage, out kname) &&
-                    KugouState.TitleMatches(kname, np.Title))
+                double kpos = 0.0, kage = 0.0;
+                string kname = null;
+                // The ini is the only source of KuGou's position, and it can be switched off
+                // (config `KugouIni`). Its length does not have to come from there, so the bar
+                // keeps a scale even when the position is left alone.
+                bool iniOk = KugouIni && KugouState.TryRead(out kpos, out kage, out kname) &&
+                             KugouState.TitleMatches(kname, np.Title);
+                if (iniOk) kugouDriven = true;
+
+                // KuGou never publishes a length, so the bar would have no scale at all.
+                // Runs on every tick: the probe below finishes asynchronously and the next
+                // tick has to pick the number up. Probing is de-duplicated inside.
+                if (np.Dur.TotalSeconds < 1)
                 {
-                    kugouDriven = true;
-                    // KuGou never publishes a length, so the bar would have no scale at all.
-                    // Runs on every tick: the probe below finishes asynchronously and the next
-                    // tick has to pick the number up. Probing is de-duplicated inside.
-                    if (np.Dur.TotalSeconds < 1)
+                    double knownDur = LyricsService.DurationOf(np.Title, np.Artist);
+                    // KuGou knows the length but never publishes it. Its own catalogue
+                    // answers by the hash the ini wrote - exact, and immune to the version
+                    // suffixes and covers that make title matching unreliable. The lookup
+                    // runs in the background, so this tick may still get zero.
+                    double hashDur = (KugouIni && knownDur <= 1) ? KugouState.DurationByHash(KugouState.Hash) : 0.0;
+                    if (knownDur > 1)
                     {
-                        double knownDur = LyricsService.DurationOf(np.Title, np.Artist);
-                        // KuGou knows the length but never publishes it. Its own catalogue
-                        // answers by the hash the ini wrote - exact, and immune to the version
-                        // suffixes and covers that make title matching unreliable. The lookup
-                        // runs in the background, so this tick may still get zero.
-                        double hashDur = knownDur > 1 ? 0.0 : KugouState.DurationByHash(KugouState.Hash);
-                        if (knownDur > 1)
+                        np.Dur = TimeSpan.FromSeconds(knownDur);
+                        np.DurEstimated = false;
+                    }
+                    else if (hashDur > 1)
+                    {
+                        np.Dur = TimeSpan.FromSeconds(hashDur);
+                        np.DurEstimated = false;
+                        if (_kugouDurKey != np.Key)
                         {
-                            np.Dur = TimeSpan.FromSeconds(knownDur);
-                            np.DurEstimated = false;
+                            _kugouDurKey = np.Key;
+                            _kugouDurSeen = np.Key;
+                            LyricsService.Log("kugou dur by hash=" + hashDur.ToString("0.0") + "s t=" + np.Title);
                         }
-                        else if (hashDur > 1)
+                    }
+                    else
+                    {
+                        // KuGou publishes no length at all. If its lyric is already in hand,
+                        // the last timestamp is a usable end: the bar needs a scale, and being
+                        // a few seconds off beats having no bar at all. Marked as an estimate
+                        // so nothing downstream pretends it came from the player. The probe
+                        // below still runs and will replace this with a measured length.
+                        double last = LyricsService.LastLineSeconds(np.Title, np.Artist);
+                        double est = DurationFromLastLine(last);
+                        if (est > 0)
                         {
-                            np.Dur = TimeSpan.FromSeconds(hashDur);
-                            np.DurEstimated = false;
+                            np.Dur = TimeSpan.FromSeconds(est);
+                            np.DurEstimated = true;
+                            // Once per track: the estimate is the same every tick until the
+                            // probe replaces it, and a line per 300 ms poll is just noise.
                             if (_kugouDurKey != np.Key)
                             {
                                 _kugouDurKey = np.Key;
                                 _kugouDurSeen = np.Key;
-                                LyricsService.Log("kugou dur by hash=" + hashDur.ToString("0.0") + "s t=" + np.Title);
+                                LyricsService.Log("kugou dur est=" + est.ToString("0.0") + "s last=" + last.ToString("0.0") + "s t=" + np.Title);
                             }
                         }
-                        else
-                        {
-                            // KuGou publishes no length at all. If its lyric is already in hand,
-                            // the last timestamp is a usable end: the bar needs a scale, and being
-                            // a few seconds off beats having no bar at all. Marked as an estimate
-                            // so nothing downstream pretends it came from the player. The probe
-                            // below still runs and will replace this with a measured length.
-                            double last = LyricsService.LastLineSeconds(np.Title, np.Artist);
-                            double est = DurationFromLastLine(last);
-                            if (est > 0)
-                            {
-                                np.Dur = TimeSpan.FromSeconds(est);
-                                np.DurEstimated = true;
-                                // Once per track: the estimate is the same every tick until the
-                                // probe replaces it, and a line per 300 ms poll is just noise.
-                                if (_kugouDurKey != np.Key)
-                                {
-                                    _kugouDurKey = np.Key;
-                                    _kugouDurSeen = np.Key;
-                                    LyricsService.Log("kugou dur est=" + est.ToString("0.0") + "s last=" + last.ToString("0.0") + "s t=" + np.Title);
-                                }
-                            }
-                            LyricsService.PrimeDurationAsync(np.Title, np.Artist);
-                        }
+                        LyricsService.PrimeDurationAsync(np.Title, np.Artist);
                     }
-                    DateTime ks = KugouState.Stamp;
+                }
+                if (iniOk)
+                {
+    DateTime ks = KugouState.Stamp;
                     if (ks != _kugouStamp)
                     {
                         // A new write: re-anchor once and let our own clock carry the next
@@ -1016,7 +1021,6 @@ namespace Amc
                     }
                 }
             }
-
             // Optional: a CEF player started with its debug port answers with the media element's
             // own clock, which is far better than what some clients publish over SMTC. The clocks
             // are tried in order; a source that stops answering silently loses its turn, and every
