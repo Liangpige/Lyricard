@@ -2,6 +2,7 @@
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Net;
 
 namespace Amc
 {
@@ -31,6 +32,7 @@ namespace Amc
         const string Section = "PlaybackState";
         const string PosKey = "LastPlayingSongPos";
         const string TitleKey = "LastPlayingTitleName";
+        const string HashKey = "LastPlayingSongHash";
 
         static readonly string[] Names = { @"Kugou8\Kugou.ini", @"KuGou8\Kugou.ini" };
 
@@ -40,7 +42,15 @@ namespace Amc
         static long _length = -1;
         static double _pos;
         static string _title = "";
+        static string _hash = "";
         static bool _ok;
+
+        // One entry is enough: the same song is the one being asked about, and a
+        // re-query only costs one request when the track does change.
+        static string _durHash;
+        static double _durSec;
+        static DateTime _durAt;
+        static string _durPending = "";
 
         /// <summary>Full path of the ini we are reading, or null when KuGou never ran here.</summary>
         public static string IniPath()
@@ -95,11 +105,13 @@ namespace Amc
                 byte[] raw = File.ReadAllBytes(path);
                 string text = Decode(raw);
                 double ms;
-                if (!Parse(text, out ms, out titleName)) { _ok = false; return false; }
+                string hash;
+                if (!Parse(text, out ms, out titleName, out hash)) { _ok = false; return false; }
                 _stamp = stamp;
                 _length = length;
                 _pos = ms / 1000.0;
                 _title = titleName;
+                _hash = hash;
                 _ok = true;
                 posSeconds = _pos;
                 return true;
@@ -119,6 +131,74 @@ namespace Amc
         public static DateTime Stamp
         {
             get { return _stamp; }
+        }
+
+        /// <summary>The song hash the player last wrote (empty when the file was cleared).</summary>
+        public static string Hash
+        {
+            get { return _hash; }
+        }
+
+        /// <summary>
+        /// Exact length in seconds for a KuGou song hash.
+        ///
+        /// KuGou never publishes a duration through the system media session, and its ini has
+        /// no length key either, so the caller used to guess from the last lyric timestamp.
+        /// The player's own catalogue endpoint answers the same question by hash, which is the
+        /// one identifier the ini does give us - no title matching, no version guessing. Cached
+        /// for half an hour: a track that is asked about twice costs one request.
+        /// </summary>
+        public static double DurationByHash(string hash)
+        {
+            if (string.IsNullOrEmpty(hash) || hash.Length != 32) return 0.0;
+            if (_durHash == hash && (DateTime.Now - _durAt).TotalMinutes < 30.0) return _durSec;
+            // Never block the poll thread on HTTP: kick one background lookup per hash and let
+            // the next tick read the cached answer. The bar simply has no scale for a moment.
+            if (_durPending != hash)
+            {
+                _durPending = hash;
+                string ask = hash;
+                System.Threading.ThreadPool.QueueUserWorkItem(delegate
+                {
+                    double s = LookupHash(ask);
+                    if (s > 1.0)
+                    {
+                        _durHash = ask;
+                        _durSec = s;
+                        _durAt = DateTime.Now;
+                    }
+                    _durPending = "";
+                });
+            }
+            return 0.0;
+        }
+
+        static double LookupHash(string hash)
+        {
+            try
+            {
+                Net.EnsureTls();
+                string url = "https://m.kugou.com/app/i/getSongInfo.php?cmd=playInfo&hash=" + hash.ToLowerInvariant();
+                var req = (HttpWebRequest)WebRequest.Create(url);
+                req.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
+                req.Timeout = 4000;
+                req.ReadWriteTimeout = 4000;
+                using (var resp = req.GetResponse())
+                using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                {
+                    J root = J.Parse(sr.ReadToEnd());
+                    if (root == null) return 0.0;
+                    J len = root["timeLength"];
+                    if (len == null || len.Kind != J.K.Num || len.N <= 1.0) return 0.0;
+                    return len.N;
+                }
+            }
+            catch
+            {
+                // No network, blocked, or the endpoint changed: the caller falls back to the
+                // lyric-derived estimate, which is why this returns zero instead of throwing.
+                return 0.0;
+            }
         }
 
         /// <summary>Forgets the cached reading (used when a test rewrites the file).</summary>
@@ -171,10 +251,11 @@ namespace Amc
             catch { return Encoding.GetEncoding(936).GetString(raw); }
         }
 
-        static bool Parse(string text, out double ms, out string titleName)
+        static bool Parse(string text, out double ms, out string titleName, out string hash)
         {
             ms = 0;
             titleName = "";
+            hash = "";
             bool inSection = false;
             bool gotPos = false;
             string[] lines = text.Split('\n');
@@ -204,6 +285,10 @@ namespace Amc
                 else if (key.Equals(TitleKey, StringComparison.OrdinalIgnoreCase))
                 {
                     titleName = val;
+                }
+                else if (key.Equals(HashKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    hash = val;
                 }
             }
             return gotPos;

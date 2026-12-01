@@ -914,10 +914,26 @@ namespace Amc
                     if (np.Dur.TotalSeconds < 1)
                     {
                         double knownDur = LyricsService.DurationOf(np.Title, np.Artist);
+                        // KuGou knows the length but never publishes it. Its own catalogue
+                        // answers by the hash the ini wrote - exact, and immune to the version
+                        // suffixes and covers that make title matching unreliable. The lookup
+                        // runs in the background, so this tick may still get zero.
+                        double hashDur = knownDur > 1 ? 0.0 : KugouState.DurationByHash(KugouState.Hash);
                         if (knownDur > 1)
                         {
                             np.Dur = TimeSpan.FromSeconds(knownDur);
                             np.DurEstimated = false;
+                        }
+                        else if (hashDur > 1)
+                        {
+                            np.Dur = TimeSpan.FromSeconds(hashDur);
+                            np.DurEstimated = false;
+                            if (_kugouDurKey != np.Key)
+                            {
+                                _kugouDurKey = np.Key;
+                                _kugouDurSeen = np.Key;
+                                LyricsService.Log("kugou dur by hash=" + hashDur.ToString("0.0") + "s t=" + np.Title);
+                            }
                         }
                         else
                         {
