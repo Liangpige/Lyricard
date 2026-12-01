@@ -5,7 +5,7 @@
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](#快速使用)
-[![Version](https://img.shields.io/badge/version-v0.4.8-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
+[![Version](https://img.shields.io/badge/version-v0.4.9-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-success.svg)](#自己编译)
 
 ![](docs/card.png)
@@ -175,7 +175,7 @@ Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询
 
 ```bash
 LYRICARD_INSTALL="/path/to/your/install" bash build.sh   # 编译 + 部署（不设变量只编译）
-bash build.sh dist       # 另外生成 dist/Lyricard-v0.4.8.zip（并复制到桌面、清掉桌面上其它版本的 zip）
+bash build.sh dist       # 另外生成 dist/Lyricard-v0.4.9.zip（并复制到桌面、清掉桌面上其它版本的 zip）
 bash build.sh desktop    # 同 dist
 ```
 
@@ -228,3 +228,13 @@ Build: `bash build.sh` (in-box csc, explicit file list; set `LYRICARD_INSTALL` t
 MIT，见 [LICENSE](LICENSE)。歌词来自 QQ 音乐 / 网易云音乐 / lrclib 的公开接口，非官方，仅供个人同步显示；图标与界面素材自绘，字体使用系统字体。
 
 调试端口读取（`src/CdpBridge.cs`）的四层探测思路参考 Lilt2（上若拾梦 / Finnley_evokia），按 MIT 与作者「不用署名」的意愿保留行内致谢。
+
+### 酷狗：位置来自它自己的 ini（v0.4.9）
+
+酷狗不发布播放位置，Lyricard 读它每 30 秒写入 `%APPDATA%\KuGou8\KuGou.ini` 的
+`LastPlayingSongPos`，再补三秒（实测文件比扬声器落后约三秒；关掉这个补偿时，同一首歌需要
+把歌词偏移调到 +3 才对得上）。**读不到 ini 时不会卡住**：位置退回秒表（换歌从 0 起、按真实
+时间前进），进度条、歌词、封面照常，只是拖进度条后要等下一首才重新对齐。
+
+歌词里额外有两道闸：同一份歌词若把三行以上塞进三秒会被降权换源；繁体版只有在没有同等质量
+的简体版时才显示。
