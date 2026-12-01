@@ -384,8 +384,10 @@ namespace Amc
         {
             lock (_lock)
             {
+                // a sample that never arrived has no age worth printing (_at is default, so the
+                // subtraction would read as millions of milliseconds and confuse the reader)
                 return "ok=" + (_ok ? "1" : "0") +
-                       " age=" + ((DateTime.Now - _at).TotalSeconds * 1000.0).ToString("0", CultureInfo.InvariantCulture) + "ms" +
+                       " age=" + (_ok ? ((DateTime.Now - _at).TotalSeconds * 1000.0).ToString("0", CultureInfo.InvariantCulture) + "ms" : "-") +
                        " pos=" + _pos.ToString("0.00", CultureInfo.InvariantCulture) +
                        " paused=" + (_paused ? "1" : "0") +
                        " src=" + (_lastSrc == null || _lastSrc.Length == 0 ? "-" : _lastSrc) +
