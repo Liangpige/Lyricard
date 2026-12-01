@@ -3330,11 +3330,16 @@ namespace Amc
             if (!_gateLogged && held >= 80.0)
             {
                 _gateLogged = true;
-                _gateHeld++;
-                bool capped = held >= GateCapMs;
+                // `held` is wall time since the line came due, so a stalled UI thread (a 4.8 s
+                // freeze was logged once) inflates it far past the cap. Report the wait we could
+                // actually have produced, and do not let a stall masquerade as a cap in the brake.
+                bool stalled = held > GateCapMs + 1000.0;
+                bool capped = !stalled && held >= GateCapMs;
+                double waited = Math.Min(held, GateCapMs);
+                if (!stalled) _gateHeld++;
                 if (capped) _gateCaps++;
-                LyricsService.Log("lyr gate " + (capped ? "cap" : "release")
-                    + " line=" + idx.ToString() + " waited=" + ((int)held).ToString() + "ms");
+                LyricsService.Log("lyr gate " + (stalled ? "stalled" : capped ? "cap" : "release")
+                    + " line=" + idx.ToString() + " waited=" + ((int)waited).ToString() + "ms");
                 // Brake on *caps*, not on holds: a song whose lyrics are early throughout is the
                 // one the gate exists for, and there every hold releases on the voice. Caps mean we
                 // waited the full window and nothing came -- instrumental break or wrong shape.
