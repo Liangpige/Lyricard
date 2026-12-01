@@ -188,6 +188,11 @@ namespace Amc
             _smtc = smtc;
             _smtc.ListenAll = cfg.ListenAll;
 
+            // Drop any "before" copy left by an older run: Cancel may only undo an Apply made in
+            // this session (see StorePreviousModel), so the file would just sit there misleading.
+            try { System.IO.File.Delete(CardConfig.DefaultPath + ".prev"); }
+            catch (Exception) { }
+
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;
@@ -381,17 +386,28 @@ namespace Amc
             return m.Save(CardConfig.DefaultPath);
         }
 
+        /// <summary>
+        /// True only when an Apply has happened in this process and the on-disk "before" copy still
+        /// belongs to it. The file alone is not enough: it outlives the process, so pressing Cancel
+        /// in a later session used to roll the card back to a template applied days earlier.
+        /// </summary>
+        static bool _hasUndo;
+
         /// <summary>Stash a template as the "before" state so Cancel can return to it.</summary>
         public void StorePreviousModel(CardConfig model)
         {
             if (model == null) return;
             model.Save(CardConfig.DefaultPath + ".prev");
+            _hasUndo = true;
         }
 
         /// <summary>Undo the last applied template. False when there is nothing to go back to.</summary>
         public bool RestorePreviousModel()
         {
             string prev = CardConfig.DefaultPath + ".prev";
+            // No Apply in this session = nothing to undo. Without this guard a Cancel would
+            // restore whatever layout.ini.prev happens to be lying around (it survives restarts).
+            if (!_hasUndo) return false;
             try
             {
                 if (!System.IO.File.Exists(prev)) return false;
@@ -401,7 +417,9 @@ namespace Amc
                 for (int i = 0; i < old.Modules.Count; i++) live.Modules.Add(old.Modules[i].Clone());
                 live.Save(CardConfig.DefaultPath);
                 InvalidateModel();
-                LyricsService.Log("board cancel -> restored template from layout.prev.ini");
+                _hasUndo = false;
+                try { System.IO.File.Delete(prev); } catch (Exception) { }
+                LyricsService.Log("board cancel -> restored template from layout.ini.prev");
                 return true;
             }
             catch (Exception)
