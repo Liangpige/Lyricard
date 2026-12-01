@@ -2955,6 +2955,14 @@ namespace Amc
                 _seenKey = rawKey;
                 _seenSince = nowT;
                 if (_unstableSince == DateTime.MinValue) _unstableSince = nowT;
+                // A new title means a new track: the playhead and the "parked at the end" latch
+                // belong to the old one. Without this, a player that never reports a usable
+                // position (NetEase, Kugou, Soda) kept last track's seconds -- the bar started
+                // mid-song or pinned at 100%, and the first lyric line was picked at the wrong
+                // offset because the line index is derived from that same position.
+                _pos = -1;
+                _endHold = false;
+                _lineIdx = -1;
             }
             // Safety valve: a player that keeps alternating titles (two sessions fighting over the
             // card) must not pin us in "waiting" forever -- after 3s take whatever is on offer.

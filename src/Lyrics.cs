@@ -396,7 +396,7 @@ namespace Amc
                 threads[i] = new System.Threading.Thread(delegate()
                 {
                     try { results[slot] = Search(src, title, artist, duration); }
-                    catch (Exception ex) { Log("  " + src + " search fail " + ex.GetType().Name); results[slot] = new List<Cand>(); }
+                    catch (Exception ex) { Log("  " + src + " search fail " + ex.GetType().Name + " " + ex.Message + " | " + Frames(ex)); results[slot] = new List<Cand>(); }
                 });
                 threads[i].IsBackground = true;
                 threads[i].Start();
@@ -1225,6 +1225,26 @@ namespace Amc
             return res;
         }
 
+        /// <summary>First two stack frames, for the one-line "search fail" log: enough to tell
+        /// where a source broke without turning the log into a dump.</summary>
+        static string Frames(Exception ex)
+        {
+            try
+            {
+                var st = new System.Diagnostics.StackTrace(ex, true);
+                var sb = new System.Text.StringBuilder();
+                for (int i = 0; i < st.FrameCount && i < 2; i++)
+                {
+                    var fr = st.GetFrame(i);
+                    if (fr == null || fr.GetMethod() == null) continue;
+                    if (sb.Length > 0) sb.Append(" <- ");
+                    sb.Append(fr.GetMethod().Name).Append(':').Append(fr.GetFileLineNumber());
+                }
+                return sb.ToString();
+            }
+            catch { return ""; }
+        }
+
         // ---------------- providers: search ----------------
 
         static List<Cand> SearchRaw(string src, string q, string title, string artist, double duration)
@@ -1428,7 +1448,7 @@ namespace Amc
                 if (list.Count > 0) Log("  " + src + " top " + list[0].Score.ToString("0.00", CultureInfo.InvariantCulture) + " " + list[0].Name + " - " + list[0].Artist + " [" + list.Count + "]");
                 else Log("  " + src + " no candidate");
             }
-            catch (Exception ex) { Log("  " + src + " search fail " + ex.GetType().Name); }
+            catch (Exception ex) { Log("  " + src + " search fail " + ex.GetType().Name + " " + ex.Message + " | " + Frames(ex)); }
             return list;
         }
 
