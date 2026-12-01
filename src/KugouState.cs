@@ -27,15 +27,15 @@ namespace Amc
         public const double MaxAge = 40.0;
 
         /// <summary>
-        /// Extra seconds added on top of the file value. Measured 2026-12-01: it is zero.
-        /// KuGou writes the position it is at right now, so "pos + age" already equals the
-        /// live position - consecutive writes thirty seconds apart differ by thirty seconds
-        /// of audio. The old value of 3.0 came from watching the window's own clock and
-        /// assuming the file lagged it; it does not, and the surplus pushed every lyric
-        /// three seconds early for the rest of the song (the first anchor lands about
-        /// half a minute in, which is why the opening lines looked right).
+        /// Extra seconds added on top of the file value, because the file trails the audio.
+        /// 2026-12-01, the owner's A/B test: with the ini switched off and the lyric offset at 0
+        /// the words line up; with the ini on, the same songs need an offset of +3 to line up.
+        /// That means the position written to disk is about three seconds behind what is coming
+        /// out of the speakers.
+        /// Do not "prove" the opposite the way I did: comparing "pos + age" with the *next*
+        /// write only shows the file agrees with itself, not that it agrees with the audio.
         /// </summary>
-        public const double UILag = 0.0;
+        public const double UILag = 3.0;
 
         const string Section = "PlaybackState";
         const string PosKey = "LastPlayingSongPos";
