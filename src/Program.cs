@@ -207,6 +207,15 @@ namespace Amc
                     // Rewrite once so the retired key stops travelling with the config file.
                     try { cfg.Save(); } catch { }
                 }
+            // Audio assisted sync is still an experiment: with AudioProbe on we only *measure*
+            // the 300-3400 Hz level and log it around each line change. Nothing reads it back yet.
+            AudioVoice.ProbeEnabled = cfg.AudioProbe;
+            if (AudioVoice.ProbeEnabled)
+            {
+                AudioVoice.Start();
+                LyricsService.Log("audio probe on (300-3400 Hz, log only)");
+            }
+
             // Player bindings: when the user bound at least one player, only those players may
             // drive the card (that is also what keeps browsers out of it).
             Players.ApplyBindings(cfg);

@@ -358,6 +358,48 @@ namespace Amc
             return outp;
         }
 
+        /// <summary>
+        /// Level of one frequency band over the newest window, in dB. The scale is relative (bin
+        /// magnitudes are normalised so a full-scale sine reads about 1.0), which is all the caller
+        /// needs: it compares a value with its own recent past, never with an absolute reference.
+        /// </summary>
+        public static double BandDb(double loHz, double hiHz, out bool ok)
+        {
+            ok = false;
+            float[] mono = new float[FFTSize];
+            int sr;
+            lock (_lock)
+            {
+                if (_ringTotal < FFTSize) return -120.0;
+                if ((Environment.TickCount - _lastWriteTick) > 500) return -120.0;
+                int n = RingSize;
+                int start = (_ringWrite - FFTSize + n) % n;
+                for (int i = 0; i < FFTSize; i++) mono[i] = _ring[(start + i) % n];
+                sr = _sampleRate;
+            }
+
+            int half;
+            float[] mag = Magnitudes(mono, out half);
+            double perBin = (double)sr / FFTSize;
+            int i0 = (int)Math.Round(loHz / perBin); if (i0 < 1) i0 = 1;
+            int i1 = (int)Math.Round(hiHz / perBin); if (i1 > half - 1) i1 = half - 1;
+            if (i1 <= i0) return -120.0;
+
+            double sum = 0.0;
+            int count = 0;
+            for (int i = i0; i <= i1; i++)
+            {
+                double m = mag[i];
+                sum += m * m;
+                count++;
+            }
+            ok = true;
+            // Energy of the whole band, not the mean per bin: a sung note spreads over several
+            // bins while a pure tone sits in one, and averaging would make the tone look quiet.
+            // The bin count is fixed here, so the scale stays comparable between calls.
+            return 10.0 * Math.Log10(sum + 1e-12);
+        }
+
         /// <summary>In-place iterative radix-2 FFT on a complex pair.</summary>
         static void Fft(float[] re, float[] im)
         {

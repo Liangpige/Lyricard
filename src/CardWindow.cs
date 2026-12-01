@@ -3289,7 +3289,19 @@ namespace Amc
 
             if (text != _lineText)
             {
-                LyricsService.Log("line idx=" + idx + " at=" + t.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " " + text);
+                LyricsService.Log("line idx=" + idx + " at=" + t.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " " + text);                if (AudioVoice.ProbeEnabled)
+                {
+                    // The measurement the audio-sync idea needs: how the 300-3400 Hz level behaved
+                    // around this switch. "pre" covers the 1.2 s before it, "post" the 0.6 s after.
+                    string lineAt = (idx >= 0 && idx < lines.Count)
+                        ? lines[idx].Time.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) : "-1";
+                    LyricsService.Log("  audio pre at=" + t.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)
+                        + " pos=" + _pos.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)
+                        + " line=" + lineAt + " off=" + _cfg.LyricOffset.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                        + " | " + AudioVoice.Window(1.2, 0.06));
+                    AudioVoice.SnapshotLater(0.7, 0.6);
+                }
+
                 // "card stuck, then a pile of lines scroll past": count the changes per second so
                 // the next report arrives with evidence instead of a symptom.
                 var nowC = DateTime.Now;

@@ -49,6 +49,9 @@ namespace Amc
         /// <summary>Look the song up in the AMLL TTML database before the platform LRC sources.</summary>
         public bool TtmlLyrics = true;
 
+        /// <summary>Log-only probe for the audio assisted sync idea; writes level windows into amc.log.</summary>
+        public bool AudioProbe = false;
+
         /// <summary>Whether the first-run "free software, do not pay for it" notice was already shown.</summary>
         public bool FirstRunShown = false;
         public string MissPurge = "";
@@ -465,6 +468,10 @@ namespace Amc
                             if (bool.TryParse(v, out b)) TtmlLyrics = b;
                             TtmlSource.Enabled = TtmlLyrics;
                             break;
+
+                        case "AudioProbe":
+                            if (bool.TryParse(v, out b)) AudioProbe = b;
+                            break;
                         case "FirstRunShown":
                             if (bool.TryParse(v, out b)) FirstRunShown = b;
                             break;
@@ -738,6 +745,7 @@ namespace Amc
                 sb.AppendLine("HideFullscreen=" + HideFullscreen);
                 sb.AppendLine("NetEaseWindowMode=" + NetEaseWindowMode);
                 sb.AppendLine("TtmlLyrics=" + TtmlLyrics);
+                sb.AppendLine("AudioProbe=" + AudioProbe);
                 sb.AppendLine("FirstRunShown=" + FirstRunShown);
                 sb.AppendLine("MissPurge=" + MissPurge);
                 foreach (var kv in Players.LearnedPairs())
