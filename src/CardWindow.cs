@@ -2488,11 +2488,41 @@ namespace Amc
             if (_inScale != null) return;
             _inScale = new ScaleTransform(1.0, 1.0);
             _inShift = new TranslateTransform(0.0, 0.0);
-            var tg = new TransformGroup();
-            tg.Children.Add(_inScale);
-            tg.Children.Add(_inShift);
+            // The entrance used to be a RenderTransform, which made WPF stretch the already
+            // rasterised card: at 0.965-1.0 the glyph edges came out either smeared (Display mode)
+            // or stair-stepped (Ideal mode). A LayoutTransform re-lays the card out at every frame,
+            // so the text is rasterised at the size it is actually shown at and stays crisp.
+            _card.HorizontalAlignment = HorizontalAlignment.Right;
+            _card.VerticalAlignment = VerticalAlignment.Top;
+            _card.LayoutTransform = _inScale;
+            _card.RenderTransform = _inShift;
             _card.RenderTransformOrigin = new Point(1.0, 0.0);
-            _card.RenderTransform = tg;
+
+            // The entrance scales _card through a RenderTransform, and WPF rasterises the card
+            // once and then stretches that bitmap: while the scale is fractional the glyph edges
+            // smear and alias. Display-mode glyphs are snapped to the pixel grid (they survive the
+            // stretch far better than the default fractional ones) and HighQuality resampling keeps
+            // the 220 ms entrance from turning into stair-steps. Grayscale is explicit because a
+            // layered window cannot do ClearType anyway.
+            // Ideal (the WPF default) stays the default here: with the LayoutTransform the glyphs are
+            // rasterised at their real size, so there is no stretch to compensate for and punctuation
+            // spacing stays exact. AMC_TEXT_MODE=display opts into pixel-snapped glyphs for A/B tests.
+            string tm = Environment.GetEnvironmentVariable("AMC_TEXT_MODE");
+            if (string.Equals(tm, "display", StringComparison.OrdinalIgnoreCase))
+                TextOptions.SetTextFormattingMode(_card, TextFormattingMode.Display);
+            TextOptions.SetTextRenderingMode(_card, TextRenderingMode.Grayscale);
+            RenderOptions.SetBitmapScalingMode(_card, BitmapScalingMode.HighQuality);
+        }
+
+        /// <summary>Debug hook: freeze the intro scale so the stretched state can be screenshotted.</summary>
+        static double ForcedIntroScale()
+        {
+            string s = Environment.GetEnvironmentVariable("AMC_SCALE_TEST");
+            if (string.IsNullOrEmpty(s)) return 0.0;
+            double v;
+            if (double.TryParse(s, System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out v) && v > 0.1 && v < 2.0) return v;
+            return 0.0;
         }
 
         void ClearIntroAnimations()
@@ -2538,6 +2568,16 @@ namespace Amc
                 _inShift.Y = 8.0;
                 Show();
                 Native.BringToTop(_hwnd);
+            }
+            double forced = ForcedIntroScale();
+            if (forced > 0.0)
+            {
+                ClearIntroAnimations();
+                _shadowHost.Opacity = 1.0;
+                _inScale.ScaleX = forced;
+                _inScale.ScaleY = forced;
+                _inShift.Y = 0.0;
+                return;
             }
             AnimateCard(1.0, 0.0, 1.0, 220, null);
         }
