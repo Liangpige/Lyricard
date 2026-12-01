@@ -36,6 +36,8 @@ namespace Amc
         public bool PosFrozen;
         /// <summary>This track's position reporting proved fake (frozen, or reset to 0 on pause) - trust the clock only.</summary>
         public bool PosUntrusted;
+        /// <summary>Duration came from a lyric-timestamp guess, not from the player.</summary>
+        public bool DurEstimated;
         public bool CanSeek;
         public bool CanNext;
         public bool CanPrev;
@@ -280,6 +282,7 @@ namespace Amc
         static DateTime _woStamp = DateTime.MinValue;
         static bool _woPlaying;
         static bool _woLogged;
+        static bool _woDurEstimated;
 
         /// <summary>
         /// Builds a snapshot without touching SMTC: the track comes from NetEase's window title,
@@ -287,6 +290,20 @@ namespace Amc
         /// its play queue (falling back to the last lyric timestamp). Seeking is invisible here, so
         /// the clock restarts only when the title changes.
         /// </summary>
+        /// <summary>
+        /// Last resort for a player that reports no duration at all: the last lyric line plus a
+        /// little tail. Clamped to [last + 2, last + 15] so a trailing credit line cannot inflate
+        /// it and a missing outro cannot cut it short. Zero means "no usable estimate".
+        /// </summary>
+        public static double DurationFromLastLine(double lastLine)
+        {
+            if (lastLine <= 5.0) return 0.0;
+            double v = lastLine + 4.0;
+            if (v < lastLine + 2.0) v = lastLine + 2.0;
+            if (v > lastLine + 15.0) v = lastLine + 15.0;
+            return v;
+        }
+
         void PollWindowOnly()
         {
             string artist;
@@ -308,6 +325,7 @@ namespace Amc
                 _woPos = 0;
                 _woStamp = now;
                 _woDur = NetEaseQueue.LookupDuration(title, artist);
+                _woDurEstimated = false;
                 if (!_woLogged)
                 {
                     _woLogged = true;
@@ -325,7 +343,15 @@ namespace Amc
                             double end = 0;
                             for (int i = 0; i < d.Lines.Count; i++)
                                 if (d.Lines[i].Time > end) end = d.Lines[i].Time;
-                            if (end > 5) _woDur = end + 4;
+                            if (!string.Equals(_woTitle, t, StringComparison.Ordinal)) return;
+                            double est = DurationFromLastLine(end);
+                            if (est > 0)
+                            {
+                                _woDur = est;
+                                _woDurEstimated = true;
+                                LyricsService.Log("window dur est=" + est.ToString("0.0") + "s last="
+                                    + end.ToString("0.0") + "s t=" + t);
+                            }
                         }
                         catch { }
                     });
@@ -351,6 +377,7 @@ namespace Amc
             n.Album = "";
             n.Pos = TimeSpan.FromSeconds(Math.Max(0.0, _woPos));
             n.Dur = TimeSpan.FromSeconds(Math.Max(0.0, _woDur));
+            n.DurEstimated = _woDurEstimated;
             n.Stamp = DateTimeOffset.Now;
             n.StampLocal = now;
             n.Playing = playing;
