@@ -502,6 +502,12 @@ namespace Amc
                                 // so let it be re-decided instead of serving it for ever.
                                 Log("  cache bursty " + key + " burst=" + burst.ToString(CultureInfo.InvariantCulture) + " -> searching again");
                             }
+                            else if (!localFile && ZhScript.LooksTraditional(doc.Lines) && _tradRetried.Add(key))
+                            {
+                                // Written when the race did not know about scripts: let one
+                                // search per song per run look for a Simplified copy.
+                                Log("  cache traditional " + key + " -> searching again");
+                            }
                             else if (localFile || doc.Score >= 0.80) { RememberDoc(title, artist, doc); return doc; }
                             else Log("  cache stale " + key + " score=" + doc.Score.ToString("0.###", CultureInfo.InvariantCulture) + " -> searching again");
                         }
@@ -841,18 +847,30 @@ namespace Amc
             /// The penalty is mild on purpose - fast songs and rap exist - but it lets a calmer
             /// copy of the same song win the race.
             /// </summary>
+            /// <summary>
+            /// True when this sheet is written in Traditional Chinese. A reader of Simplified
+            /// text gains nothing from 們/這/說, and the copy usually exists in both scripts, so
+            /// a Traditional one has to lose the race to an equally good Simplified one.
+            /// </summary>
+            public bool Trad { get { return ZhScript.LooksTraditional(Doc == null ? null : Doc.Lines); } }
+
             public double Effective
             {
                 get
                 {
                     int over = MaxCluster(Doc) - 2;
                     double penalty = over <= 0 ? 0.0 : Math.Min(0.60, 0.20 * over);
+                    // Traditional copy: always behind a Simplified one, even at a better score.
+                    if (Trad) penalty += 0.14;
                     return Score - penalty;
                 }
             }
         }
 
         /// <summary>Largest number of lines found inside any 3 s window of this document.</summary>
+        /// <summary>Keys whose cached Traditional copy already got one re-search this run.</summary>
+        static readonly HashSet<string> _tradRetried = new HashSet<string>();
+
         static int MaxCluster(LyricDoc doc)
         {
             if (doc == null || doc.Lines == null) return 0;
@@ -1030,6 +1048,7 @@ namespace Amc
                 best.Doc.Score = best.Score;
                 Log("  take " + best.Doc.Source + " " + best.Doc.Matched + " score=" + F2(best.Score)
                     + " burst=" + MaxCluster(best.Doc).ToString(CultureInfo.InvariantCulture)
+                    + (best.Trad ? " trad=1" : "")
                     + " lines=" + best.Doc.Lines.Count);
                 return best.Doc;
             }
