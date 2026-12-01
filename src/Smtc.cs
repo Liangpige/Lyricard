@@ -150,6 +150,8 @@ namespace Amc
         int _deltaN;
         string _kugouLogged;
         DateTime _kugouStamp;
+        int _kugouSilent;          // consecutive polls where KuGou's process made no sound
+        string _kugouPauseLogged;  // last track we already logged "paused, ini ignored" for
         long _cdpSeq;
         string _phLogged;
 
@@ -902,12 +904,32 @@ namespace Amc
             string _kugouDurKey = _kugouDurSeen;
             if (Players.IsKugou(np.Aumid))
             {
+                // KuGou keeps claiming "Playing" over SMTC while it is actually paused, and its
+                // ini keeps the position from the moment it stopped. Anchoring on that pushes the
+                // card forward by however long the pause lasts, so a silent process means paused:
+                // two polls in a row without sound is the signal, then the ini is not read at all.
+                bool audible = SessionAudible(np.Aumid);
+                if (audible) _kugouSilent = 0; else _kugouSilent++;
+                bool kplaying = np.Playing && _kugouSilent < 2;
                 double kpos, kage;
                 string kname;
-                if (KugouState.TryRead(out kpos, out kage, out kname) &&
-                    KugouState.TitleMatches(kname, np.Title))
+                bool khave = KugouState.TryRead(out kpos, out kage, out kname, !kplaying) &&
+                             KugouState.TitleMatches(kname, np.Title);
+                if (khave) kugouDriven = true;
+                if (khave)
                 {
                     kugouDriven = true;
+                    // 2026-12-01 主人要求：暂停时不拿 ini 的「实时」值 —— 暂停时它停在那一刻，
+                    // 再加 age 就等于让卡片继续往前走。这里只取它的落点、并且不加 age。
+                    if (!kplaying && np.Playing)
+                    {
+                        np.Playing = false;
+                        if (_kugouPauseLogged != np.Key)
+                        {
+                            _kugouPauseLogged = np.Key;
+                            LyricsService.Log("kugou paused, position frozen");
+                        }
+                    }
                     // KuGou never publishes a length, so the bar would have no scale at all.
                     // Runs on every tick: the probe below finishes asynchronously and the next
                     // tick has to pick the number up. Probing is de-duplicated inside.
@@ -961,13 +983,16 @@ namespace Amc
                         }
                     }
                     DateTime ks = KugouState.Stamp;
-                    if (ks != _kugouStamp)
+                    // A track we have not anchored yet must be anchored even if the file has not
+                    // been rewritten since - otherwise starting Lyricard while KuGou sits paused
+                    // leaves the card at zero with no way to learn where the player actually is.
+                    if (ks != _kugouStamp || _kugouLogged != np.Key)
                     {
                         // A new write: re-anchor once and let our own clock carry the next
                         // thirty seconds. Re-planting the same value every tick would drag the
                         // bar back by however long we had already run since the write.
                         _kugouStamp = ks;
-                        double live = kpos + (np.Playing ? kage : 0.0) + KugouState.UILag;
+                        double live = kpos + (kplaying ? kage : 0.0);
                         // Our clock may already be a few tenths past the freshly written anchor
                         // (the file lags the window and both estimates are coarse), and stepping
                         // back for that reads as a stutter. But a large gap means our clock ran
