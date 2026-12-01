@@ -1083,7 +1083,7 @@ namespace Amc
             {
                 try
                 {
-                    foreach (string src in new string[] { "kugou", "qq", "netease" })
+                    foreach (string src in new string[] { "kugou", "qq", "netease", "itunes" })
                     {
                         var cands = Search(src, title, artist, 0);
                         foreach (var c in cands)
@@ -1282,6 +1282,60 @@ namespace Amc
                     c.Dur = durMs / 1000.0;
                     Score(title, artist, duration, c);
                     if (c.Score >= 0.5) outp.Add(c);
+                }
+                return outp;
+            }
+
+            if (src == "itunes")
+            {
+                // Apple's public Search API: no key, no auth, one request. It carries the same
+                // track length as NetEase to the millisecond (both read the label's delivery),
+                // and it knows releases the Chinese catalogues miss - which is exactly the case
+                // where our own probe used to give up and fall back to a lyric-timestamp guess.
+                string url = "https://itunes.apple.com/search?media=music&entity=song&limit=12&term="
+                             + Uri.EscapeDataString(q);
+                string body = Get(url, null);
+                if (string.IsNullOrEmpty(body)) return outp;
+                int ib = body.IndexOf('{');
+                if (ib < 0) return outp;
+                var root = J.Parse(body.Substring(ib));
+                var songs = root != null ? root.Arr("results") : null;
+                if (songs == null) return outp;
+                // Apple's catalogue carries a lot of covers and karaoke uploads of Chinese
+                // titles, and those come with a different running time (a 240 s cover of a
+                // 275 s song). An artist name can also arrive romanised ("Chen Li"), so a
+                // per-hit score cannot tell the right one from the cover. What does hold up is
+                // agreement: the real master is listed several times at the same length, while
+                // the wrong uploads each sit at their own. So only accept an exact-title hit
+                // when at least two of them agree within 1.5 s - otherwise hand nothing back
+                // and let the caller keep its own guess.
+                var hits = new List<Cand>();
+                foreach (var s in songs)
+                {
+                    string nm = s.Str("trackName");
+                    string ar = s.Str("artistName");
+                    double durMs = s.Num("trackTimeMillis", 0);
+                    if (string.IsNullOrEmpty(nm) || durMs <= 0) continue;
+                    var c = new Cand();
+                    c.Src = "itunes";
+                    c.Id = ((long)s.Num("trackId", 0)).ToString(CultureInfo.InvariantCulture);
+                    c.Name = nm;
+                    c.Artist = ar;
+                    c.InstrName = LooksInstrumental(nm);
+                    c.Dur = durMs / 1000.0;
+                    Score(title, artist, duration, c);
+                    if (c.TitleSim >= 0.95) hits.Add(c);
+                }
+                for (int i = 0; i < hits.Count; i++)
+                {
+                    int agree = 1;
+                    for (int j = 0; j < hits.Count; j++)
+                    {
+                        if (i == j) continue;
+                        if (Math.Abs(hits[j].Dur - hits[i].Dur) <= 1.5) agree++;
+                    }
+                    bool solo = hits.Count == 1 && hits[i].ArtistSim >= 0.5;
+                    if (agree >= 2 || solo) outp.Add(hits[i]);
                 }
                 return outp;
             }

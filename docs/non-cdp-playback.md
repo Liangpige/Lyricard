@@ -448,6 +448,28 @@ if (placeholder && np.Dur.TotalSeconds < 1 && _fbDur.TotalSeconds > 1) np.Dur = 
 - 窗口模式（不读 SMTC）下用「网易云队列 → 歌词最后一行时间 + 4 秒」。
 - 时长 < 1 秒一律当「未知」，不参与进度条比例计算（否则每次除零或满格）。
 
+### 4.5 三家都搜不到时问 Apple 的公开目录
+
+`PrimeDurationAsync` 的顺序是 `kugou → qq → netease → itunes`（`src/Lyrics.cs:1086`）。iTunes Search API
+不需要 key：`https://itunes.apple.com/search?media=music&entity=song&limit=12&term=…`，返回
+`trackTimeMillis`。
+
+但 Apple 的中文目录里塞满了翻唱和卡拉 OK，一条 `小半` 能同时给出「Chloe Er 300.9 s」和真正的
+「Chen Li 297.2 s」，而艺人名还被罗马化（中文名匹配不上），逐条打分分不出真假。能分出来的是
+**一致性**：真母带会以同一长度重复出现好几次，翻唱各占一个长度。所以只接受「标题归一化后完全
+相同、且至少两条命中长度相差 ≤1.5 秒」的结果；只有一条命中时必须艺人相似度 ≥0.5。否则宁可不给
+（调用方会退回歌词末行估算）。
+
+实测（2026-12-01）：
+
+| 查询 | iTunes 返回 | 采用? |
+|---|---|---|
+| 小半 / 陈粒 | 300.9（Chloe Er 翻唱）、297.2（Chen Li 真母带） | 否 —— 各自孤立，无法判定 |
+| 红色高跟鞋 / 蔡健雅 | 242.6、189.9（都是翻唱） | 否 |
+| Levitating / Dua Lipa | 203.8 ×3、203.1 ×3、250.3（remix）、264.5（live） | 是 —— 原版簇 203.8 |
+
+`score` 相同时仍按「标题相似度 → 艺人相似度 → 时长」排序，所以簇内任取一条都不影响结果。
+
 ---
 
 ## 5. 降级矩阵
