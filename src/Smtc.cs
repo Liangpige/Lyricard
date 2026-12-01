@@ -918,14 +918,18 @@ namespace Amc
                         // bar back by however long we had already run since the write.
                         _kugouStamp = ks;
                         double live = kpos + (np.Playing ? kage : 0.0) + KugouState.UILag;
-                        // Our clock may already be a second or two past the freshly written
-                        // anchor (the file lags the window, and both estimates are coarse).
-                        // Never step the bar backwards for that: a seek is handled elsewhere.
+                        // Our clock may already be a few tenths past the freshly written anchor
+                        // (the file lags the window and both estimates are coarse), and stepping
+                        // back for that reads as a stutter. But a large gap means our clock ran
+                        // while the player was paused: KuGou keeps claiming it is playing, so the
+                        // file is the only honest witness there. Only absorb the small case.
                         if (np.Playing && _anchorValid)
                         {
                             double nowEst = _anchorPos.TotalSeconds +
                                             (_anchorPlaying ? (DateTime.Now - _anchorAt).TotalSeconds : 0.0);
-                            if (live < nowEst - 1.0) live = nowEst;
+                            double drift = nowEst - live;
+                            if (drift > 0.0 && drift < 3.0) live = nowEst;
+                            else if (drift >= 3.0) LyricsService.Log("kugou resync back " + drift.ToString("0.0") + "s");
                         }
                         if (np.Dur.TotalSeconds > 1 && live > np.Dur.TotalSeconds) live = np.Dur.TotalSeconds;
                         if (live < 0) live = 0;
