@@ -20,17 +20,17 @@ namespace Amc
         public static bool Enabled;
         public static double Gain = 1.0;          // user sensitivity, 0.4 .. 2.0
 
-        // 110 /s^2 with 28 /s is about 1.7 Hz and zeta 1.33: over-damped, so it glides back with no
-        // overshoot at all. 900/34 (4.8 Hz, zeta 0.57) and 520/36 both read as twitching -- the
-        // card was tracking beats individually instead of breathing with the low end.
-        const double Stiffness = 110.0;
-        const double Damping = 28.0;
+        // 247 /s^2 with 23.6 /s is 2.5 Hz at zeta 0.75: under-damped on purpose, so the card dips on
+        // the kick and springs back with one small overshoot. Over-damped (1.7 Hz, zeta 1.33) lost
+        // the beat entirely; 4.8 Hz at zeta 0.57 twitched. This is the middle.
+        const double Stiffness = 247.0;
+        const double Damping = 23.6;
 
         // The raw band RMS of an 11 ms window jumps every frame (one kick is a transient, not a
         // level), so the spring is driven by an envelope follower instead: fast attack, slow
         // release. Without this the target is noisy and the card jitters at frame rate.
-        const double Attack = 0.030;             // seconds to reach a new peak
-        const double Release = 0.30;             // seconds to fall back
+        const double Attack = 0.012;             // seconds to reach a new peak
+        const double Release = 0.120;            // seconds to fall back
         static double _env;
 
         /// <summary>Envelope below this counts as silence: no point shaking for room tone.</summary>
@@ -38,10 +38,10 @@ namespace Amc
 
         /// <summary>Band RMS that counts as "full" 1.0. Measured: a normal pop mix sits near 0.05,
         /// a kick-heavy track peaks around 0.2.</summary>
-        const double LevelRef = 0.16;
+        const double LevelRef = 0.55;
 
-        const double MaxTravel = 4.0;            // DIP at gain 1.0
-        const double CoverScaleMax = 0.01;       // +-1 % on the cover only (text never scales)
+        const double MaxTravel = 6.0;            // DIP at gain 1.0
+        const double CoverScaleMax = 0.015;      // +-1.5 % on the cover only (text never scales)
 
         static double _x;                        // normalised displacement, ~0 .. 1
         static double _v;                        // its velocity
@@ -72,7 +72,7 @@ namespace Amc
                 if (_env > Floor)
                 {
                     double lvl = _env / LevelRef;
-                    if (lvl > 1.6) lvl = 1.6;
+                    if (lvl > 1.10) lvl = 1.10;
                     // Slight curve: quiet bass still moves a little, loud bass does not peg.
                     target = Math.Pow(lvl, 0.85);
                 }
