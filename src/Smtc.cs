@@ -982,13 +982,21 @@ namespace Amc
                         // back for that reads as a stutter. But a large gap means our clock ran
                         // while the player was paused: KuGou keeps claiming it is playing, so the
                         // file is the only honest witness there. Only absorb the small case.
-                        if (np.Playing && _anchorValid)
+                        // Adopt the file's number every time. The old rule ("never step back while
+                        // the drift is below three seconds") sounded safe, but it let our own clock
+                        // keep whatever lead it had picked up: each interval the estimate stayed a
+                        // little ahead, the fresher write was ignored, and the lyrics ended up early
+                        // by a margin that grew as the track went on.
+                        double err = 0.0;
+                        bool haveErr = false;
+                        if (_anchorValid)
                         {
                             double nowEst = _anchorPos.TotalSeconds +
                                             (_anchorPlaying ? (DateTime.Now - _anchorAt).TotalSeconds : 0.0);
-                            double drift = nowEst - live;
-                            if (drift > 0.0 && drift < 3.0) live = nowEst;
-                            else if (drift >= 3.0) LyricsService.Log("kugou resync back " + drift.ToString("0.0") + "s");
+                            err = live - nowEst;
+                            haveErr = true;
+                            if (err < -2.0 || err > 2.0)
+                                LyricsService.Log("kugou big jump " + err.ToString("0.00") + "s");
                         }
                         if (np.Dur.TotalSeconds > 1 && live > np.Dur.TotalSeconds) live = np.Dur.TotalSeconds;
                         if (live < 0) live = 0;
@@ -1003,7 +1011,8 @@ namespace Amc
                         // One line per write (about every thirty seconds): enough to see the
                         // clock being pushed around without flooding the log.
                         LyricsService.Log("kugou anchor pos=" + kpos.ToString("0.0") + " age=" +
-                                          kage.ToString("0.0") + " live=" + live.ToString("0.0"));
+                                          kage.ToString("0.0") + " live=" + live.ToString("0.0") +
+                                          (haveErr ? " err=" + err.ToString("0.00") : ""));
                         if (_kugouLogged != np.Key)
                         {
                             _kugouLogged = np.Key;
