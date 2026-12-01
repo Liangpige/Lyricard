@@ -112,6 +112,10 @@ namespace Amc
         public static Func<string, bool> BoundMatch;
         /// <summary>True when the "waiting for music" idle card is allowed (Apple Music bound).</summary>
         public static bool AppleMusicWanted = true;
+
+        /// <summary>Read KuGou's ini for its position at all. Off means KuGou is treated like
+        /// any other player that publishes no position: the clock just free-runs.</summary>
+        public static bool KugouIni = true;
         /// <summary>AUMIDs of every media session seen during the last poll, for the player list.</summary>
         public static string[] SessionAumids = new string[0];
 
@@ -900,7 +904,7 @@ namespace Amc
             // Remembers which track already reported its lyric-derived length, so the log line
             // appears once per song instead of on every poll.
             string _kugouDurKey = _kugouDurSeen;
-            if (Players.IsKugou(np.Aumid))
+            if (KugouIni && Players.IsKugou(np.Aumid))
             {
                 double kpos, kage;
                 string kname;

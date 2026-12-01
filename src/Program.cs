@@ -221,6 +221,7 @@ namespace Amc
             // Player bindings: when the user bound at least one player, only those players may
             // drive the card (that is also what keeps browsers out of it).
             Players.ApplyBindings(cfg);
+            SmtcService.KugouIni = cfg.KugouIni;
             Strings.Resolve(cfg.Lang);
 
                 // Portable entry point: a shortcut with the app icon next to the exe.

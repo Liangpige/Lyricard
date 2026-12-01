@@ -49,6 +49,9 @@ namespace Amc
         /// <summary>Look the song up in the AMLL TTML database before the platform LRC sources.</summary>
         public bool TtmlLyrics = true;
 
+        /// <summary>Read KuGou's ini for its position. False = ignore the file entirely.</summary>
+        public bool KugouIni = true;
+
         /// <summary>Log-only probe for the audio assisted sync idea; writes level windows into amc.log.</summary>
         public bool AudioProbe = false;
 
@@ -471,6 +474,10 @@ namespace Amc
                             if (bool.TryParse(v, out b)) TtmlLyrics = b;
                             TtmlSource.Enabled = TtmlLyrics;
                             break;
+                        case "KugouIni":
+                            if (bool.TryParse(v, out b)) KugouIni = b;
+                            SmtcService.KugouIni = KugouIni;
+                            break;
 
                         case "AudioProbe":
                             if (bool.TryParse(v, out b)) AudioProbe = b;
@@ -751,6 +758,7 @@ namespace Amc
                 sb.AppendLine("HideFullscreen=" + HideFullscreen);
                 sb.AppendLine("NetEaseWindowMode=" + NetEaseWindowMode);
                 sb.AppendLine("TtmlLyrics=" + TtmlLyrics);
+                sb.AppendLine("KugouIni=" + KugouIni);
                 sb.AppendLine("AudioProbe=" + AudioProbe);
                 sb.AppendLine("AudioGate=" + AudioGate);
                 sb.AppendLine("FirstRunShown=" + FirstRunShown);
