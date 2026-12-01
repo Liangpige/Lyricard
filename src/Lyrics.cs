@@ -474,6 +474,7 @@ namespace Amc
                     own.Score = 1.0;
                     Log("  take local " + own.Matched + " lines=" + own.Lines.Count +
                         " instr=" + own.Instrumental + " (authoritative, cache bypassed)");
+                    RememberDoc(title, artist, own);
                     return own;
                 }
             }
@@ -493,7 +494,7 @@ namespace Amc
                             // accepted today. Without a score we cannot tell, so look again once and
                             // rewrite it with one. Local files stay authoritative.
                             bool localFile = (doc.Source ?? "").StartsWith("local", StringComparison.OrdinalIgnoreCase);
-                            if (localFile || doc.Score >= 0.80) return doc;
+                            if (localFile || doc.Score >= 0.80) { RememberDoc(title, artist, doc); return doc; }
                             Log("  cache stale " + key + " score=" + doc.Score.ToString("0.###", CultureInfo.InvariantCulture) + " -> searching again");
                         }
                     }
@@ -550,6 +551,7 @@ namespace Amc
                 {
                     if (!skipLocal) SaveLrc(file, found);
                     if (File.Exists(miss)) File.Delete(miss);
+                    RememberDoc(title, artist, found);
                     return found;
                 }
                 // Only remember a real answer. If the sources died on the wire, the next tick
@@ -1098,6 +1100,31 @@ namespace Amc
             });
             th.IsBackground = true;
             th.Start();
+        }
+
+        // The lyric we last handed to the card, kept only so a player that reports no length
+        // can borrow the last timestamp as a rough end. It is a guess and the caller marks it
+        // as one; nothing else reads it.
+        static string _lastTitle = "";
+        static string _lastArtist = "";
+        static double _lastEnd = 0.0;
+
+        static void RememberDoc(string title, string artist, LyricDoc doc)
+        {
+            if (doc == null || doc.Lines == null || doc.Lines.Count == 0) return;
+            _lastTitle = title ?? "";
+            _lastArtist = artist ?? "";
+            _lastEnd = doc.Lines[doc.Lines.Count - 1].Time;
+        }
+
+        /// <summary>Last timestamp of the lyric for this track, or 0 when it is not the one we hold.</summary>
+        public static double LastLineSeconds(string title, string artist)
+        {
+            if (string.IsNullOrEmpty(title)) return 0.0;
+            if (!string.Equals(_lastTitle, title, StringComparison.OrdinalIgnoreCase)) return 0.0;
+            if (!string.IsNullOrEmpty(artist) && !string.IsNullOrEmpty(_lastArtist) &&
+                !string.Equals(_lastArtist, artist, StringComparison.OrdinalIgnoreCase)) return 0.0;
+            return _lastEnd;
         }
 
         public static double DurationOf(string title, string artist)
