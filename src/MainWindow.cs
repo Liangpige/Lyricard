@@ -765,12 +765,10 @@ namespace Amc
                 UiMotion.Color((SolidColorBrush)t.Foreground, key == _page ? TextMain : TextDim, _kit.MotionBase);
             };
 
-            // Same rubber as a kit button: quick dip on press, slower spring back.
-            var tabScale = new ScaleTransform(1, 1);
-            box.RenderTransformOrigin = new Point(0.5, 0.5);
-            box.RenderTransform = tabScale;
-            box.PreviewMouseLeftButtonDown += delegate { UiMotion.Scale(tabScale, 0.96, 90); };
-            box.PreviewMouseLeftButtonUp += delegate { UiMotion.Scale(tabScale, 1.0, 200); };
+            // Press feedback is opacity only: scaling a tab also scales its label, and WPF
+            // stretches the rasterised glyphs, which is exactly the blur this tab used to show.
+            box.PreviewMouseLeftButtonDown += delegate { UiMotion.Opacity(box, 0.72, 90); };
+            box.PreviewMouseLeftButtonUp += delegate { UiMotion.Opacity(box, 1.0, 200); };
 
             box.MouseLeftButtonUp += delegate { SetPage(key); };
             _tabBoxes.Add(box);
@@ -1987,11 +1985,9 @@ namespace Amc
                 UiMotion.Color(chromeBg, Color.FromArgb(0, 255, 255, 255), _kit.MotionBase);
                 UiMotion.Color(glyphInk, TextDim, _kit.MotionBase);
             };
-            var chromeScale = new ScaleTransform(1, 1);
-            host.RenderTransformOrigin = new Point(0.5, 0.5);
-            host.RenderTransform = chromeScale;
-            host.PreviewMouseLeftButtonDown += delegate { UiMotion.Scale(chromeScale, 0.92, 90); };
-            host.PreviewMouseLeftButtonUp += delegate { UiMotion.Scale(chromeScale, 1.0, 200); };
+            // Minimise/close glyphs are text too -- dip the opacity instead of scaling it.
+            host.PreviewMouseLeftButtonDown += delegate { UiMotion.Opacity(host, 0.68, 90); };
+            host.PreviewMouseLeftButtonUp += delegate { UiMotion.Opacity(host, 1.0, 200); };
             host.MouseLeftButtonUp += delegate
             {
                 // Minimising or hiding swallows the mouse-up that would undo the press dim,

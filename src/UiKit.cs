@@ -340,9 +340,8 @@ namespace Amc
             border.Cursor = Cursors.Hand;
             border.Child = UiMotion.Body(Label(t, text, t.FontBody, fg, true));
 
-            var st = new ScaleTransform(1, 1);
-            border.RenderTransformOrigin = new Point(0.5, 0.5);
-            border.RenderTransform = st;
+            // No RenderTransform on the control: it carries a text label and scaling the
+            // border stretched the glyphs. The press dip is opacity now (see below).
             ClipRounded(border, t.RadiusControl);
 
             bool filled = kind == UiButtonKind.Primary || kind == UiButtonKind.Danger;
@@ -350,16 +349,16 @@ namespace Amc
             border.MouseLeave += delegate { UiMotion.Color(bg, rest, t.MotionBase); };
             border.PreviewMouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
             {
-                // Press: small and quick. Release: a slightly slower spring back, so the button
-                // reads as rubber rather than as a snap.
-                UiMotion.Scale(st, 0.965, 90);
+                // Press: a quick dim. Release: a slightly slower spring back, so the button
+                // reads as rubber rather than as a snap -- without scaling the label.
+                UiMotion.Opacity(border, 0.72, 90);
                 UiMotion.Color(bg, t.SolidPressed, 90);
                 var tint = filled ? Color.FromArgb(26, 0, 0, 0) : Color.FromArgb(30, 255, 255, 255);
                 UiMotion.Ripple(border, e, tint, 1.0, t.MotionSlow);
             };
             border.PreviewMouseLeftButtonUp += delegate
             {
-                UiMotion.Scale(st, 1.0, 200);
+                UiMotion.Opacity(border, 1.0, 200);
                 UiMotion.Color(bg, hot, 140);
             };
             if (click != null)
