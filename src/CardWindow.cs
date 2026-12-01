@@ -3405,7 +3405,10 @@ namespace Amc
                 _lyric.Text = CapChars(text, ModuleKind.Lyrics);
                 HopLyric();
             }
-            else if (!_lineFaded && (DateTime.Now - _lineShownAt).TotalSeconds > 6.0)
+            // A line that outstays its welcome (long instrumental, missing next timestamp) dims, so
+            // the eye stops treating stale text as current. The owner asked for four more seconds:
+            // six felt like the card had gone quiet while he was still reading the line.
+            else if (!_lineFaded && (DateTime.Now - _lineShownAt).TotalSeconds > 10.0)
             {
                 _lineFaded = true;
                 Animate(_lyric, 0.55, 900);
