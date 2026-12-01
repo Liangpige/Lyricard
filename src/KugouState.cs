@@ -89,17 +89,6 @@ namespace Amc
         /// </summary>
         public static bool TryRead(out double posSeconds, out double ageSeconds, out string titleName)
         {
-            return TryRead(out posSeconds, out ageSeconds, out titleName, false);
-        }
-
-        /// <summary>
-        /// Same read, but <paramref name="allowStale"/> keeps a file that has not been touched for
-        /// a while. KuGou only rewrites it on change, so a paused player leaves the file hours old;
-        /// the number in it is still the position it stopped at, which is exactly what a paused
-        /// card should show. Never extrapolate from a stale read - only take it as-is.
-        /// </summary>
-        public static bool TryRead(out double posSeconds, out double ageSeconds, out string titleName, bool allowStale)
-        {
             posSeconds = 0;
             ageSeconds = 0;
             titleName = "";
@@ -114,7 +103,7 @@ namespace Amc
                 stamp = fi.LastWriteTime;
                 length = fi.Length;
                 ageSeconds = Math.Max(0.0, (DateTime.Now - stamp).TotalSeconds);
-                if (ageSeconds > MaxAge && !allowStale) return false;   // too old to place the bar
+                if (ageSeconds > MaxAge) return false;      // too old to place the bar
                 if (stamp == _stamp && length == _length && _ok)
                 {
                     posSeconds = _pos;
