@@ -1510,6 +1510,26 @@ namespace Amc
                 })));
             box.Children.Add(Hint(Strings.F("ttml.hint", TtmlSource.CachedCountCached())));
 
+            // Audio-assisted sync: hold a line until the voice actually starts. Off by default --
+            // it can only worsen a lyric whose timing is already right, and it guesses from the
+            // mix, not from a stem.
+            box.Children.Add(Section(Strings.T("page.settings.agate")));
+            box.Children.Add(Row(Strings.T("lbl.agate"),
+                Toggle(_cfg.AudioGate, delegate(bool v)
+                {
+                    _cfg.AudioGate = v;
+                    AudioVoice.GateEnabled = v;
+                    if (v)
+                    {
+                        AudioVoice.ProbeEnabled = true;
+                        AudioVoice.Start();
+                    }
+                    _cfg.Save();
+                    LyricsService.Log("audio gate -> " + (v ? "on" : "off"));
+                    RebuildAll();
+                })));
+            box.Children.Add(Hint(Strings.T("agate.hint")));
+
             // Optional accurate clock: a CEF player with its debug port open answers with its own
             // media element position. Off by default — an open debug port is a local backdoor.
             box.Children.Add(Section(Strings.T("page.settings.cdp")));

@@ -128,6 +128,18 @@ namespace Amc
         double _docDurUsed = -1;
         string _titleKey = "";
         string _pendingKey = "";
+
+        // ---- audio gate (see AudioVoice) ---------------------------------------
+        // The lyric line is due but the voice has not started: hold the old line instead of
+        // showing the next one early. Cap is short on purpose -- a wrong hold is worse than an
+        // early line, and a long instrumental must never freeze the lyrics.
+        const double GateCapMs = 450.0;
+        int _gateLine = -1;
+        DateTime _gateSince;
+        double _gateLevel0;
+        bool _gateLogged;
+        bool _gateOffSong;
+        int _gateLines, _gateHeld, _gateCaps;
         string _trackKey = "";
         // Debounce for the track key: SMTC re-reports the previous title for a moment when a
         // track ends and the player advances, which used to fire two switch transitions.
@@ -2981,6 +2993,11 @@ namespace Amc
                 _pos = -1;
                 _endHold = false;
                 _lineIdx = -1;
+                _gateLine = -1;
+                _gateOffSong = false;
+                _gateLines = 0;
+                _gateHeld = 0;
+                _gateCaps = 0;
             }
             // Safety valve: a player that keeps alternating titles (two sessions fighting over the
             // card) must not pin us in "waiting" forever -- after 3s take whatever is on offer.
@@ -3029,6 +3046,11 @@ namespace Amc
                 _pendingKey = key;
                 _doc = null;
                 _docKey = "";
+                _gateLine = -1;
+                _gateOffSong = false;
+                _gateLines = 0;
+                _gateHeld = 0;
+                _gateCaps = 0;
                 // Lyrics are fetched on a background thread, which can take a second or
                 // two. Keep something in the lyric line meanwhile instead of leaving it blank.
                 _lineText = TxtWait;
@@ -3282,6 +3304,50 @@ namespace Amc
         /// Hysteresis: once a line is showing it stays until the position passes the next line's
         /// timestamp minus 0.35s, so jitter around a boundary cannot flip back and forth.
         /// </summary>
+        /// <summary>
+        /// True when the next line should wait: it is due, but the 300-3400 Hz level is still in a
+        /// gap (nobody singing yet). Releases as soon as the level comes back, or after GateCapMs.
+        /// Also turns itself off for the rest of the song when it ends up holding most lines.
+        /// </summary>
+        bool GateHolds(int idx)
+        {
+            if (!AudioVoice.GateEnabled || _gateOffSong) return false;
+            if (_lineIdx < 0 || idx <= _lineIdx || idx - _lineIdx > 2) return false;
+            DateTime now = DateTime.Now;
+            if (_gateLine != idx)
+            {
+                _gateLine = idx;
+                _gateSince = now;
+                _gateLevel0 = AudioVoice.Now();
+                _gateLogged = false;
+            }
+            double held = (now - _gateSince).TotalMilliseconds;
+            // Release on either signal: back within 4 dB of the 1.2 s peak, or a clear +6 dB rise
+            // from where the hold started. The second one matters in dense mixes, where the level
+            // climbs but never gets near the peak (that is what produced a run of 450 ms caps).
+            bool up = AudioVoice.Recovered() || AudioVoice.Now() >= _gateLevel0 + 6.0;
+            if (!up && held < GateCapMs) return true;
+            if (!_gateLogged && held >= 80.0)
+            {
+                _gateLogged = true;
+                _gateHeld++;
+                bool capped = held >= GateCapMs;
+                if (capped) _gateCaps++;
+                LyricsService.Log("lyr gate " + (capped ? "cap" : "release")
+                    + " line=" + idx.ToString() + " waited=" + ((int)held).ToString() + "ms");
+                // Brake on *caps*, not on holds: a song whose lyrics are early throughout is the
+                // one the gate exists for, and there every hold releases on the voice. Caps mean we
+                // waited the full window and nothing came -- instrumental break or wrong shape.
+                if (_gateLines >= 12 && _gateCaps * 3 > _gateLines)
+                {
+                    _gateOffSong = true;
+                    LyricsService.Log("lyr gate off for this song (capped " + _gateCaps.ToString()
+                        + " of " + _gateLines.ToString() + " lines)");
+                }
+            }
+            return false;
+        }
+
         void UpdateLyric()
         {
             if (_doc == null || _doc.Lines.Count == 0) return;
@@ -3297,6 +3363,10 @@ namespace Amc
             // previous line, otherwise the lyric flickers between two lines.
             if (_lineIdx >= 0 && _lineIdx < lines.Count && idx < _lineIdx && t > lines[_lineIdx].Time - 0.35)
                 idx = _lineIdx;
+            // Audio gate: the LRC is often cut on the bar line, so the next line can be due a
+            // beat before anyone sings. Waiting for the voice keeps the words and the mouth
+            // together; the cap in GateHolds keeps it from ever freezing.
+            if (GateHolds(idx)) idx = _lineIdx;
             _lineIdx = idx;
             string text;
             // Before the first line (intros can be a minute long) there is nothing to show yet;
@@ -3329,6 +3399,7 @@ namespace Amc
                 if (_lineChangeStreak == 5)
                     LyricsService.Log("line burst 5 changes within 1s at=" + t.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
                 _lineText = text;
+                _gateLines++;
                 _lineShownAt = DateTime.Now;
                 _lineFaded = false;
                 _lyric.Text = CapChars(text, ModuleKind.Lyrics);

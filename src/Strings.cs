@@ -111,6 +111,11 @@ namespace Amc
             Both("ttml.hint",
                 "按播放器给出的歌曲 ID 从 AMLL 公开词库（CC0，只取数据不并代码）取逐词 TTML：它和普通 LRC 一样参与打分（行数与覆盖时长，分数低的让位），没命中自动回落。网易云与 QQ 音乐有直接对应，已缓存 {0} 个文件，存放在 data\\ttml。",
                 "Looks the player's song id up in the public AMLL TTML database (CC0 data only): a hit is scored against the plain LRC (line count and span, lower score steps aside) instead of overriding it; a miss falls back silently. NetEase and QQ Music map directly; {0} file(s) cached in data\\ttml.");
+            Both("page.settings.agate", "音频辅助同步（实验性）", "Audio-assisted sync (experimental)");
+            Both("lbl.agate", "按人声开口切词", "Wait for the voice before switching");
+            Both("agate.hint",
+                "到点先不切词：分析系统声音的 300–3400 Hz 电平，等它从「安静的谷」里抬起来再切（最多等 0.45 秒）。不需要麦克风；纯乐器段、念白多的歌可能误判，一首里被拦住的行超过一半会自动关掉这一首。只影响歌词，不动进度条。",
+                "A due line waits: the 300-3400 Hz level of what the machine is playing has to climb out of a quiet gap first (0.45 s cap). No microphone is used; instrumental or spoken-word tracks can be misread, and if more than half a song's lines get held the gate switches itself off for that song. Lyrics only — the progress bar is untouched.");
             Both("page.home.cef", "调试模式启动", "Debug-port start");
             Both("cef.hint",
                 "Chromium 内核的播放器带调试端口启动后，能直接读到页面里的播放进度条，比系统媒体时间轴准得多。点按钮会用 --remote-debugging-port 启动它，并顺手打开「进度读取」；如果它已经在播放，会先退出再启动，播放会中断。",

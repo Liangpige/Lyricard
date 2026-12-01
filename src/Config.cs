@@ -52,6 +52,9 @@ namespace Amc
         /// <summary>Log-only probe for the audio assisted sync idea; writes level windows into amc.log.</summary>
         public bool AudioProbe = false;
 
+        /// <summary>Wait for the voice before switching a lyric line (experimental, off by default).</summary>
+        public bool AudioGate = false;
+
         /// <summary>Whether the first-run "free software, do not pay for it" notice was already shown.</summary>
         public bool FirstRunShown = false;
         public string MissPurge = "";
@@ -472,6 +475,9 @@ namespace Amc
                         case "AudioProbe":
                             if (bool.TryParse(v, out b)) AudioProbe = b;
                             break;
+                        case "AudioGate":
+                            if (bool.TryParse(v, out b)) AudioGate = b;
+                            break;
                         case "FirstRunShown":
                             if (bool.TryParse(v, out b)) FirstRunShown = b;
                             break;
@@ -746,6 +752,7 @@ namespace Amc
                 sb.AppendLine("NetEaseWindowMode=" + NetEaseWindowMode);
                 sb.AppendLine("TtmlLyrics=" + TtmlLyrics);
                 sb.AppendLine("AudioProbe=" + AudioProbe);
+                sb.AppendLine("AudioGate=" + AudioGate);
                 sb.AppendLine("FirstRunShown=" + FirstRunShown);
                 sb.AppendLine("MissPurge=" + MissPurge);
                 foreach (var kv in Players.LearnedPairs())

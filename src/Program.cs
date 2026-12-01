@@ -210,10 +210,12 @@ namespace Amc
             // Audio assisted sync is still an experiment: with AudioProbe on we only *measure*
             // the 300-3400 Hz level and log it around each line change. Nothing reads it back yet.
             AudioVoice.ProbeEnabled = cfg.AudioProbe;
-            if (AudioVoice.ProbeEnabled)
+            AudioVoice.GateEnabled = cfg.AudioGate;
+            if (AudioVoice.ProbeEnabled || AudioVoice.GateEnabled)
             {
                 AudioVoice.Start();
-                LyricsService.Log("audio probe on (300-3400 Hz, log only)");
+                LyricsService.Log("audio probe on (300-3400 Hz, log only)"
+                    + (AudioVoice.GateEnabled ? ", gate on" : ""));
             }
 
             // Player bindings: when the user bound at least one player, only those players may

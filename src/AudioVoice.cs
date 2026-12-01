@@ -17,6 +17,12 @@ namespace Amc
         /// <summary>Set from Config.AudioProbe; the only thing that starts the sampler.</summary>
         public static bool ProbeEnabled;
 
+        /// <summary>
+        /// Set from Config.AudioGate. With this on the lyric line waits for the voice: the LRC we
+        /// get is usually cut on the bar line, so a line can be due 0.1-0.7 s before anyone sings.
+        /// </summary>
+        public static bool GateEnabled;
+
         const int PeriodMs = 30;
         const int Keep = 90;                    // 2.7 s of history
 
@@ -65,6 +71,78 @@ namespace Amc
                 }
                 Thread.Sleep(PeriodMs);
             }
+        }
+
+        /// <summary>Highest level in the last <paramref name="seconds"/>, or -120 before any sample.</summary>
+        public static double Peak(double seconds)
+        {
+            int slots = Math.Max(1, (int)Math.Round(seconds * 1000.0 / PeriodMs));
+            lock (_lock)
+            {
+                if (_n == 0) return -120.0;
+                double best = -120.0;
+                int newest = _n - 1;
+                for (int k = 0; k <= slots; k++)
+                {
+                    int slot = newest - k;
+                    if (slot < 0) break;
+                    int idx = (_w - 1 - k + Keep * 2) % Keep;
+                    if (_slot[idx] != slot) continue;
+                    if (_db[idx] > best) best = _db[idx];
+                }
+                return best;
+            }
+        }
+
+        /// <summary>
+        /// Gap threshold: 6 dB below the 1.2 s peak counts as "nobody is singing right now".
+        /// Measured on 《哪里都是你》: gaps before a vocal run 3-14 dB, and 6 dB keeps the false
+        /// holds down without missing the real ones.
+        /// </summary>
+        public const double GapDb = 6.0;
+        public const double RangeDb = 8.0;
+        public const double RiseDb = 7.0;
+
+        /// <summary>Back within 4 dB of the peak means the voice has arrived.</summary>
+        public const double BackDb = 4.0;
+
+        /// <summary>Lowest level in the last <paramref name="seconds"/>, or -120 before any sample.</summary>
+        public static double Valley(double seconds)
+        {
+            int slots = Math.Max(1, (int)Math.Round(seconds * 1000.0 / PeriodMs));
+            lock (_lock)
+            {
+                if (_n == 0) return -120.0;
+                double low = 120.0;
+                int newest = _n - 1;
+                for (int k = 0; k <= slots; k++)
+                {
+                    int slot = newest - k;
+                    if (slot < 0) break;
+                    int idx = (_w - 1 - k + Keep * 2) % Keep;
+                    if (_slot[idx] != slot) continue;
+                    if (_db[idx] < low) low = _db[idx];
+                }
+                return low == 120.0 ? -120.0 : low;
+            }
+        }
+
+        /// <summary>
+        /// True when the band is sitting in a real dip: at least GapDb under the recent peak AND the
+        /// window actually has RangeDb of dynamics. The second half matters -- in dense or quiet
+        /// material the "dip" is just a transient peak a second ago, and holding there only delays a
+        /// line that was on time.
+        /// </summary>
+        public static bool InGap()
+        {
+            double peak = Peak(0.8);
+            return peak - Now() >= GapDb && peak - Valley(0.8) >= RangeDb;
+        }
+
+        public static bool Recovered()
+        {
+            double peak = Peak(0.8);
+            return peak - Now() <= BackDb || Now() >= Valley(0.8) + RiseDb;
         }
 
         /// <summary>Latest level in dB (relative scale), or -120 when nothing was captured yet.</summary>
