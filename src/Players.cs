@@ -88,6 +88,7 @@ namespace Amc
             // (setActionHandler + MediaMetadata), which Chromium maps onto the Windows SMTC,
             // so it publishes a real session. The portable build never calls
             // setAppUserModelId, so the id is either the app name or the exe path -- match both.
+            Make("sodamusic", "汽水音乐", new string[] { "汽水音乐", "sodamusic", "soda music" }, new string[] { "sodamusic.exe", "sodamusiclauncher.exe" }),
             Make("lxmusic", "LX Music", new string[] { "lx-music", "lxmusic" }, new string[] { "lx-music-desktop.exe" }),
             Make("musicbee", "MusicBee", new string[] { "musicbee" }, new string[] { "musicbee.exe" }),
             Make("wmp", "Windows 媒体播放器", new string[] { "zunemusic", "wmplayer", "media player" }, new string[] { "wmplayer.exe", "music.ui.exe" })
@@ -174,7 +175,11 @@ namespace Amc
             // our own clock" family as NetEase and KuGou.
             return s.IndexOf("kugou", StringComparison.Ordinal) >= 0
                 || s.IndexOf("kgmusic", StringComparison.Ordinal) >= 0
-                || s.IndexOf("md3music", StringComparison.Ordinal) >= 0;
+                || s.IndexOf("md3music", StringComparison.Ordinal) >= 0
+                // Soda Music (ByteDance) publishes a session with the Chinese name as its
+                // AUMID, a correct end time, and a position that never leaves 0.0.
+                || s.IndexOf("汽水音乐", StringComparison.Ordinal) >= 0
+                || s.IndexOf("sodamusic", StringComparison.Ordinal) >= 0;
         }
 
         public static PlayerInfo MatchExe(string exe)

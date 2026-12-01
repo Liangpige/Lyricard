@@ -1,6 +1,6 @@
 ﻿# Lyricard
 
-**一张浮在桌面上的歌词卡片。** 默认盯着 Apple Music，也能跟网易云、QQ 音乐、酷狗、MD3Music、LX Music、Spotify 等 10 家播放器 —— 谁在播就显示谁。
+**一张浮在桌面上的歌词卡片。** 默认盯着 Apple Music，也能跟网易云、QQ 音乐、酷狗、汽水音乐、MD3Music、LX Music、Spotify 等 11 家播放器 —— 谁在播就显示谁。
 
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
@@ -97,7 +97,7 @@ v0.3 起，卡片的版式不再是写死的，而是**一份可编辑的模板*
 
 ## 播放器
 
-内置 10 家，主页里**常显全部**（没装的那几项标「未检测到」、开关点不动），勾选谁就听谁：
+内置 11 家，主页里**常显全部**（没装的那几项标「未检测到」、开关点不动），勾选谁就听谁：
 
 Apple Music（Windows 版）、Spotify、网易云音乐、QQ 音乐、酷狗音乐、MD3Music、Salt Player、LX Music、MusicBee、Windows 媒体播放器。
 
