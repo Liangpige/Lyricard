@@ -494,8 +494,16 @@ namespace Amc
                             // accepted today. Without a score we cannot tell, so look again once and
                             // rewrite it with one. Local files stay authoritative.
                             bool localFile = (doc.Source ?? "").StartsWith("local", StringComparison.OrdinalIgnoreCase);
-                            if (localFile || doc.Score >= 0.80) { RememberDoc(title, artist, doc); return doc; }
-                            Log("  cache stale " + key + " score=" + doc.Score.ToString("0.###", CultureInfo.InvariantCulture) + " -> searching again");
+                            int burst = MaxCluster(doc);
+                            if (!localFile && burst >= 3)
+                            {
+                                // Written before the cluster rule existed: a copy that crams three
+                                // lines into three seconds reads as "lyrics run ahead of the voice",
+                                // so let it be re-decided instead of serving it for ever.
+                                Log("  cache bursty " + key + " burst=" + burst.ToString(CultureInfo.InvariantCulture) + " -> searching again");
+                            }
+                            else if (localFile || doc.Score >= 0.80) { RememberDoc(title, artist, doc); return doc; }
+                            else Log("  cache stale " + key + " score=" + doc.Score.ToString("0.###", CultureInfo.InvariantCulture) + " -> searching again");
                         }
                     }
                     catch { }
@@ -821,6 +829,44 @@ namespace Amc
             public double Score;
             public LyricDoc Instr;
             public bool Passed { get { return Doc != null; } }
+
+            /// <summary>How many lines the densest 3 s of this document holds.</summary>
+            public int Cluster { get { return LyricsService.MaxCluster(Doc); } }
+
+            /// <summary>
+            /// Score used to choose between sources. A document that stuffs three or more lines
+            /// into three seconds is usually a bad copy (a different verse pasted in, or a
+            /// translation merged on the same timestamps): it starts every line on time but the
+            /// next one arrives immediately, which reads as "the lyrics run ahead of the voice".
+            /// The penalty is mild on purpose - fast songs and rap exist - but it lets a calmer
+            /// copy of the same song win the race.
+            /// </summary>
+            public double Effective
+            {
+                get
+                {
+                    int over = MaxCluster(Doc) - 2;
+                    double penalty = over <= 0 ? 0.0 : Math.Min(0.60, 0.20 * over);
+                    return Score - penalty;
+                }
+            }
+        }
+
+        /// <summary>Largest number of lines found inside any 3 s window of this document.</summary>
+        static int MaxCluster(LyricDoc doc)
+        {
+            if (doc == null || doc.Lines == null) return 0;
+            var lines = doc.Lines;
+            if (lines.Count < 3) return lines.Count;
+            const double window = 3.0;
+            int best = 1, head = 0;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                while (lines[i].Time - lines[head].Time > window) head++;
+                int n = i - head + 1;
+                if (n > best) best = n;
+            }
+            return best;
         }
 
         // Sources are queried in parallel; the first one that clears the match threshold wins,
@@ -975,14 +1021,16 @@ namespace Amc
                 {
                     SrcResult better;
                     lock (gate) { better = BestOf(results); }
-                    if (better != null && better.Score > best.Score + 0.02) best = better;
+                    if (better != null && better.Effective > best.Effective + 0.02) best = better;
                     bool alive = false;
                     for (int i = 0; i < threads.Count; i++) if (threads[i].IsAlive) alive = true;
                     if (!alive) break;
                     Thread.Sleep(30);
                 }
                 best.Doc.Score = best.Score;
-                Log("  take " + best.Doc.Source + " " + best.Doc.Matched + " score=" + F2(best.Score) + " lines=" + best.Doc.Lines.Count);
+                Log("  take " + best.Doc.Source + " " + best.Doc.Matched + " score=" + F2(best.Score)
+                    + " burst=" + MaxCluster(best.Doc).ToString(CultureInfo.InvariantCulture)
+                    + " lines=" + best.Doc.Lines.Count);
                 return best.Doc;
             }
 
@@ -1142,7 +1190,7 @@ namespace Amc
             {
                 var r = results[i];
                 if (!r.Passed) continue;
-                if (best == null || r.Score > best.Score) best = r;
+                if (best == null || r.Effective > best.Effective) best = r;
             }
             return best;
         }
