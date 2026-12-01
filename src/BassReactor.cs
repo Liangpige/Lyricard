@@ -18,19 +18,24 @@ namespace Amc
     public static class BassReactor
     {
         public static bool Enabled;
-        public static double Gain = 1.0;          // user sensitivity, 0.4 .. 2.0
+        public static double Gain = 1.0;          // user sensitivity, 0.1 .. 5.0
 
-        // 247 /s^2 with 23.6 /s is 2.5 Hz at zeta 0.75: under-damped on purpose, so the card dips on
-        // the kick and springs back with one small overshoot. Over-damped (1.7 Hz, zeta 1.33) lost
-        // the beat entirely; 4.8 Hz at zeta 0.57 twitched. This is the middle.
-        const double Stiffness = 247.0;
-        const double Damping = 23.6;
+        // The spring is described the way a person can feel it -- frequency and damping ratio --
+        // and converted to the integrator's coefficients here. 2.5 Hz at zeta 0.75 is the house
+        // feel: under-damped on purpose, so the card dips on the kick and springs back with one
+        // small overshoot. Over-damped (1.7 Hz, zeta 1.33) lost the beat entirely; 4.8 Hz at
+        // zeta 0.57 twitched.
+        public static double Freq = 2.5;          // Hz
+        public static double Zeta = 0.75;         // damping ratio
+
+        static double Stiffness { get { double w = 2.0 * Math.PI * Freq; return w * w; } }
+        static double Damping { get { return 2.0 * Zeta * 2.0 * Math.PI * Freq; } }
 
         // The raw band RMS of an 11 ms window jumps every frame (one kick is a transient, not a
         // level), so the spring is driven by an envelope follower instead: fast attack, slow
         // release. Without this the target is noisy and the card jitters at frame rate.
-        const double Attack = 0.012;             // seconds to reach a new peak
-        const double Release = 0.120;            // seconds to fall back
+        public static double Attack = 0.012;      // seconds to reach a new peak
+        public static double Release = 0.120;     // seconds to fall back
         static double _env;
 
         /// <summary>Envelope below this counts as silence: no point shaking for room tone.</summary>
@@ -40,8 +45,8 @@ namespace Amc
         /// a kick-heavy track peaks around 0.2.</summary>
         const double LevelRef = 0.55;
 
-        const double MaxTravel = 6.0;            // DIP at gain 1.0
-        const double CoverScaleMax = 0.015;      // +-1.5 % on the cover only (text never scales)
+        public static double MaxTravel = 6.0;     // DIP at gain 1.0
+        public static double CoverScaleMax = 0.015; // +-1.5 % on the cover only (text never scales)
 
         static double _x;                        // normalised displacement, ~0 .. 1
         static double _v;                        // its velocity
@@ -53,6 +58,34 @@ namespace Amc
         public static double CoverScale { get { return 1.0 + _x * CoverScaleMax * Gain; } }
 
         public static void Reset() { _x = 0.0; _v = 0.0; _env = 0.0; }
+
+        /// <summary>
+        /// 0 = off, 1 = soft breathing, 2 = punchy, 3 = custom (values untouched).
+        /// Everything except 3 overwrites the fields, so the caller should copy them back into the
+        /// config if it wants the sliders to show what was loaded.
+        /// </summary>
+        public static void ApplyPreset(int preset)
+        {
+            switch (preset)
+            {
+                case 0:
+                    Enabled = false;
+                    Reset();
+                    break;
+                case 1:
+                    Gain = 0.8; Attack = 0.020; Release = 0.150;
+                    Freq = 2.0; Zeta = 0.90;
+                    MaxTravel = 4.0; CoverScaleMax = 0.010;
+                    Enabled = true; Reset();
+                    break;
+                case 2:
+                    Gain = 1.3; Attack = 0.008; Release = 0.100;
+                    Freq = 2.8; Zeta = 0.50;
+                    MaxTravel = 8.0; CoverScaleMax = 0.030;
+                    Enabled = true; Reset();
+                    break;
+            }
+        }
 
         /// <summary>One frame. <paramref name="dt"/> in seconds.</summary>
         public static void Step(double dt)

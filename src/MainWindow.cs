@@ -1609,6 +1609,7 @@ namespace Amc
             else if (On("rail.buttons")) ButtonStop(box);
             else if (On("sec.spectrum")) SpectrumStop(box);
             else if (On("rail.art")) ArtStop(box);
+            else if (On("rail.motion")) MotionStop(box);
             else PresetStop(box);
 
             _lookBox = box;

@@ -118,10 +118,24 @@ namespace Amc
                 "A due line waits: the 300-3400 Hz level of what the machine is playing has to climb out of a quiet gap first (0.8 s cap). No microphone is used; instrumental or spoken-word tracks can be misread, and if more than a third of a song's lines run into the cap the gate switches itself off for that song. Lyrics only — the progress bar is untouched.");
             Both("sec.bass", "低音震动", "Bass shake");
             Both("lbl.bassreact", "跟着低频上下浮动", "Ride the bass");
+            Both("lbl.basspreset", "手感预设", "Feel preset");
+            Both("bass.preset.off", "关闭", "Off");
+            Both("bass.preset.soft", "轻微呼吸", "Soft");
+            Both("bass.preset.punch", "Q弹重低音", "Punchy");
+            Both("bass.preset.custom", "自定义", "Custom");
+            Both("bass.presetHint",
+                "换预设会覆盖下面七个值；拖动任意滑块就变成「自定义」。松手才写入 config.ini。",
+                "Picking a preset overwrites the seven values below; touching any slider switches the strip to Custom. Values are saved when the mouse is released.");
             Both("lbl.bassgain", "灵敏度", "Sensitivity");
+            Both("lbl.bassattack", "起振时间", "Attack");
+            Both("lbl.bassrelease", "回落时间", "Release");
+            Both("lbl.bassfreq", "弹簧频率", "Spring rate");
+            Both("lbl.basszeta", "阻尼比", "Damping");
+            Both("lbl.bassoffset", "最大位移", "Max travel");
+            Both("lbl.bassscale", "封面缩放", "Cover swell");
             Both("bass.hint",
-                "取 20–150 Hz 的低频，整张卡片轻轻上下浮动、封面轻微缩放（文字不缩放）。弹簧式跟随有回弹感，不是简单的线性跟随；144 Hz 屏上也是同一个手感（按真实时间积分）。只影响画面，不动进度条。",
-                "The 20-150 Hz band nudges the whole card up and down and lets the cover swell by 2 %. Text never scales. The spring overshoots once per kick instead of easing linearly, and it is integrated with real time, so a 144 Hz screen feels the same as 60 Hz.");
+                "取 20–150 Hz 的低频，整张卡片轻轻上下浮动、封面轻微缩放（文字不缩放）。弹簧式跟随有回弹感，不是简单的线性跟随；按真实时间积分，144 Hz 屏上也是同一个手感。只影响画面，不动进度条。",
+                "The 20-150 Hz band nudges the whole card up and down and lets the cover swell; text never scales. The spring overshoots once per kick instead of easing linearly, and it is integrated with real time, so a 144 Hz screen feels the same as 60 Hz. Visual only — the progress bar is untouched.");
             Both("page.home.cef", "调试模式启动", "Debug-port start");
             Both("cef.hint",
                 "Chromium 内核的播放器带调试端口启动后，能直接读到页面里的播放进度条，比系统媒体时间轴准得多。点按钮会用 --remote-debugging-port 启动它，并顺手打开「进度读取」；如果它已经在播放，会先退出再启动，播放会中断。",
@@ -294,6 +308,7 @@ namespace Amc
             Both("rail.preset", "预设", "Presets");
             Both("rail.card", "卡片", "Card");
             Both("rail.art", "封面", "Cover");
+            Both("rail.motion", "律动", "Motion");
                         Both("sec.art", "封面", "Artwork");
             Both("sec.card", "卡片", "Card");
             Both("lbl.lang", "界面语言", "Language");

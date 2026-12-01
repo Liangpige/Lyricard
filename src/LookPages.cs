@@ -1,14 +1,15 @@
 ﻿// ---------------------------------------------------------------------------
 // LookPages.cs
 //
-// The appearance tab is ten stops, one page each:
-//   画板 / 卡片 / 歌名 / 艺人 / 歌词 / 进度条 / 按钮 / 频谱 / 封面 / 预设
+// The appearance tab is eleven stops, one page each:
+//   画板 / 卡片 / 歌名 / 艺人 / 歌词 / 进度条 / 按钮 / 频谱 / 封面 / 律动 / 预设
 // Every builder here fills the right-hand column for exactly one stop; LookPage()
 // in MainWindow.cs only picks which one runs. A new stop is therefore a builder
 // plus one entry in RailOrder -- never a slice of an already finished page, which
 // is what broke the card grouping when it was tried.
 // ---------------------------------------------------------------------------
 using System;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -22,7 +23,7 @@ namespace Amc
         static readonly string[] RailOrder =
         {
             "rail.board", "rail.card", "rail.title", "rail.artist", "rail.lyrics",
-            "sec.bar", "rail.buttons", "sec.spectrum", "rail.art", "rail.preset"
+            "sec.bar", "rail.buttons", "sec.spectrum", "rail.art", "rail.motion", "rail.preset"
         };
 
         /// <summary>The settings tab's stops: how the app behaves, then the optional extras.</summary>
@@ -199,28 +200,175 @@ namespace Amc
             // the other card-wide switches instead of on one of the text stops.
             box.Children.Add(Row(Strings.T("lbl.textShadow"), Toggle(_cfg.TextShadow, delegate(bool v)
             { _cfg.TextShadow = v; _card.ApplyBackdropNow(); _cfg.Save(); })));
+        }
 
-            // Bass shake: a physical spring, so it is its own card rather than a stepper.
-            box.Children.Add(Section(Strings.T("sec.bass")));
+        /// <summary>律动: the bass shake -- presets first, then every value that changes its feel.</summary>
+        void MotionStop(StackPanel box)
+        {
+            box.Children.Add(Section(Strings.T("rail.motion")));
+            box.Children.Add(Hint(Strings.T("bass.hint")));
+
             box.Children.Add(Row(Strings.T("lbl.bassreact"), Toggle(_cfg.BassReact, delegate(bool v)
             {
                 _cfg.BassReact = v;
                 BassReactor.Enabled = v;
-                if (!v) BassReactor.Reset();
+                if (v) _cfg.BassPreset = 3;
+                else { _cfg.BassPreset = 0; BassReactor.Reset(); }
                 _cfg.Save();
                 RebuildAll();
             })));
+
+            // The preset strip is repainted on its own after a slider drag: RebuildAll() would
+            // recreate the page under the mouse and cut the drag short.
+            var presetHost = new ContentControl { HorizontalAlignment = HorizontalAlignment.Left };
+            Action buildPresets = null;
+            buildPresets = delegate
             {
-                Grid gain = UiKit.Slider(_kit, 0.4, 2.0, _cfg.BassGain, delegate(double v)
-                {
-                    _cfg.BassGain = v;
-                    BassReactor.Gain = v;
-                });
-                // Save on release only: dragging fires on every move and layout.ini is written whole.
-                gain.MouseLeftButtonUp += delegate { _cfg.Save(); };
-                box.Children.Add(Row(Strings.T("lbl.bassgain"), gain));
+                int shown = _cfg.BassReact ? _cfg.BassPreset : 0;
+                presetHost.Content = Segmented(
+                    new string[]
+                    {
+                        Strings.T("bass.preset.off"), Strings.T("bass.preset.soft"),
+                        Strings.T("bass.preset.punch"), Strings.T("bass.preset.custom")
+                    },
+                    shown,
+                    delegate(int idx)
+                    {
+                        ApplyBassPreset(idx);
+                        _cfg.Save();
+                        RebuildAll();
+                    });
+            };
+            buildPresets();
+            FrameworkElement presetRow = Row(Strings.T("lbl.basspreset"), presetHost);
+            presetRow.Tag = null;               // four pills want the whole width
+            box.Children.Add(presetRow);
+            box.Children.Add(Hint(Strings.T("bass.presetHint")));
+
+            bool turnedOn = false;
+            Action touched = delegate
+            {
+                // Touching a slider is an explicit "I want to hear this", so it switches the effect
+                // on rather than doing nothing (the old page had a dead slider while off).
+                if (_cfg.BassReact) return;
+                _cfg.BassReact = true;
+                BassReactor.Enabled = true;
+                turnedOn = true;
+            };
+            Action commit = delegate
+            {
+                bool wasCustom = _cfg.BassPreset == 3;
+                _cfg.BassPreset = 3;
+                _cfg.Save();
+                LyricsService.Log("bass custom gain=" + Num(_cfg.BassGain, "0.###")
+                    + " atk=" + Num(_cfg.BassAttack, "0.####")
+                    + " rel=" + Num(_cfg.BassRelease, "0.####")
+                    + " f=" + Num(_cfg.BassFreq, "0.###")
+                    + " z=" + Num(_cfg.BassZeta, "0.###")
+                    + " off=" + Num(_cfg.BassOffset, "0.###")
+                    + " scale=" + Num(_cfg.BassScale, "0.####"));
+                if (turnedOn) { turnedOn = false; RebuildAll(); }
+                else if (!wasCustom) buildPresets();
+            };
+
+            box.Children.Add(BassRow("lbl.bassgain", 0.1, 5.0, _cfg.BassGain, 0.05,
+                delegate(double v) { return Num(v, "0.00"); },
+                delegate(double v) { _cfg.BassGain = v; BassReactor.Gain = v; },
+                touched, commit));
+            box.Children.Add(BassRow("lbl.bassattack", 0.002, 0.060, _cfg.BassAttack, 0.002,
+                delegate(double v) { return Num(Math.Round(v * 1000.0), "0") + " ms"; },
+                delegate(double v) { _cfg.BassAttack = v; BassReactor.Attack = v; },
+                touched, commit));
+            box.Children.Add(BassRow("lbl.bassrelease", 0.030, 0.500, _cfg.BassRelease, 0.005,
+                delegate(double v) { return Num(Math.Round(v * 1000.0), "0") + " ms"; },
+                delegate(double v) { _cfg.BassRelease = v; BassReactor.Release = v; },
+                touched, commit));
+            box.Children.Add(BassRow("lbl.bassfreq", 1.0, 6.0, _cfg.BassFreq, 0.1,
+                delegate(double v) { return Num(v, "0.0") + " Hz"; },
+                delegate(double v) { _cfg.BassFreq = v; BassReactor.Freq = v; },
+                touched, commit));
+            box.Children.Add(BassRow("lbl.basszeta", 0.2, 1.5, _cfg.BassZeta, 0.05,
+                delegate(double v) { return Num(v, "0.00"); },
+                delegate(double v) { _cfg.BassZeta = v; BassReactor.Zeta = v; },
+                touched, commit));
+            box.Children.Add(BassRow("lbl.bassoffset", 1.0, 20.0, _cfg.BassOffset, 0.5,
+                delegate(double v) { return Num(v, "0.0") + " px"; },
+                delegate(double v) { _cfg.BassOffset = v; BassReactor.MaxTravel = v; },
+                touched, commit));
+            box.Children.Add(BassRow("lbl.bassscale", 0.010, 0.050, _cfg.BassScale, 0.001,
+                delegate(double v) { return Num(v * 100.0, "0.0") + " %"; },
+                delegate(double v) { _cfg.BassScale = v; BassReactor.CoverScaleMax = v; },
+                touched, commit));
+        }
+
+        static string Num(double v, string fmt)
+        {
+            return v.ToString(fmt, CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>One labelled slider plus its live readout. The kit's slider has no readout.</summary>
+        UIElement BassRow(string labelKey, double min, double max, double value, double step,
+                          Func<double, string> show, Action<double> apply, Action touched, Action commit)
+        {
+            TextBlock readout = Label(show(value), 11, TextDim, FontWeights.Normal);
+            readout.Width = 64;
+            readout.Margin = new Thickness(10, 0, 0, 0);
+            readout.VerticalAlignment = VerticalAlignment.Center;
+
+            bool changedValue = false;
+            Grid slider = UiKit.Slider(_kit, min, max, value, delegate(double raw)
+            {
+                double v = Math.Round(raw / step) * step;
+                if (v < min) v = min;
+                if (v > max) v = max;
+                v = Math.Round(v, 3);
+                changedValue = true;
+                touched();
+                apply(v);
+                readout.Text = show(v);
+            });
+            // Save on release only: dragging fires on every move and config.ini is written whole.
+            // A click that does not move the knob is not an edit, so it must not flip the preset
+            // to custom either.
+            slider.MouseLeftButtonUp += delegate
+            {
+                if (!changedValue) return;
+                changedValue = false;
+                commit();
+            };
+
+            var line = new StackPanel { Orientation = Orientation.Horizontal };
+            line.Children.Add(slider);
+            line.Children.Add(readout);
+            return Row(Strings.T(labelKey), line);
+        }
+
+        /// <summary>Presets 1/2 overwrite the engine; copy the result into the config so the sliders agree.</summary>
+        void ApplyBassPreset(int idx)
+        {
+            BassReactor.ApplyPreset(idx);
+            if (idx == 0)
+            {
+                _cfg.BassReact = false;
+                _cfg.BassPreset = 0;
             }
-            box.Children.Add(Hint(Strings.T("bass.hint")));
+            else
+            {
+                _cfg.BassReact = true;
+                BassReactor.Enabled = true;
+                if (idx == 1 || idx == 2)
+                {
+                    _cfg.BassGain = BassReactor.Gain;
+                    _cfg.BassAttack = BassReactor.Attack;
+                    _cfg.BassRelease = BassReactor.Release;
+                    _cfg.BassFreq = BassReactor.Freq;
+                    _cfg.BassZeta = BassReactor.Zeta;
+                    _cfg.BassOffset = BassReactor.MaxTravel;
+                    _cfg.BassScale = BassReactor.CoverScaleMax;
+                }
+                _cfg.BassPreset = idx;
+            }
+            LyricsService.Log("bass preset " + idx);
         }
 
         /// <summary>歌名: size, alignment, colour, and whether the artist shares its line.</summary>

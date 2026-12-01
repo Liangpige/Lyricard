@@ -90,13 +90,36 @@ RenderOptions.SetBitmapScalingMode(_card, BitmapScalingMode.HighQuality);
 ## Bass shake (v0.4.9+, opt-in)
 
 `src/BassReactor.cs` turns the 20-150 Hz band into a vertical offset for the whole card plus a
-2 % swell of the cover. It is a real spring, not an exponential follow:
+swell of the cover. It is a real spring, not an exponential follow:
 
-    acc = (target - x) * 900 - v * 34;   v += acc*dt;   x += v*dt;
+    acc = (target - x) * K - v * C;   v += acc*dt;   x += v*dt;
+    K = (2*pi*f)^2;                   C = 2*zeta*(2*pi*f);
 
-900 /s² with 34 /s is ~4.8 Hz and zeta 0.57 - one visible overshoot per kick, no wobble on a
-sustained bass line. Everything is integrated with `dt`, so a 144 Hz panel feels the same as 60;
-a per-frame `x += (target-x)*0.15` would run 2.4x faster on a 144 Hz screen.
+The house feel is 2.5 Hz at zeta 0.75: one visible overshoot per kick, no wobble on a sustained
+bass line. Over-damped (1.7 Hz, zeta 1.33) lost the beat; 4.8 Hz at zeta 0.57 twitched.
+Everything is integrated with `dt`, so a 144 Hz panel feels the same as 60; a per-frame
+`x += (target-x)*0.15` would run 2.4x faster on a 144 Hz screen.
+
+Those two numbers, the envelope and both travel limits are user-facing since the 律动 page
+(外观 → 律动, before 预设):
+
+| control | key | range | default |
+|---|---|---|---|
+| 跟着低频上下浮动 | BassReact | on/off | off |
+| 手感预设 | BassPreset | 0 off / 1 轻微呼吸 / 2 Q弹重低音 / 3 自定义 | 3 |
+| 灵敏度 | BassGain | 0.1 – 5.0 | 1.0 |
+| 起振时间 | BassAttack | 2 – 60 ms | 12 ms |
+| 回落时间 | BassRelease | 30 – 500 ms | 120 ms |
+| 弹簧频率 | BassFreq | 1.0 – 6.0 Hz | 2.5 Hz |
+| 阻尼比 | BassZeta | 0.2 – 1.5 | 0.75 |
+| 最大位移 | BassOffset | 1 – 20 DIP | 6 DIP |
+| 封面缩放 | BassScale | 1 – 5 % | 1.5 % |
+
+`BassReactor.ApplyPreset(1|2)` overwrites the seven values and the page copies them back into the
+config; preset 3 means "custom" and never touches them. Moving any slider while the switch is off
+turns the effect on (the old page had a dead slider in that state) and flips the preset strip to
+自定义 on release. `Config.ClampAll` clamps every value, so a hand-edited `config.ini` cannot put
+K/C outside what the integrator handles at 60 fps.
 
 `AudioSpectrum.BassEnergy()` is time domain on purpose: the 1024-point FFT resolves 47 Hz per bin,
 so 20-150 Hz is three bins out of a 21 ms window. Two cascaded one-pole high-passes at 20 Hz and

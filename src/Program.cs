@@ -213,6 +213,20 @@ namespace Amc
             AudioVoice.GateEnabled = cfg.AudioGate;
             BassReactor.Enabled = cfg.BassReact;
             BassReactor.Gain = cfg.BassGain;
+            BassReactor.Attack = cfg.BassAttack;
+            BassReactor.Release = cfg.BassRelease;
+            BassReactor.Freq = cfg.BassFreq;
+            BassReactor.Zeta = cfg.BassZeta;
+            BassReactor.MaxTravel = cfg.BassOffset;
+            BassReactor.CoverScaleMax = cfg.BassScale;
+            LyricsService.Log("bass " + (BassReactor.Enabled ? "on" : "off")
+                + " gain=" + BassReactor.Gain.ToString("0.###")
+                + " atk=" + BassReactor.Attack.ToString("0.####")
+                + " rel=" + BassReactor.Release.ToString("0.####")
+                + " f=" + BassReactor.Freq.ToString("0.###")
+                + " z=" + BassReactor.Zeta.ToString("0.###")
+                + " off=" + BassReactor.MaxTravel.ToString("0.###")
+                + " scale=" + BassReactor.CoverScaleMax.ToString("0.####"));
             if (AudioVoice.ProbeEnabled || AudioVoice.GateEnabled)
             {
                 AudioVoice.Start();

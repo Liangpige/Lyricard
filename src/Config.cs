@@ -89,6 +89,15 @@ namespace Amc
         public double ArtSat = 0.2;
         public bool BassReact = false;
         public double BassGain = 1.0;
+        // The rest of the shake. Frequency/damping describe the spring the way it is felt; the
+        // offsets are in DIP so the numbers on the panel mean something on screen.
+        public double BassAttack = 0.012;
+        public double BassRelease = 0.120;
+        public double BassFreq = 2.5;
+        public double BassZeta = 0.75;
+        public double BassOffset = 6.0;
+        public double BassScale = 0.015;
+        public int BassPreset = 3;
         /// <summary>Gaussian blur radius on the sleeve, in pixels. 0 turns it off.</summary>
         public double ArtBlur = 0.0;
         public double ArtBlackAlpha = 1.0;
@@ -550,6 +559,13 @@ namespace Amc
                         case "ArtSat": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtSat = d; break;
                         case "BassReact": BassReact = (v == "True" || v == "true" || v == "1"); break;
                         case "BassGain": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BassGain = d; break;
+                        case "BassAttack": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BassAttack = d; break;
+                        case "BassRelease": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BassRelease = d; break;
+                        case "BassFreq": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BassFreq = d; break;
+                        case "BassZeta": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BassZeta = d; break;
+                        case "BassOffset": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BassOffset = d; break;
+                        case "BassScale": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BassScale = d; break;
+                        case "BassPreset": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) BassPreset = n; break;
                         case "ArtBlur": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtBlur = d; break;
                         case "ArtBlackAlpha": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtBlackAlpha = d; break;
                         case "ArtHiCut": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtHiCut = d; break;
@@ -732,7 +748,14 @@ namespace Amc
             BarScale = Clamp(BarScale, 0.5, 3.0);
             ArtSize = Clamp(ArtSize, 56.0, 160.0);
             ArtistMaxChars = (int)Clamp(ArtistMaxChars, 4, 40);
-            BassGain = Clamp(BassGain, 0.4, 2.0);
+            BassGain = Clamp(BassGain, 0.1, 5.0);
+            BassAttack = Clamp(BassAttack, 0.002, 0.060);
+            BassRelease = Clamp(BassRelease, 0.030, 0.500);
+            BassFreq = Clamp(BassFreq, 1.0, 6.0);
+            BassZeta = Clamp(BassZeta, 0.2, 1.5);
+            BassOffset = Clamp(BassOffset, 1.0, 20.0);
+            BassScale = Clamp(BassScale, 0.010, 0.050);
+            BassPreset = (int)Clamp(BassPreset, 0, 3);
         }
 
         /// <summary>Font weight lives on a five step ladder; anything else folds onto it.</summary>
@@ -784,6 +807,13 @@ namespace Amc
                 sb.AppendLine("ArtSat=" + ArtSat.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("BassReact=" + (BassReact ? "True" : "False"));
                 sb.AppendLine("BassGain=" + BassGain.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("BassAttack=" + BassAttack.ToString("0.####", CultureInfo.InvariantCulture));
+                sb.AppendLine("BassRelease=" + BassRelease.ToString("0.####", CultureInfo.InvariantCulture));
+                sb.AppendLine("BassFreq=" + BassFreq.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("BassZeta=" + BassZeta.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("BassOffset=" + BassOffset.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("BassScale=" + BassScale.ToString("0.####", CultureInfo.InvariantCulture));
+                sb.AppendLine("BassPreset=" + BassPreset.ToString(CultureInfo.InvariantCulture));
                 sb.AppendLine("ArtBlur=" + ArtBlur.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("ArtBlackAlpha=" + ArtBlackAlpha.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("ArtHiCut=" + ArtHiCut.ToString("0.###", CultureInfo.InvariantCulture));
