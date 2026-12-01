@@ -20,17 +20,28 @@ namespace Amc
         public static bool Enabled;
         public static double Gain = 1.0;          // user sensitivity, 0.4 .. 2.0
 
-        // stiffness 900 /s^2 with damping 34 /s is about 4.8 Hz and zeta 0.57: one visible
-        // overshoot per kick, and sustained bass settles instead of wobbling.
-        const double Stiffness = 900.0;
-        const double Damping = 34.0;
+        // 110 /s^2 with 28 /s is about 1.7 Hz and zeta 1.33: over-damped, so it glides back with no
+        // overshoot at all. 900/34 (4.8 Hz, zeta 0.57) and 520/36 both read as twitching -- the
+        // card was tracking beats individually instead of breathing with the low end.
+        const double Stiffness = 110.0;
+        const double Damping = 28.0;
+
+        // The raw band RMS of an 11 ms window jumps every frame (one kick is a transient, not a
+        // level), so the spring is driven by an envelope follower instead: fast attack, slow
+        // release. Without this the target is noisy and the card jitters at frame rate.
+        const double Attack = 0.030;             // seconds to reach a new peak
+        const double Release = 0.30;             // seconds to fall back
+        static double _env;
+
+        /// <summary>Envelope below this counts as silence: no point shaking for room tone.</summary>
+        const double Floor = 0.006;
 
         /// <summary>Band RMS that counts as "full" 1.0. Measured: a normal pop mix sits near 0.05,
         /// a kick-heavy track peaks around 0.2.</summary>
         const double LevelRef = 0.16;
 
-        const double MaxTravel = 6.0;            // DIP at gain 1.0
-        const double CoverScaleMax = 0.02;       // +-2 % on the cover only (text never scales)
+        const double MaxTravel = 4.0;            // DIP at gain 1.0
+        const double CoverScaleMax = 0.01;       // +-1 % on the cover only (text never scales)
 
         static double _x;                        // normalised displacement, ~0 .. 1
         static double _v;                        // its velocity
@@ -41,7 +52,7 @@ namespace Amc
         /// <summary>Scale for the cover alone. 1.0 +- 2 %.</summary>
         public static double CoverScale { get { return 1.0 + _x * CoverScaleMax * Gain; } }
 
-        public static void Reset() { _x = 0.0; _v = 0.0; }
+        public static void Reset() { _x = 0.0; _v = 0.0; _env = 0.0; }
 
         /// <summary>One frame. <paramref name="dt"/> in seconds.</summary>
         public static void Step(double dt)
@@ -53,9 +64,14 @@ namespace Amc
             {
                 bool ok;
                 double rms = AudioSpectrum.BassEnergy(out ok);
-                if (ok)
+                if (!ok) rms = 0.0;
+                double k = rms > _env ? (dt / Attack) : (dt / Release);
+                if (k > 1.0) k = 1.0;
+                _env += (rms - _env) * k;
+
+                if (_env > Floor)
                 {
-                    double lvl = rms / LevelRef;
+                    double lvl = _env / LevelRef;
                     if (lvl > 1.6) lvl = 1.6;
                     // Slight curve: quiet bass still moves a little, loud bass does not peg.
                     target = Math.Pow(lvl, 0.85);

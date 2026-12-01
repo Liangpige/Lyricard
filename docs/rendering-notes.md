@@ -86,3 +86,26 @@ RenderOptions.SetBitmapScalingMode(_card, BitmapScalingMode.HighQuality);
 - 元素坐标按**物理像素**算（本机 125%：窗口 800×540 DIP → 截图 1000×675 px）；
 - 左栏项中心实测 `y = 123, 173, …, 573`（步长 50 px），「标签在 y、开关在 y 下方 48 px」这种
   差一行的坑踩过不止一次 —— 点之前先截一张对位置，别照旧坐标点。
+
+## Bass shake (v0.4.9+, opt-in)
+
+`src/BassReactor.cs` turns the 20-150 Hz band into a vertical offset for the whole card plus a
+2 % swell of the cover. It is a real spring, not an exponential follow:
+
+    acc = (target - x) * 900 - v * 34;   v += acc*dt;   x += v*dt;
+
+900 /s² with 34 /s is ~4.8 Hz and zeta 0.57 - one visible overshoot per kick, no wobble on a
+sustained bass line. Everything is integrated with `dt`, so a 144 Hz panel feels the same as 60;
+a per-frame `x += (target-x)*0.15` would run 2.4x faster on a 144 Hz screen.
+
+`AudioSpectrum.BassEnergy()` is time domain on purpose: the 1024-point FFT resolves 47 Hz per bin,
+so 20-150 Hz is three bins out of a 21 ms window. Two cascaded one-pole high-passes at 20 Hz and
+two low-passes at 150 Hz give a usable envelope for a few microseconds.
+
+The offset is rounded to whole device pixels before it is applied: a half-pixel slide makes WPF
+re-rasterise the text and the line goes soft for no reason. Only the translation and the cover
+scale live here; text never scales (see the LayoutTransform note above).
+
+Cost, measured on this machine: 7.8 % of one core at 60 fps versus 7.8 % with the feature off
+(15.6 % vs 7.8 %) - i.e. the shake itself is about 7.8 points, mostly the layered window
+recompositing every frame. If that ever matters, cap the handler at 30 fps instead of 60.

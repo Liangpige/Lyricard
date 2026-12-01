@@ -2520,7 +2520,12 @@ namespace Amc
             BassReactor.Step(dt);
             double px = 1.0 / DpiScale();
             double target = Math.Round(BassReactor.Offset / px) * px;
-            if (Math.Abs(target - _bassShift.Y) >= px * 0.5) _bassShift.Y = target;
+            _bassShift.Y = target;
+            if (Environment.GetEnvironmentVariable("AMC_BASS_LOG") == "1" &&
+                ((int)(now * 10.0) != (int)((now - dt) * 10.0)))
+                Amc.LyricsService.Log("bass y=" + target.ToString("0.00", CultureInfo.InvariantCulture) +
+                    " off=" + BassReactor.Offset.ToString("0.00", CultureInfo.InvariantCulture) +
+                    " swell=" + BassReactor.CoverScale.ToString("0.0000", CultureInfo.InvariantCulture));
             double swell = BassReactor.CoverScale;
             if (Math.Abs(swell - _bassArtScale.ScaleX) > 0.0005)
                 _bassArtScale.ScaleX = _bassArtScale.ScaleY = swell;
