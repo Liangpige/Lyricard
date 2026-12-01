@@ -153,6 +153,14 @@ namespace Amc
             return s.IndexOf("cloudmusic", StringComparison.Ordinal) >= 0 || s.IndexOf("netease", StringComparison.Ordinal) >= 0;
         }
 
+        public static bool IsKugou(string aumid)
+        {
+            if (string.IsNullOrEmpty(aumid)) return false;
+            string s = aumid.ToLowerInvariant();
+            return s.IndexOf("kugou", StringComparison.Ordinal) >= 0
+                || s.IndexOf("kgmusic", StringComparison.Ordinal) >= 0;
+        }
+
         // Players whose playback position cannot be trusted: they hand out a frozen number
         // (or zero) while playing, and jump back to zero when paused. NetEase is the classic
         // case; KuGou behaves the same way. Everything else reports a coarse but honest value.

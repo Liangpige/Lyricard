@@ -999,6 +999,115 @@ namespace Amc
             }
         }
 
+        // A player can refuse to publish the length of the song it is playing (KuGou does:
+        // its timeline is all zeros). The search that finds the lyrics also learns the real
+        // length, so keep it per title/artist and let the clock borrow it when needed.
+        static readonly Dictionary<string, double> _durSeen = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        static readonly object _durLock = new object();
+
+        static string DurKey(string title, string artist)
+        {
+            return ((title ?? "").Trim().ToLowerInvariant()) + "|" + ((artist ?? "").Trim().ToLowerInvariant());
+        }
+
+        // Kept on disk too: a track usually comes back from the lyric cache, so a fresh process
+        // would otherwise forget the length it learned yesterday and the bar would stay scaleless.
+        static string DurFile { get { return System.IO.Path.Combine(CacheDir, "durs.txt"); } }
+        static bool _durLoaded;
+
+        static void LoadDurSeen()
+        {
+            if (_durLoaded) return;
+            _durLoaded = true;
+            try
+            {
+                if (!System.IO.File.Exists(DurFile)) return;
+                foreach (string line in System.IO.File.ReadAllLines(DurFile))
+                {
+                    string[] parts = line.Split('|');
+                    if (parts.Length != 3) continue;
+                    double d;
+                    if (!double.TryParse(parts[2], System.Globalization.NumberStyles.Float,
+                                         System.Globalization.CultureInfo.InvariantCulture, out d)) continue;
+                    if (d < 30.0) continue;
+                    _durSeen[DurKey(parts[0], parts[1])] = d;
+                }
+            }
+            catch (Exception ex) { Log("  dur cache read fail " + ex.GetType().Name); }
+        }
+
+        static void SaveDurSeen()
+        {
+            try
+            {
+                var sb = new System.Text.StringBuilder();
+                foreach (var kv in _durSeen)
+                {
+                    string[] k = kv.Key.Split('|');
+                    if (k.Length != 2) continue;
+                    sb.AppendLine(k[0] + "|" + k[1] + "|" +
+                                  kv.Value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
+                }
+                System.IO.File.WriteAllText(DurFile, sb.ToString());
+            }
+            catch (Exception ex) { Log("  dur cache write fail " + ex.GetType().Name); }
+        }
+
+        public static void RememberDuration(string title, string artist, double dur)
+        {
+            if (dur < 30.0) return;      // previews and jingles say nothing about the real song
+            LoadDurSeen();
+            lock (_durLock)
+            {
+                string key = DurKey(title, artist);
+                double old;
+                if (_durSeen.TryGetValue(key, out old) && Math.Abs(old - dur) < 0.5) return;
+                _durSeen[key] = dur;
+            }
+            SaveDurSeen();
+        }
+
+        static readonly HashSet<string> _durTried = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        // The lyric cache short-circuits the search, so a track that was matched before never
+        // teaches us its length. Ask the search engines once, in the background, and remember it.
+        public static void PrimeDurationAsync(string title, string artist)
+        {
+            if (string.IsNullOrEmpty(title)) return;
+            if (DurationOf(title, artist) > 1) return;
+            string key = DurKey(title, artist);
+            lock (_durLock) { if (_durTried.Contains(key)) return; _durTried.Add(key); }
+            var th = new System.Threading.Thread(delegate()
+            {
+                try
+                {
+                    foreach (string src in new string[] { "kugou", "qq", "netease" })
+                    {
+                        var cands = Search(src, title, artist, 0);
+                        foreach (var c in cands)
+                        {
+                            if (c.Dur < 30) continue;
+                            RememberDuration(title, artist, c.Dur);
+                            Log("  dur probe " + src + " " + F2(c.Dur) + " for " + title);
+                            return;
+                        }
+                    }
+                    Log("  dur probe none for " + title);
+                }
+                catch (Exception ex) { Log("  dur probe fail " + ex.GetType().Name); }
+            });
+            th.IsBackground = true;
+            th.Start();
+        }
+
+        public static double DurationOf(string title, string artist)
+        {
+            LoadDurSeen();
+            double d;
+            lock (_durLock) { if (_durSeen.TryGetValue(DurKey(title, artist), out d)) return d; }
+            return 0.0;
+        }
+
         static SrcResult BestOf(List<SrcResult> results)
         {
             SrcResult best = null;
@@ -1041,6 +1150,7 @@ namespace Amc
                 // looked plausible, which is how a same-name song ended up on screen.
                 // Tight on purpose: 0.80 of the available signal, and the title itself must be close.
                 bool accept = c.Score >= 0.80 && c.TitleSim >= 0.72;
+                if (accept && c.Dur > 0) RememberDuration(title, artist, c.Dur);
                 if (!accept)
                 {
                     Log("  skip " + c.Src + " " + c.Name + " - " + c.Artist

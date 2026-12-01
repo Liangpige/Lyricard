@@ -146,6 +146,8 @@ namespace Amc
         int _audiblePolls;
         double _deltaSum;
         int _deltaN;
+        string _kugouLogged;
+        DateTime _kugouStamp;
         long _cdpSeq;
         string _phLogged;
 
@@ -859,6 +861,73 @@ namespace Amc
             // A placeholder reading carries no duration either; the last real one still applies.
             if (placeholder && np.Dur.TotalSeconds < 1 && _fbDur.TotalSeconds > 1) np.Dur = _fbDur;
 
+            // KuGou publishes no position at all: no debug port (its UI is drawn with Skia),
+            // an empty accessibility tree, and a media session whose position and duration
+            // stay at zero. It does write the real position into its own ini about every
+            // thirty seconds, so anchor on that and let our clock carry the gap.
+            bool kugouDriven = false;
+            if (Players.IsKugou(np.Aumid))
+            {
+                double kpos, kage;
+                string kname;
+                if (KugouState.TryRead(out kpos, out kage, out kname) &&
+                    KugouState.TitleMatches(kname, np.Title))
+                {
+                    kugouDriven = true;
+                    // KuGou never publishes a length, so the bar would have no scale at all.
+                    // Runs on every tick: the probe below finishes asynchronously and the next
+                    // tick has to pick the number up. Probing is de-duplicated inside.
+                    if (np.Dur.TotalSeconds < 1)
+                    {
+                        double knownDur = LyricsService.DurationOf(np.Title, np.Artist);
+                        if (knownDur > 1) np.Dur = TimeSpan.FromSeconds(knownDur);
+                        else LyricsService.PrimeDurationAsync(np.Title, np.Artist);
+                    }
+                    DateTime ks = KugouState.Stamp;
+                    if (ks != _kugouStamp)
+                    {
+                        // A new write: re-anchor once and let our own clock carry the next
+                        // thirty seconds. Re-planting the same value every tick would drag the
+                        // bar back by however long we had already run since the write.
+                        _kugouStamp = ks;
+                        double live = kpos + (np.Playing ? kage : 0.0) + KugouState.UILag;
+                        // Our clock may already be a second or two past the freshly written
+                        // anchor (the file lags the window, and both estimates are coarse).
+                        // Never step the bar backwards for that: a seek is handled elsewhere.
+                        if (np.Playing && _anchorValid)
+                        {
+                            double nowEst = _anchorPos.TotalSeconds +
+                                            (_anchorPlaying ? (DateTime.Now - _anchorAt).TotalSeconds : 0.0);
+                            if (live < nowEst - 1.0) live = nowEst;
+                        }
+                        if (np.Dur.TotalSeconds > 1 && live > np.Dur.TotalSeconds) live = np.Dur.TotalSeconds;
+                        if (live < 0) live = 0;
+                        tlOk = true;
+                        tlPos = TimeSpan.FromSeconds(live);
+                        tlStart = TimeSpan.Zero;
+                        _anchorValid = false;      // take this reading as the new anchor
+                        _frozenPolls = 0;
+                        // This number is the player's own, not a guess: whatever SMTC was
+                        // claiming before the anchor arrived does not taint it.
+                        _trusted = true;
+                        if (_kugouLogged != np.Key)
+                        {
+                            _kugouLogged = np.Key;
+                            LyricsService.Log("kugou ini pos=" + kpos.ToString("0.0") + "s age=" +
+                                              kage.ToString("0.0") + "s live=" + live.ToString("0.0") +
+                                              "s file=" + kname);
+                        }
+                    }
+                    else
+                    {
+                        // Same reading as last tick. KuGou's own timeline still hands back a
+                        // zero here, and believing it would drag the bar to the start and mark
+                        // the position untrusted; let our clock carry the gap instead.
+                        tlOk = false;
+                    }
+                }
+            }
+
             // Optional: a CEF player started with its debug port answers with the media element's
             // own clock, which is far better than what some clients publish over SMTC. The clocks
             // are tried in order; a source that stops answering silently loses its turn, and every
@@ -941,9 +1010,17 @@ namespace Amc
                 // the position is actually stuck, and a 1 ms epsilon made every tick look like
                 // fresh data -- the clock then kept re-syncing to the stale value and the bar
                 // visibly snapped backwards every few seconds.
-                if (Math.Abs(reported - _lastReported) < 0.5) _frozenPolls++;
+                if (kugouDriven)
+                {
+                    // KuGou's number only changes when its ini is rewritten (about every 30 s);
+                    // between writes our own clock is the better source, so an unchanged value
+                    // there is the design, not a frozen player.
+                    _frozenPolls = 0;
+                    _lastReported = reported;
+                }
+                else if (Math.Abs(reported - _lastReported) < 0.5) _frozenPolls++;
                 else { _frozenPolls = 0; _lastReported = reported; }
-                frozen = _frozenPolls > 15;   // ~3s at the 200ms poll rate
+                frozen = !kugouDriven && _frozenPolls > 15;   // ~3s at the 200ms poll rate
 
                 // Apple reports the position truncated to whole seconds and refreshes it in
                 // 3-8s chunks, so it is only good to a second or two. Our own clock runs at 1x:
@@ -957,7 +1034,10 @@ namespace Amc
                 // look exactly like the bogus jump-to-zero on pause. Distinguish them by value and
                 // state: a *playing* player that suddenly reports a plausible, much smaller number
                 // (> 1 s, so not the 0.3 s lie) really was moved.
-                bool seekBack = Players.IsLaggyTimeline(np.Aumid) && np.Playing
+                // While KuGou's ini drives the clock the reported value is our own anchor, so
+                // the growing gap to "predicted" is not a seek - treating it as one dragged the
+                // bar back every few seconds.
+                bool seekBack = !kugouDriven && Players.IsLaggyTimeline(np.Aumid) && np.Playing
                                 && reported > 1.0 && delta < -6.0;
                 // The DevTools reading is the player's own progress bar, not a guess: a jump is a
                 // real seek, so follow it immediately - playing or paused - and skip the "laggy
