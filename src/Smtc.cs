@@ -288,6 +288,8 @@ namespace Amc
         static bool _woLogged;
         static bool _woDurEstimated;
         static string _kugouDurSeen = "";
+        static string _kugouNoIniSeen = "";
+        string _kugouNoIniLogged = _kugouNoIniSeen;
 
         /// <summary>
         /// Builds a snapshot without touching SMTC: the track comes from NetEase's window title,
@@ -1027,6 +1029,21 @@ namespace Amc
                         // zero here, and believing it would drag the bar to the start and mark
                         // the position untrusted; let our clock carry the gap instead.
                         tlOk = false;
+                    }
+                }
+                else
+                {
+                    // No ini (not installed, moved, unreadable, or switched off): KuGou's SMTC
+                    // timeline is a constant zero, and treating that as a real reading pins the
+                    // bar at the start for the whole song. Refusing it lets the clock chain fall
+                    // through to the stopwatch, which starts at zero on every track and advances
+                    // with wall time - the same behaviour the player had before the ini existed,
+                    // so a user without it loses nothing.
+                    tlOk = false;
+                    if (_kugouNoIniLogged != np.Key)
+                    {
+                        _kugouNoIniLogged = np.Key;
+                        LyricsService.Log("kugou running on the fallback clock (no ini)");
                     }
                 }
             }
