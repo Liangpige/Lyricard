@@ -101,6 +101,11 @@ namespace Amc
         /// </summary>
         public const double GapDb = 6.0;
         public const double RangeDb = 8.0;
+        /// <summary>Absolute floor for "nobody is making a sound right now". The probe showed the
+        /// relative test alone fires in loud sections too (a 6 dB dip inside a chorus is not a
+        /// breath); 30 of 51 relative gaps were below -24 dB, while only 12 of 133 non-gaps were,
+        /// so this drops most of the false ones without losing the real silences.</summary>
+        public const double QuietDb = -24.0;
         public const double RiseDb = 7.0;
 
         /// <summary>Back within 4 dB of the peak means the voice has arrived.</summary>
@@ -136,7 +141,8 @@ namespace Amc
         public static bool InGap()
         {
             double peak = Peak(0.8);
-            return peak - Now() >= GapDb && peak - Valley(0.8) >= RangeDb;
+            double now = Now();
+            return now <= QuietDb && peak - now >= GapDb && peak - Valley(0.8) >= RangeDb;
         }
 
         public static bool Recovered()

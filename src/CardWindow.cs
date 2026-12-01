@@ -133,7 +133,7 @@ namespace Amc
         // The lyric line is due but the voice has not started: hold the old line instead of
         // showing the next one early. Cap is short on purpose -- a wrong hold is worse than an
         // early line, and a long instrumental must never freeze the lyrics.
-        const double GateCapMs = 450.0;
+        const double GateCapMs = 800.0;
         int _gateLine = -1;
         DateTime _gateSince;
         double _gateLevel0;
