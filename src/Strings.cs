@@ -136,6 +136,35 @@ namespace Amc
             Both("bass.hint",
                 "取 20–150 Hz 的低频，整张卡片轻轻上下浮动、封面轻微缩放（文字不缩放）。弹簧式跟随有回弹感，不是简单的线性跟随；按真实时间积分，144 Hz 屏上也是同一个手感。只影响画面，不动进度条。",
                 "The 20-150 Hz band nudges the whole card up and down and lets the cover swell; text never scales. The spring overshoots once per kick instead of easing linearly, and it is integrated with real time, so a 144 Hz screen feels the same as 60 Hz. Visual only — the progress bar is untouched.");
+            Both("reactor.hint",
+                "按频段驱动模块：每个律动器挑一个频段、一个模块属性，独立调弹簧手感。低频取 20–150 Hz，高频取 4–16 kHz；一条连接一行，展开调参数，改完松手才写入 config.ini。",
+                "Each reactor connects one band to one module property with its own spring. Low is 20-150 Hz and high is 4-16 kHz; one connection per row, expand to tune it, values are saved when the mouse is released.");
+            Both("reactor.add", "新增律动器", "Add reactor");
+            Both("reactor.empty", "还没有律动器。点下面按钮加一条，或把旧的低音震动迁移过来。",
+                "No reactors yet. Add one below, or migrate the old bass shake.");
+            Both("reactor.max", "最多 12 条连接。", "Up to 12 connections.");
+            Both("reactor.source", "频段", "Band");
+            Both("reactor.low", "低频", "Low");
+            Both("reactor.high", "高频", "High");
+            Both("reactor.target", "作用模块", "Module");
+            Both("reactor.prop", "属性", "Property");
+            Both("reactor.mod.card", "卡片", "Card");
+            Both("reactor.mod.cover", "封面", "Cover");
+            Both("reactor.mod.lyrics", "歌词", "Lyrics");
+            Both("reactor.mod.progress", "进度条", "Progress");
+            Both("reactor.prop.offsetY", "上下位移", "Offset Y");
+            Both("reactor.prop.scale", "缩放", "Scale");
+            Both("reactor.prop.opacity", "不透明度", "Opacity");
+            Both("reactor.prop.rotation", "旋转", "Rotation");
+            Both("reactor.mode", "模式", "Mode");
+            Both("reactor.mode.add", "叠加", "Add");
+            Both("reactor.mode.scale", "缩放", "Scale");
+            Both("reactor.invert", "反相", "Invert");
+            Both("reactor.amount", "幅度", "Amount");
+            Both("reactor.min", "下限", "Min");
+            Both("reactor.max", "上限", "Max");
+            Both("reactor.on", "启用", "On");
+            Both("reactor.meter", "实时电平", "Live level");
             Both("page.home.cef", "调试模式启动", "Debug-port start");
             Both("cef.hint",
                 "Chromium 内核的播放器带调试端口启动后，能直接读到页面里的播放进度条，比系统媒体时间轴准得多。点按钮会用 --remote-debugging-port 启动它，并顺手打开「进度读取」；如果它已经在播放，会先退出再启动，播放会中断。",

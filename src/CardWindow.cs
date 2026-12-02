@@ -53,10 +53,19 @@ namespace Amc
         ScaleTransform _inScale;
         TranslateTransform _inShift;
 
-        // Bass shake: the card slides, the cover swells. Two extra transforms are spliced into the
-        // groups so the entrance animation and the hover scaling keep working unchanged.
+        // Modulation matrix: the card slides, the cover shifts/rotates/swells, the lyrics fade and
+        // the progress bar breathes. Extra transforms are spliced into the existing groups so the
+        // entrance animation and the hover scaling keep working unchanged.
         TranslateTransform _bassShift;
-        ScaleTransform _bassArtScale;
+        RotateTransform _reactorCardRotate;
+        TranslateTransform _reactorCoverShift;
+        ScaleTransform _reactorCoverScale;
+        RotateTransform _reactorCoverRotate;
+        TranslateTransform _lyricShift;
+        TranslateTransform _reactorLyricShift;
+        TranslateTransform _reactorBarShift;
+        ScaleTransform _reactorBarScale;
+        ReactorTargets _reactorTargets;
         bool _bassHooked;
         readonly System.Diagnostics.Stopwatch _bassClock = new System.Diagnostics.Stopwatch();
         double _bassLast;
@@ -1152,6 +1161,8 @@ namespace Amc
                 Child = _card,
                 LayoutTransform = new ScaleTransform(_cfg.Scale, _cfg.Scale)
             };
+            _bassShift = new TranslateTransform(0, 0);
+            _reactorCardRotate = new RotateTransform(0);
             // No drop shadow on the card itself: the only shadow in this window is the
             // cover halo (ApplyBackdrop decides whether it is on).
             Content = _shadowHost;
@@ -1222,8 +1233,16 @@ namespace Amc
                 TextAlignment = TextAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center,
                 Text = "",
-                RenderTransform = new TranslateTransform(0, 0)
+                RenderTransformOrigin = new Point(0.5, 0.5)
             };
+            // Two shifts: the hop animation owns _lyricShift, the reactor owns _reactorLyricShift.
+            // Keeping them apart means a bass kick and a "new line" slide can happen together.
+            _lyricShift = new TranslateTransform(0, 0);
+            _reactorLyricShift = new TranslateTransform(0, 0);
+            var lyricGroup = new TransformGroup();
+            lyricGroup.Children.Add(_reactorLyricShift);
+            lyricGroup.Children.Add(_lyricShift);
+            _lyric.RenderTransform = lyricGroup;
             lyricHost.Children.Add(_lyric);
             root.Children.Add(lyricHost);
 
@@ -1250,6 +1269,13 @@ namespace Amc
             barGrid.Children.Add(_barTrack);
             barGrid.Children.Add(_barFill);
             barGrid.MouseLeftButtonDown += OnBarClick;
+            _reactorBarShift = new TranslateTransform(0, 0);
+            _reactorBarScale = new ScaleTransform(1, 1);
+            var barGroup = new TransformGroup();
+            barGroup.Children.Add(_reactorBarShift);
+            barGroup.Children.Add(_reactorBarScale);
+            barGrid.RenderTransformOrigin = new Point(0.5, 0.5);
+            barGrid.RenderTransform = barGroup;
             root.Children.Add(barGrid);
 
             // --- transport controls: their own row, right aligned ---
@@ -1281,9 +1307,13 @@ namespace Amc
             };
             _artHost = artGrid;
             _artScale = new ScaleTransform(1, 1);
-            _bassArtScale = new ScaleTransform(1, 1);
+            _reactorCoverShift = new TranslateTransform(0, 0);
+            _reactorCoverScale = new ScaleTransform(1, 1);
+            _reactorCoverRotate = new RotateTransform(0);
             TransformGroup artGroup = new TransformGroup();
-            artGroup.Children.Add(_bassArtScale);
+            artGroup.Children.Add(_reactorCoverShift);
+            artGroup.Children.Add(_reactorCoverRotate);
+            artGroup.Children.Add(_reactorCoverScale);
             artGroup.Children.Add(_artScale);
             artGrid.RenderTransform = artGroup;
             _artEllipse = new Ellipse { Fill = new SolidColorBrush(Color.FromArgb(255, 42, 42, 48)) };
@@ -1309,6 +1339,13 @@ namespace Amc
             artGrid.Children.Add(_artSquareRing);
             root.Children.Add(artGrid);
             ApplyArtShape();
+
+            // Every module now has a transform channel; the matrix only writes to these.
+            _reactorTargets = new ReactorTargets(
+                _bassShift, _reactorCardRotate,
+                _reactorCoverShift, _reactorCoverScale, _reactorCoverRotate,
+                _reactorLyricShift, _hostLyric,
+                _reactorBarShift, _reactorBarScale, _barRow);
 
             // --- interactions ---
             _card.MouseLeftButtonDown += OnCardMouseDown;
@@ -2505,15 +2542,7 @@ namespace Amc
         /// </summary>
         void OnBassFrame(object sender, EventArgs e)
         {
-            if (!BassReactor.Enabled)
-            {
-                if (_bassShift != null && _bassShift.Y != 0.0) _bassShift.Y = 0.0;
-                if (_bassArtScale != null && _bassArtScale.ScaleX != 1.0)
-                    _bassArtScale.ScaleX = _bassArtScale.ScaleY = 1.0;
-                _bassLast = _bassClock.Elapsed.TotalSeconds;
-                return;
-            }
-            if (_bassShift == null) return;
+            if (_reactorTargets == null || _cfg == null) return;
 
             double now = _bassClock.Elapsed.TotalSeconds;
             double dt = now - _bassLast;
@@ -2523,17 +2552,22 @@ namespace Amc
             // stiffness is ~1421 and dt above ~1/30 s kicks the card instead of shaking it.
             if (dt > 1.0 / 30.0) dt = 1.0 / 30.0;
 
-            BassReactor.Step(dt);
-            double target = BassReactor.Offset;
-            _bassShift.Y = target;
-            if (Environment.GetEnvironmentVariable("AMC_BASS_LOG") == "1" &&
-                ((int)(now * 10.0) != (int)((now - dt) * 10.0)))
-                Amc.LyricsService.Log("bass y=" + target.ToString("0.00", CultureInfo.InvariantCulture) +
-                    " off=" + BassReactor.Offset.ToString("0.00", CultureInfo.InvariantCulture) +
-                    " swell=" + BassReactor.CoverScale.ToString("0.0000", CultureInfo.InvariantCulture));
-            double swell = BassReactor.CoverScale;
-            if (Math.Abs(swell - _bassArtScale.ScaleX) > 0.0005)
-                _bassArtScale.ScaleX = _bassArtScale.ScaleY = swell;
+            ReactorEngine.Step(_cfg.Reactors, dt);
+            _reactorTargets.Apply(_cfg.Reactors);
+
+            string log = Environment.GetEnvironmentVariable("AMC_REACTOR_LOG");
+            if (log == null) log = Environment.GetEnvironmentVariable("AMC_BASS_LOG");
+            if (log == "1" && ((int)(now * 10.0) != (int)((now - dt) * 10.0)))
+            {
+                int rows = _cfg.Reactors == null ? 0 : _cfg.Reactors.Count;
+                double first = rows > 0 ? _cfg.Reactors[0].X : 0.0;
+                LyricsService.Log("reactor low=" + ReactorEngine.LastLow.ToString("0.00", CultureInfo.InvariantCulture)
+                    + " high=" + ReactorEngine.LastHigh.ToString("0.00", CultureInfo.InvariantCulture)
+                    + " rows=" + rows
+                    + " x0=" + first.ToString("0.00", CultureInfo.InvariantCulture)
+                    + " y=" + _bassShift.Y.ToString("0.00", CultureInfo.InvariantCulture)
+                    + " rot=" + _reactorCardRotate.Angle.ToString("0.00", CultureInfo.InvariantCulture));
+            }
         }
 
         void EnsureIntroTransforms()
@@ -2548,9 +2582,12 @@ namespace Amc
             _card.HorizontalAlignment = HorizontalAlignment.Right;
             _card.VerticalAlignment = VerticalAlignment.Top;
             _card.LayoutTransform = _inScale;
-            _bassShift = new TranslateTransform(0.0, 0.0);
+            if (_bassShift == null) _bassShift = new TranslateTransform(0.0, 0.0);
             TransformGroup introGroup = new TransformGroup();
             introGroup.Children.Add(_bassShift);
+            // Card rotation carries the whole card (background included) so the matrix target
+            // named "card" does not secretly rotate only the text. Pivot is the card centre.
+            introGroup.Children.Add(_reactorCardRotate);
             introGroup.Children.Add(_inShift);
             _card.RenderTransform = introGroup;
             if (!_bassHooked)
@@ -2559,7 +2596,7 @@ namespace Amc
                 CompositionTarget.Rendering += OnBassFrame;
                 _bassClock.Start();
             }
-            _card.RenderTransformOrigin = new Point(1.0, 0.0);
+            _card.RenderTransformOrigin = new Point(0.5, 0.5);
 
             // The entrance scales _card through a RenderTransform, and WPF rasterises the card
             // once and then stretches that bitmap: while the scale is fractional the glyph edges
@@ -3528,7 +3565,7 @@ namespace Amc
         void HopLyric()
         {
             Animate(_lyric, 1.0, 260);
-            var tt = _lyric.RenderTransform as TranslateTransform;
+            TranslateTransform tt = _lyricShift;
             if (tt == null) return;
             var slide = new DoubleAnimation(6, 0, TimeSpan.FromMilliseconds(300));
             slide.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };

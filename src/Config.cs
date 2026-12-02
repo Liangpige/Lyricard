@@ -98,6 +98,11 @@ namespace Amc
         public double BassOffset = 6.0;
         public double BassScale = 0.015;
         public int BassPreset = 3;
+        /// <summary>The modulation matrix. Replaces the single bass shake; the Bass* keys above are
+        /// only read once, to seed the two rows that reproduce the old feel.</summary>
+        public List<Reactor> Reactors = new List<Reactor>();
+        bool _reactorConfigured;
+        int _reactorDeclared = -1;
         /// <summary>Gaussian blur radius on the sleeve, in pixels. 0 turns it off.</summary>
         public double ArtBlur = 0.0;
         public double ArtBlackAlpha = 1.0;
@@ -382,6 +387,8 @@ namespace Amc
                 if (!File.Exists(ConfigPath))
                 {
                     c.SeedBuiltInPresets();
+                    c.FinishReactors();
+                    c.ClampAll();
                     c.Save();          // write the seeds out, so the presets exist before the first edit
                     return c;
                 }
@@ -407,6 +414,8 @@ namespace Amc
                 }
             }
             catch { }
+            bool hadReactors = c._reactorConfigured;
+            c.FinishReactors();
             c.ClampAll();
             c.PinFollowedColours();
             TtmlSource.Enabled = c.TtmlLyrics;
@@ -421,6 +430,9 @@ namespace Amc
                 if (purged > 0) LyricsService.Log("purged " + purged + " stale no-lyrics markers");
                 c.Save();
             }
+            // Persist the one-time migration so the next launch reads Reactor keys instead of
+            // re-deriving the same two rows from the legacy Bass* values.
+            if (!hadReactors) c.Save();
             return c;
         }
 
@@ -459,6 +471,11 @@ namespace Amc
 
         void ApplyKey(string k, string v)
         {
+                    if (k != null && k.StartsWith("Reactor", StringComparison.OrdinalIgnoreCase))
+                    {
+                        ApplyReactorKey(k, v);
+                        return;
+                    }
                     if (k != null && k.StartsWith("PlayerPath.", StringComparison.OrdinalIgnoreCase))
                     {
                         Players.LearnPath(k.Substring("PlayerPath.".Length), v);
@@ -707,6 +724,23 @@ namespace Amc
             l.Add("BarsMaxHeight=" + BarsMaxHeight.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("BarsColor=" + BarsColor);
             l.Add("ArtistMaxChars=" + ArtistMaxChars);
+            l.Add("ReactorCount=" + Reactors.Count.ToString(CultureInfo.InvariantCulture));
+            for (int i = 0; i < Reactors.Count; i++)
+            {
+                Reactor r = Reactors[i];
+                l.Add("Reactor" + i + ".Source=" + r.Source);
+                l.Add("Reactor" + i + ".Target=" + r.Target);
+                l.Add("Reactor" + i + ".Mode=" + r.Mode);
+                l.Add("Reactor" + i + ".Amount=" + r.Amount.ToString("0.####", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".Attack=" + r.Attack.ToString("0.####", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".Release=" + r.Release.ToString("0.####", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".Freq=" + r.Freq.ToString("0.####", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".Zeta=" + r.Zeta.ToString("0.####", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".Invert=" + (r.Invert ? "True" : "False"));
+                l.Add("Reactor" + i + ".Min=" + r.Min.ToString("0.###", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".Max=" + r.Max.ToString("0.###", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".On=" + (r.On ? "True" : "False"));
+            }
             return l;
         }
 
@@ -721,6 +755,25 @@ namespace Amc
         public void ApplyLookPreset(LookPreset pres)
         {
             if (pres == null || pres.Data == null) return;
+            // A preset saved after the matrix landed carries its own rows. An old preset does not:
+            // applying it must leave the user's current reactors alone, not silently clear them.
+            bool hasReactors = false;
+            foreach (string pair in pres.Data.Split(';'))
+            {
+                int eq = pair.IndexOf('=');
+                if (eq <= 0) continue;
+                if (string.Equals(pair.Substring(0, eq).Trim(), "ReactorCount", StringComparison.Ordinal))
+                {
+                    hasReactors = true;
+                    break;
+                }
+            }
+            if (hasReactors)
+            {
+                Reactors.Clear();
+                _reactorConfigured = true;
+                _reactorDeclared = -1;
+            }
             foreach (string pair in pres.Data.Split(';'))
             {
                 int eq = pair.IndexOf('=');
@@ -728,6 +781,121 @@ namespace Amc
                 ApplyKey(pair.Substring(0, eq).Trim(), pair.Substring(eq + 1).Trim());
             }
             ClampAll();
+            if (hasReactors) FinishReactors();
+        }
+
+        // ---- modulation matrix --------------------------------------------
+
+        void ApplyReactorKey(string k, string v)
+        {
+            _reactorConfigured = true;
+            if (string.Equals(k, "ReactorCount", StringComparison.OrdinalIgnoreCase))
+            {
+                int n;
+                if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n))
+                {
+                    if (n < 0) n = 0;
+                    if (n > 12) n = 12;
+                    _reactorDeclared = n;
+                }
+                return;
+            }
+
+            int dot = k.IndexOf('.');
+            if (dot <= 7) return;
+            int idx;
+            if (!int.TryParse(k.Substring(7, dot - 7), NumberStyles.Integer, CultureInfo.InvariantCulture, out idx)) return;
+            if (idx < 0 || idx > 11) return;
+
+            Reactor r = ReactorAt(idx);
+            string f = k.Substring(dot + 1);
+            double d;
+            switch (f)
+            {
+                case "Source": r.Source = string.Equals(v, "high", StringComparison.OrdinalIgnoreCase) ? "high" : "low"; break;
+                case "Target": if (ReactorCatalog.Exists(v)) r.Target = v; break;
+                case "Mode": r.Mode = string.Equals(v, "scale", StringComparison.OrdinalIgnoreCase) ? "scale" : "add"; break;
+                case "Amount": if (ParseD(v, out d)) r.Amount = d; break;
+                case "Attack": if (ParseD(v, out d)) r.Attack = d; break;
+                case "Release": if (ParseD(v, out d)) r.Release = d; break;
+                case "Freq": if (ParseD(v, out d)) r.Freq = d; break;
+                case "Zeta": if (ParseD(v, out d)) r.Zeta = d; break;
+                case "Invert": r.Invert = v == "True" || v == "true" || v == "1"; break;
+                case "Min": if (ParseD(v, out d)) r.Min = d; break;
+                case "Max": if (ParseD(v, out d)) r.Max = d; break;
+                case "On": r.On = v == "True" || v == "true" || v == "1"; break;
+            }
+        }
+
+        Reactor ReactorAt(int idx)
+        {
+            while (Reactors.Count <= idx) Reactors.Add(Reactor.Create("cover/offsetY"));
+            return Reactors[idx];
+        }
+
+        static bool ParseD(string v, out double d)
+        {
+            return double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d);
+        }
+
+        /// <summary>
+        /// Called once after loading. A config without any Reactor keys is the old single-band
+        /// shake: turn it into the two rows that reproduce it (card Y and cover swell), both
+        /// sharing the old spring. A config with a ReactorCount is trimmed to that count so a
+        /// preset that removed a row does not leave orphan fields behind.
+        /// </summary>
+        void FinishReactors()
+        {
+            if (!_reactorConfigured)
+            {
+                double gain = BassGain > 0.0 ? BassGain : 1.0;
+                Reactor slide = Reactor.Create("card/offsetY");
+                slide.Amount = BassOffset * gain;
+                slide.Attack = BassAttack;
+                slide.Release = BassRelease;
+                slide.Freq = BassFreq;
+                slide.Zeta = BassZeta;
+                slide.On = BassReact;
+
+                Reactor swell = Reactor.Create("cover/scale");
+                swell.Amount = BassScale * gain;
+                swell.Attack = BassAttack;
+                swell.Release = BassRelease;
+                swell.Freq = BassFreq;
+                swell.Zeta = BassZeta;
+                swell.On = BassReact;
+
+                Reactors.Clear();
+                Reactors.Add(slide);
+                Reactors.Add(swell);
+                _reactorConfigured = true;
+            }
+
+            if (_reactorDeclared >= 0)
+            {
+                while (Reactors.Count > _reactorDeclared) Reactors.RemoveAt(Reactors.Count - 1);
+                while (Reactors.Count < _reactorDeclared) Reactors.Add(Reactor.Create("cover/offsetY"));
+            }
+        }
+
+        void ClampReactors()
+        {
+            for (int i = 0; i < Reactors.Count; i++)
+            {
+                Reactor r = Reactors[i];
+                if (!ReactorCatalog.Exists(r.Target)) r.Target = "card/offsetY";
+                ReactorTarget t = ReactorCatalog.Get(r.Target);
+                if (r.Source != "high") r.Source = "low";
+                if (r.Mode != "scale") r.Mode = "add";
+                r.Amount = Clamp(r.Amount, t.AmountMin, t.AmountMax);
+                r.Attack = Clamp(r.Attack, 0.002, 0.500);
+                r.Release = Clamp(r.Release, 0.002, 0.500);
+                r.Freq = Clamp(r.Freq, 0.5, 8.0);
+                r.Zeta = Clamp(r.Zeta, 0.1, 2.0);
+                r.Min = Clamp(r.Min, t.Min, t.Max);
+                r.Max = Clamp(r.Max, t.Min, t.Max);
+                if (r.Min > r.Max) { double swap = r.Min; r.Min = r.Max; r.Max = swap; }
+            }
         }
 
         void ClampAll()
@@ -756,6 +924,7 @@ namespace Amc
             BassOffset = Clamp(BassOffset, 1.0, 20.0);
             BassScale = Clamp(BassScale, 0.010, 0.050);
             BassPreset = (int)Clamp(BassPreset, 0, 3);
+            ClampReactors();
         }
 
         /// <summary>Font weight lives on a five step ladder; anything else folds onto it.</summary>
@@ -814,6 +983,23 @@ namespace Amc
                 sb.AppendLine("BassOffset=" + BassOffset.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("BassScale=" + BassScale.ToString("0.####", CultureInfo.InvariantCulture));
                 sb.AppendLine("BassPreset=" + BassPreset.ToString(CultureInfo.InvariantCulture));
+                sb.AppendLine("ReactorCount=" + Reactors.Count.ToString(CultureInfo.InvariantCulture));
+                for (int i = 0; i < Reactors.Count; i++)
+                {
+                    Reactor r = Reactors[i];
+                    sb.AppendLine("Reactor" + i + ".Source=" + r.Source);
+                    sb.AppendLine("Reactor" + i + ".Target=" + r.Target);
+                    sb.AppendLine("Reactor" + i + ".Mode=" + r.Mode);
+                    sb.AppendLine("Reactor" + i + ".Amount=" + r.Amount.ToString("0.####", CultureInfo.InvariantCulture));
+                    sb.AppendLine("Reactor" + i + ".Attack=" + r.Attack.ToString("0.####", CultureInfo.InvariantCulture));
+                    sb.AppendLine("Reactor" + i + ".Release=" + r.Release.ToString("0.####", CultureInfo.InvariantCulture));
+                    sb.AppendLine("Reactor" + i + ".Freq=" + r.Freq.ToString("0.####", CultureInfo.InvariantCulture));
+                    sb.AppendLine("Reactor" + i + ".Zeta=" + r.Zeta.ToString("0.####", CultureInfo.InvariantCulture));
+                    sb.AppendLine("Reactor" + i + ".Invert=" + (r.Invert ? "True" : "False"));
+                    sb.AppendLine("Reactor" + i + ".Min=" + r.Min.ToString("0.###", CultureInfo.InvariantCulture));
+                    sb.AppendLine("Reactor" + i + ".Max=" + r.Max.ToString("0.###", CultureInfo.InvariantCulture));
+                    sb.AppendLine("Reactor" + i + ".On=" + (r.On ? "True" : "False"));
+                }
                 sb.AppendLine("ArtBlur=" + ArtBlur.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("ArtBlackAlpha=" + ArtBlackAlpha.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("ArtHiCut=" + ArtHiCut.ToString("0.###", CultureInfo.InvariantCulture));

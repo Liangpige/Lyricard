@@ -211,22 +211,9 @@ namespace Amc
             // the 300-3400 Hz level and log it around each line change. Nothing reads it back yet.
             AudioVoice.ProbeEnabled = cfg.AudioProbe;
             AudioVoice.GateEnabled = cfg.AudioGate;
-            BassReactor.Enabled = cfg.BassReact;
-            BassReactor.Gain = cfg.BassGain;
-            BassReactor.Attack = cfg.BassAttack;
-            BassReactor.Release = cfg.BassRelease;
-            BassReactor.Freq = cfg.BassFreq;
-            BassReactor.Zeta = cfg.BassZeta;
-            BassReactor.MaxTravel = cfg.BassOffset;
-            BassReactor.CoverScaleMax = cfg.BassScale;
-            LyricsService.Log("bass " + (BassReactor.Enabled ? "on" : "off")
-                + " gain=" + BassReactor.Gain.ToString("0.###")
-                + " atk=" + BassReactor.Attack.ToString("0.####")
-                + " rel=" + BassReactor.Release.ToString("0.####")
-                + " f=" + BassReactor.Freq.ToString("0.###")
-                + " z=" + BassReactor.Zeta.ToString("0.###")
-                + " off=" + BassReactor.MaxTravel.ToString("0.###")
-                + " scale=" + BassReactor.CoverScaleMax.ToString("0.####"));
+            int reactorsOn = 0;
+            for (int i = 0; i < cfg.Reactors.Count; i++) if (cfg.Reactors[i].On) reactorsOn++;
+            LyricsService.Log("reactors=" + cfg.Reactors.Count + " on=" + reactorsOn);
             if (AudioVoice.ProbeEnabled || AudioVoice.GateEnabled)
             {
                 AudioVoice.Start();

@@ -87,57 +87,114 @@ RenderOptions.SetBitmapScalingMode(_card, BitmapScalingMode.HighQuality);
 - 左栏项中心实测 `y = 123, 173, …, 573`（步长 50 px），「标签在 y、开关在 y 下方 48 px」这种
   差一行的坑踩过不止一次 —— 点之前先截一张对位置，别照旧坐标点。
 
-## Bass shake (v0.4.9+, opt-in)
+## Reactor matrix (v0.4.9+, opt-in)
 
-`src/BassReactor.cs` turns the 20-150 Hz band into a vertical offset for the whole card plus a
-swell of the cover. It is a real spring, not an exponential follow:
+`src/Reactor.cs` and `src/ReactorTargets.cs` replace the old single-purpose `BassReactor` with a
+small modulation matrix. The 律动 page is a list of connections: `来源频段 → 模块 · 属性`, one
+expandable row each. The engine runs every row's envelope and spring once per frame and composes
+the results onto dedicated transform channels owned by `CardWindow`.
+
+    # every enabled row that targets the same property:
+    add:    value += Amount * (Invert ? -x : x)
+    scale:  value *= (1 - Amount) + Amount * (Invert ? 1-x : x)
+    value = clamp(value, Min, Max)      # no matching row -> target.Base
+
+`Amount` is the only depth control. `Min`/`Max` are hard clamps, never the neutral point --
+that is `Base` (0 for offsets/rotation, 1 for scale/opacity), because a matrix that maps
+`[-1,1]` onto `[Min,Max]` cannot express "at rest = 0".
+
+The spring is the same one the old shake used:
 
     acc = (target - x) * K - v * C;   v += acc*dt;   x += v*dt;
     K = (2*pi*f)^2;                   C = 2*zeta*(2*pi*f);
 
-The house feel is 2.5 Hz at zeta 0.75: one visible overshoot per kick, no wobble on a sustained
-bass line. Over-damped (1.7 Hz, zeta 1.33) lost the beat; 4.8 Hz at zeta 0.57 twitched.
-Everything is integrated with `dt`, so a 144 Hz panel feels the same as 60; a per-frame
-`x += (target-x)*0.15` would run 2.4x faster on a 144 Hz screen.
+Default 2.5 Hz at zeta 0.75 (one visible overshoot per beat). Each row owns its attack/release
+envelope; `dt` is clamped to 1/30 s so a stalled frame cannot kick the explicit-Euler spring;
+`x` is clamped to [-0.6, 1.4]. Everything integrates with `dt`, so 144 Hz behaves like 60 Hz.
 
-Those two numbers, the envelope and both travel limits are user-facing since the 律动 page
-(外观 → 律动, before 预设):
+### Bands
 
-| control | key | range | default |
+- **低频 20–150 Hz** — time domain (`AudioSpectrum.BassEnergy`, 512-sample ring, 2x one-pole HP 20 Hz
+  + 2x LP 150 Hz). The 1024-point FFT resolves 47 Hz per bin, i.e. three bins for this whole band.
+- **高频 4–16 kHz** — FFT (`AudioSpectrum.BandDb`), mapped `((dB + 55) / 35)` then `pow(.85)`,
+  clamped to 0..1.1. It stops at 16 kHz on purpose: near Nyquist the device rolls off and the
+  band would read as silence. High energy is much quieter than bass in normal music — raise the
+  row's Amount or use "scale" if you need a visible reaction.
+
+### Targets
+
+| id | base | clamp | default amount |
 |---|---|---|---|
-| 跟着低频上下浮动 | BassReact | on/off | off |
-| 手感预设 | BassPreset | 0 off / 1 轻微呼吸 / 2 Q弹重低音 / 3 自定义 | 3 |
-| 灵敏度 | BassGain | 0.1 – 5.0 | 1.0 |
-| 起振时间 | BassAttack | 2 – 60 ms | 12 ms |
-| 回落时间 | BassRelease | 30 – 500 ms | 120 ms |
-| 弹簧频率 | BassFreq | 1.0 – 6.0 Hz | 2.5 Hz |
-| 阻尼比 | BassZeta | 0.2 – 1.5 | 0.75 |
-| 最大位移 | BassOffset | 1 – 20 DIP | 6 DIP |
-| 封面缩放 | BassScale | 1 – 5 % | 1.5 % |
+| card/offsetY | 0 | ±40 px | 6 px |
+| card/rotation | 0 | ±8° | 2° |
+| cover/offsetY | 0 | ±40 px | 6 px |
+| cover/scale | 1 | 0.5–1.5 | 0.03 (3 %) |
+| cover/rotation | 0 | ±15° | 3° |
+| lyrics/offsetY | 0 | ±40 px | 4 px |
+| lyrics/opacity | 1 | 0.05–1 | −0.35 |
+| progress/offsetY | 0 | ±40 px | 4 px |
+| progress/scale | 1 | 0.5–1.5 | 0.05 (5 %) |
+| progress/opacity | 1 | 0.05–1 | −0.30 |
 
-`BassReactor.ApplyPreset(1|2)` overwrites the seven values and the page copies them back into the
-config; preset 3 means "custom" and never touches them. Moving any slider while the switch is off
-turns the effect on (the old page had a dead slider in that state) and flips the preset strip to
-自定义 on release. `Config.ClampAll` clamps every value, so a hand-edited `config.ini` cannot put
-K/C outside what the integrator handles at 60 fps.
+Text modules are only offered Y offset / opacity — never scale or rotate. Scaling a split glyph run
+through `RenderTransform` softens it (the `LayoutTransform` note above), and rotating a text box
+around its centre looks like a tilt, not a shake. Card rotation rotates the whole card including
+its background (origin 0.5) so the row labelled "卡片" is not secretly moving only the text.
 
-`AudioSpectrum.BassEnergy()` is time domain on purpose: the 1024-point FFT resolves 47 Hz per bin,
-so 20-150 Hz is three bins out of a 21 ms window. Two cascaded one-pole high-passes at 20 Hz and
-two low-passes at 150 Hz give a usable envelope for a few microseconds.
+### Config and migration
 
-The offset is applied **sub-pixel**. It used to be rounded to `1/DpiScale()` steps, but the card is
-itself scaled by `Scale` (0.73 by default), so those steps are 0.73 device px -- neither a pixel
-grid nor smooth: at the soft preset the offset held for two or three frames and then jumped, which
-reads as stuttering. Text is rasterised at the shifted position while the spring moves and settles
-crisp again when it stops; that is the only way to get continuous motion in WPF, because whole-pixel
-offsets always read as stepping. `dt` is clamped to 1/30 s so a stalled frame cannot kick the
-explicit-Euler spring.
+Rows live in `config.ini` as flat keys, like the preset capsules:
 
-`BassReactor.Enabled` itself calls `AudioSpectrum.Start()`. The reactor reads the same loopback ring
-as the spectrum bars; when neither the bars nor the audio probe had started capture, the ring stayed
-empty and the switch appeared to do nothing. Only the translation and the cover scale live here;
-text never scales (see the LayoutTransform note above).
+    ReactorCount=2
+    Reactor0.Source=low
+    Reactor0.Target=card/offsetY
+    Reactor0.Mode=add
+    Reactor0.Amount=16
+    Reactor0.Attack=0.02
+    Reactor0.Release=0.15
+    Reactor0.Freq=2
+    Reactor0.Zeta=0.9
+    Reactor0.Invert=False
+    Reactor0.Min=-40
+    Reactor0.Max=40
+    Reactor0.On=True
 
-Cost, measured on this machine: 7.8 % of one core at 60 fps versus 7.8 % with the feature off
-(15.6 % vs 7.8 %) - i.e. the shake itself is about 7.8 points, mostly the layered window
-recompositing every frame. If that ever matters, cap the handler at 30 fps instead of 60.
+`LookPairs()` includes every row, so look presets carry the matrix. `Config.ClampAll()` validates
+target/source/mode, clamps Amount to the target's range, attack/release to 0.002–0.5 s, freq to
+0.5–8 Hz, zeta to 0.1–2, and Min/Max to the target's clamp.
+
+A config with no `Reactor*` key is migrated once in `Config.Load`: the legacy
+`BassReact/BassGain/BassAttack/BassRelease/BassFreq/BassZeta/BassOffset/BassScale` become two rows —
+`card/offsetY` with `Amount = BassOffset * BassGain`, and `cover/scale` with
+`Amount = BassScale * BassGain` — sharing the old envelope/spring values and `On = BassReact`.
+The migrated rows are written back immediately, so the next launch starts from `Reactor*`. The old
+`Bass*` keys are left in the file for rollback; the old four-pill preset strip is gone.
+
+### UI behaviour
+
+- Header shows `低频 → 卡片`, the current property + amount + mode; click the title to expand.
+- 新增律动器 creates a `cover/offsetY` row (max 12); `×` deletes; the header switch toggles `On`.
+- 作用模块 (card/cover/lyrics/progress) and 属性 filter each other; changing either resets
+  Amount/Min/Max to that target's defaults.
+- 幅度, 下限, 上限, 起振/回落, 弹簧频率, 阻尼比 are live; values save on mouse-up only, and a
+  target change saves immediately. The row meter (50 ms timer, `Reactor.Meter = Env`) shows the
+  envelope, not raw audio.
+- Only the first module of a kind is driven; `layout.ini` keeps one section per kind, but the
+  preview can add duplicates.
+
+### Rendering and debugging
+
+The card offset stays **sub-pixel**. Rounding it to `1/DpiScale()` steps looks like a pixel grid
+but is not: the card itself is scaled 0.73, so one step is 0.73 device px — neither snapped nor
+smooth. At soft settings the offset then held for two or three frames and jumped, which read as
+stuttering. Text is rasterised at the shifted position while the spring moves and settles crisp
+when it stops; whole-pixel offsets always read as stepping. Card/cover rotations pivot at 0.5; the clamps keep a rotated
+card inside the window's shadow padding. A layered window cannot do ClearType, so
+`TextRenderingMode.Grayscale` is deliberate.
+
+`AMC_REACTOR_LOG=1` (or the old `AMC_BASS_LOG=1`) logs 10x/s:
+`reactor low=0.36 high=0.81 rows=2 x0=0.51 y=8.10 rot=0.00`.
+
+Cost: the old shake measured 7.8 points of one core at 60 fps, mostly the layered-window
+recomposite. The matrix adds per-row arithmetic (max 12 rows) and ten transform writes per frame —
+negligible next to that. If it ever matters, cap `OnBassFrame` at 30 fps.

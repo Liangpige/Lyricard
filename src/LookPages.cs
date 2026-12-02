@@ -13,6 +13,8 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
+using System.Collections.Generic;
 using System.Windows.Media;
 
 namespace Amc
@@ -202,103 +204,70 @@ namespace Amc
             { _cfg.TextShadow = v; _card.ApplyBackdropNow(); _cfg.Save(); })));
         }
 
-        /// <summary>律动: the bass shake -- presets first, then every value that changes its feel.</summary>
+        /// <summary>律动: a list of frequency-driven connections, one row per reactor.</summary>
         void MotionStop(StackPanel box)
         {
             box.Children.Add(Section(Strings.T("rail.motion")));
-            box.Children.Add(Hint(Strings.T("bass.hint")));
+            box.Children.Add(Hint(Strings.T("reactor.hint")));
 
-            box.Children.Add(Row(Strings.T("lbl.bassreact"), Toggle(_cfg.BassReact, delegate(bool v)
+            _meterRows.Clear();
+            var list = new StackPanel();
+            for (int i = 0; i < _cfg.Reactors.Count; i++)
+                list.Children.Add(ReactorCard(i));
+            box.Children.Add(list);
+
+            if (_cfg.Reactors.Count == 0) box.Children.Add(Hint(Strings.T("reactor.empty")));
+
+            Border add = Pill(Strings.T("reactor.add"), delegate
             {
-                _cfg.BassReact = v;
-                BassReactor.Enabled = v;
-                if (v) _cfg.BassPreset = 3;
-                else { _cfg.BassPreset = 0; BassReactor.Reset(); }
+                if (_cfg.Reactors.Count >= 12) return;
+                Reactor r = Reactor.Create("cover/offsetY");
+                r.Open = true;
+                _cfg.Reactors.Add(r);
                 _cfg.Save();
+                LyricsService.Log("reactor add target=" + r.Target);
                 RebuildAll();
-            })));
+            }, false);
+            add.HorizontalAlignment = HorizontalAlignment.Left;
+            box.Children.Add(add);
+            if (_cfg.Reactors.Count >= 12) box.Children.Add(Hint(Strings.T("reactor.max")));
 
-            // The preset strip is repainted on its own after a slider drag: RebuildAll() would
-            // recreate the page under the mouse and cut the drag short.
-            var presetHost = new ContentControl { HorizontalAlignment = HorizontalAlignment.Left };
-            Action buildPresets = null;
-            buildPresets = delegate
+            StartMeterTimer();
+            box.Unloaded += delegate
             {
-                int shown = _cfg.BassReact ? _cfg.BassPreset : 0;
-                presetHost.Content = Segmented(
-                    new string[]
-                    {
-                        Strings.T("bass.preset.off"), Strings.T("bass.preset.soft"),
-                        Strings.T("bass.preset.punch"), Strings.T("bass.preset.custom")
-                    },
-                    shown,
-                    delegate(int idx)
-                    {
-                        ApplyBassPreset(idx);
-                        _cfg.Save();
-                        RebuildAll();
-                    });
+                if (_reactorTimer != null) { _reactorTimer.Stop(); _reactorTimer = null; }
             };
-            buildPresets();
-            FrameworkElement presetRow = Row(Strings.T("lbl.basspreset"), presetHost);
-            presetRow.Tag = null;               // four pills want the whole width
-            box.Children.Add(presetRow);
-            box.Children.Add(Hint(Strings.T("bass.presetHint")));
+        }
 
-            bool turnedOn = false;
-            Action touched = delegate
-            {
-                // Touching a slider is an explicit "I want to hear this", so it switches the effect
-                // on rather than doing nothing (the old page had a dead slider while off).
-                if (_cfg.BassReact) return;
-                _cfg.BassReact = true;
-                BassReactor.Enabled = true;
-                turnedOn = true;
-            };
-            Action commit = delegate
-            {
-                bool wasCustom = _cfg.BassPreset == 3;
-                _cfg.BassPreset = 3;
-                _cfg.Save();
-                LyricsService.Log("bass custom gain=" + Num(_cfg.BassGain, "0.###")
-                    + " atk=" + Num(_cfg.BassAttack, "0.####")
-                    + " rel=" + Num(_cfg.BassRelease, "0.####")
-                    + " f=" + Num(_cfg.BassFreq, "0.###")
-                    + " z=" + Num(_cfg.BassZeta, "0.###")
-                    + " off=" + Num(_cfg.BassOffset, "0.###")
-                    + " scale=" + Num(_cfg.BassScale, "0.####"));
-                if (turnedOn) { turnedOn = false; RebuildAll(); }
-                else if (!wasCustom) buildPresets();
-            };
+        DispatcherTimer _reactorTimer;
+        readonly List<MeterRow> _meterRows = new List<MeterRow>();
 
-            box.Children.Add(BassRow("lbl.bassgain", 0.1, 5.0, _cfg.BassGain, 0.05,
-                delegate(double v) { return Num(v, "0.00"); },
-                delegate(double v) { _cfg.BassGain = v; BassReactor.Gain = v; },
-                touched, commit));
-            box.Children.Add(BassRow("lbl.bassattack", 0.002, 0.060, _cfg.BassAttack, 0.002,
-                delegate(double v) { return Num(Math.Round(v * 1000.0), "0") + " ms"; },
-                delegate(double v) { _cfg.BassAttack = v; BassReactor.Attack = v; },
-                touched, commit));
-            box.Children.Add(BassRow("lbl.bassrelease", 0.030, 0.500, _cfg.BassRelease, 0.005,
-                delegate(double v) { return Num(Math.Round(v * 1000.0), "0") + " ms"; },
-                delegate(double v) { _cfg.BassRelease = v; BassReactor.Release = v; },
-                touched, commit));
-            box.Children.Add(BassRow("lbl.bassfreq", 1.0, 6.0, _cfg.BassFreq, 0.1,
-                delegate(double v) { return Num(v, "0.0") + " Hz"; },
-                delegate(double v) { _cfg.BassFreq = v; BassReactor.Freq = v; },
-                touched, commit));
-            box.Children.Add(BassRow("lbl.basszeta", 0.2, 1.5, _cfg.BassZeta, 0.05,
-                delegate(double v) { return Num(v, "0.00"); },
-                delegate(double v) { _cfg.BassZeta = v; BassReactor.Zeta = v; },
-                touched, commit));
-            box.Children.Add(BassRow("lbl.bassoffset", 1.0, 20.0, _cfg.BassOffset, 0.5,
-                delegate(double v) { return Num(v, "0.0") + " px"; },
-                delegate(double v) { _cfg.BassOffset = v; BassReactor.MaxTravel = v; },
-                touched, commit));
-            box.Children.Add(BassRow("lbl.bassscale", 0.010, 0.050, _cfg.BassScale, 0.001,
-                delegate(double v) { return Num(v * 100.0, "0.0") + " %"; },
-                delegate(double v) { _cfg.BassScale = v; BassReactor.CoverScaleMax = v; },
-                touched, commit));
+        class MeterRow
+        {
+            public Reactor R;
+            public Border Fill;
+            public double Width;
+        }
+
+        void StartMeterTimer()
+        {
+            if (_reactorTimer != null) { _reactorTimer.Stop(); _reactorTimer = null; }
+            if (_meterRows.Count == 0) return;
+            var timer = new DispatcherTimer();
+            timer.Interval = TimeSpan.FromMilliseconds(50);
+            timer.Tick += delegate
+            {
+                for (int i = 0; i < _meterRows.Count; i++)
+                {
+                    MeterRow m = _meterRows[i];
+                    double lv = m.R.Meter;
+                    if (lv < 0.0) lv = 0.0;
+                    if (lv > 1.0) lv = 1.0;
+                    m.Fill.Width = 2.0 + (m.Width - 4.0) * lv;
+                }
+            };
+            timer.Start();
+            _reactorTimer = timer;
         }
 
         static string Num(double v, string fmt)
@@ -306,9 +275,204 @@ namespace Amc
             return v.ToString(fmt, CultureInfo.InvariantCulture);
         }
 
-        /// <summary>One labelled slider plus its live readout. The kit's slider has no readout.</summary>
-        UIElement BassRow(string labelKey, double min, double max, double value, double step,
-                          Func<double, string> show, Action<double> apply, Action touched, Action commit)
+        FrameworkElement ReactorCard(int idx)
+        {
+            Reactor r = _cfg.Reactors[idx];
+            ReactorTarget t = ReactorCatalog.Get(r.Target);
+
+            var card = new Border();
+            card.Background = new SolidColorBrush(Color.FromArgb(18, 255, 255, 255));
+            card.BorderBrush = new SolidColorBrush(Color.FromArgb(34, 255, 255, 255));
+            card.BorderThickness = new Thickness(1);
+            card.CornerRadius = new CornerRadius(8);
+            card.Padding = new Thickness(12, 10, 12, 10);
+            card.Margin = new Thickness(0, 0, 0, 10);
+            card.Tag = null;
+
+            var body = new StackPanel();
+            var head = new DockPanel { LastChildFill = true };
+
+            var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            right.Children.Add(Toggle(r.On, delegate(bool v) { r.On = v; _cfg.Save(); }));
+            Border del = Pill("\u00d7", delegate
+            {
+                _cfg.Reactors.RemoveAt(idx);
+                _cfg.Save();
+                LyricsService.Log("reactor delete");
+                RebuildAll();
+            }, false);
+            del.Margin = new Thickness(8, 0, 0, 0);
+            right.Children.Add(del);
+            DockPanel.SetDock(right, Dock.Right);
+            head.Children.Add(right);
+
+            var left = new StackPanel { Cursor = Cursors.Hand };
+            TextBlock title = Label(ReactorTitle(r), 12.5, TextMain, FontWeights.SemiBold);
+            left.Children.Add(title);
+            TextBlock summary = Label(ReactorSummary(r, t), 11, TextDim, FontWeights.Normal);
+            summary.Margin = new Thickness(0, 3, 0, 0);
+            left.Children.Add(summary);
+            left.MouseLeftButtonUp += delegate
+            {
+                r.Open = !r.Open;
+                _cfg.Save();
+                RebuildAll();
+            };
+            head.Children.Add(left);
+            body.Children.Add(head);
+
+            if (r.Open) body.Children.Add(ReactorControls(r, t, summary));
+            card.Child = body;
+            return card;
+        }
+
+        string ReactorTitle(Reactor r)
+        {
+            return Strings.T(r.Source == "high" ? "reactor.high" : "reactor.low")
+                + " \u2192 " + ModuleLabel(ReactorCatalog.Get(r.Target).Module);
+        }
+
+        string ReactorSummary(Reactor r, ReactorTarget t)
+        {
+            return Strings.T("reactor.prop." + t.Property) + "   " + AmountText(t, r.Amount)
+                + "   " + (r.Mode == "scale" ? Strings.T("reactor.mode.scale") : Strings.T("reactor.mode.add"))
+                + (r.Invert ? "  \u00b7 " + Strings.T("reactor.invert") : "");
+        }
+
+        string ModuleLabel(string module)
+        {
+            return Strings.T("reactor.mod." + module);
+        }
+
+        string AmountText(ReactorTarget t, double v)
+        {
+            if (t.Percent) return Num(v * 100.0, "0.#") + "%";
+            string s = Num(v, "0.##");
+            if (!string.IsNullOrEmpty(t.Unit)) s = s + " " + t.Unit;
+            return s;
+        }
+
+        UIElement ReactorControls(Reactor r, ReactorTarget t, TextBlock summary)
+        {
+            var box = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+            Action refresh = delegate { summary.Text = ReactorSummary(r, ReactorCatalog.Get(r.Target)); };
+            Action save = delegate { _cfg.Save(); };
+
+            box.Children.Add(Row(Strings.T("reactor.source"), Segmented(
+                new string[] { Strings.T("reactor.low"), Strings.T("reactor.high") },
+                r.Source == "high" ? 1 : 0,
+                delegate(int i)
+                {
+                    r.Source = i == 1 ? "high" : "low";
+                    _cfg.Save();
+                    RebuildAll();
+                })));
+
+            string[] modules = ReactorCatalog.Modules();
+            int mi = 0;
+            for (int i = 0; i < modules.Length; i++) if (modules[i] == t.Module) mi = i;
+            string[] moduleLabels = new string[modules.Length];
+            for (int i = 0; i < modules.Length; i++) moduleLabels[i] = ModuleLabel(modules[i]);
+            box.Children.Add(Row(Strings.T("reactor.target"), Segmented(moduleLabels, mi, delegate(int i)
+            {
+                System.Collections.Generic.List<ReactorTarget> props = ReactorCatalog.ForModule(modules[i]);
+                ReactorTarget first = props[0];
+                r.Target = first.Id;
+                r.Amount = first.DefaultAmount;
+                r.Min = first.Min;
+                r.Max = first.Max;
+                _cfg.Save();
+                RebuildAll();
+            })));
+
+            System.Collections.Generic.List<ReactorTarget> group = ReactorCatalog.ForModule(t.Module);
+            string[] propLabels = new string[group.Count];
+            int pi = 0;
+            for (int i = 0; i < group.Count; i++)
+            {
+                propLabels[i] = Strings.T("reactor.prop." + group[i].Property);
+                if (group[i].Id == t.Id) pi = i;
+            }
+            box.Children.Add(Row(Strings.T("reactor.prop"), Segmented(propLabels, pi, delegate(int i)
+            {
+                ReactorTarget pick = group[i];
+                r.Target = pick.Id;
+                r.Amount = pick.DefaultAmount;
+                r.Min = pick.Min;
+                r.Max = pick.Max;
+                _cfg.Save();
+                RebuildAll();
+            })));
+
+            box.Children.Add(Row(Strings.T("reactor.mode"), Segmented(
+                new string[] { Strings.T("reactor.mode.add"), Strings.T("reactor.mode.scale") },
+                r.Mode == "scale" ? 1 : 0,
+                delegate(int i)
+                {
+                    r.Mode = i == 1 ? "scale" : "add";
+                    _cfg.Save();
+                    RebuildAll();
+                })));
+            box.Children.Add(Row(Strings.T("reactor.invert"), Toggle(r.Invert, delegate(bool v)
+            {
+                r.Invert = v;
+                _cfg.Save();
+            })));
+
+            box.Children.Add(ReactorSlider(Strings.T("reactor.amount"), t.AmountMin, t.AmountMax,
+                r.Amount, t.AmountStep, delegate(double v) { return AmountText(t, v); },
+                delegate(double v) { r.Amount = v; refresh(); }, save));
+
+            box.Children.Add(Row(Strings.T("reactor.min"), Stepper(r.Min, t.Min, t.Max, t.MinStep, "0.00",
+                delegate(double v) { r.Min = v; _cfg.Save(); })));
+            box.Children.Add(Row(Strings.T("reactor.max"), Stepper(r.Max, t.Min, t.Max, t.MinStep, "0.00",
+                delegate(double v) { r.Max = v; _cfg.Save(); })));
+
+            box.Children.Add(ReactorSlider(Strings.T("lbl.bassattack"), 0.002, 0.060, r.Attack, 0.002,
+                delegate(double v) { return Num(Math.Round(v * 1000.0), "0") + " ms"; },
+                delegate(double v) { r.Attack = v; }, save));
+            box.Children.Add(ReactorSlider(Strings.T("lbl.bassrelease"), 0.030, 0.500, r.Release, 0.005,
+                delegate(double v) { return Num(Math.Round(v * 1000.0), "0") + " ms"; },
+                delegate(double v) { r.Release = v; }, save));
+            box.Children.Add(ReactorSlider(Strings.T("lbl.bassfreq"), 1.0, 6.0, r.Freq, 0.1,
+                delegate(double v) { return Num(v, "0.0") + " Hz"; },
+                delegate(double v) { r.Freq = v; }, save));
+            box.Children.Add(ReactorSlider(Strings.T("lbl.basszeta"), 0.2, 1.5, r.Zeta, 0.05,
+                delegate(double v) { return Num(v, "0.00"); },
+                delegate(double v) { r.Zeta = v; }, save));
+
+            var track = new Border();
+            track.Width = 180;
+            track.Height = 4;
+            track.CornerRadius = new CornerRadius(2);
+            track.Background = new SolidColorBrush(Color.FromArgb(40, 224, 226, 230));
+            var fill = new Border();
+            fill.Width = 2;
+            fill.Height = 4;
+            fill.CornerRadius = new CornerRadius(2);
+            fill.HorizontalAlignment = HorizontalAlignment.Left;
+            fill.Background = new SolidColorBrush(_kit.Solid);
+            var meter = new Grid();
+            meter.Width = 180;
+            meter.Height = 4;
+            meter.Children.Add(track);
+            meter.Children.Add(fill);
+            BoxRow(box, Strings.T("reactor.meter"), meter);
+            MeterRow mr = new MeterRow();
+            mr.R = r;
+            mr.Fill = fill;
+            mr.Width = 180;
+            _meterRows.Add(mr);
+            return box;
+        }
+
+        void BoxRow(StackPanel box, string label, UIElement control)
+        {
+            box.Children.Add(Row(label, control));
+        }
+
+        UIElement ReactorSlider(string label, double min, double max, double value, double step,
+                                Func<double, string> show, Action<double> apply, Action commit)
         {
             TextBlock readout = Label(show(value), 11, TextDim, FontWeights.Normal);
             readout.Width = 64;
@@ -321,15 +485,11 @@ namespace Amc
                 double v = Math.Round(raw / step) * step;
                 if (v < min) v = min;
                 if (v > max) v = max;
-                v = Math.Round(v, 3);
+                v = Math.Round(v, 4);
                 changedValue = true;
-                touched();
                 apply(v);
                 readout.Text = show(v);
             });
-            // Save on release only: dragging fires on every move and config.ini is written whole.
-            // A click that does not move the knob is not an edit, so it must not flip the preset
-            // to custom either.
             slider.MouseLeftButtonUp += delegate
             {
                 if (!changedValue) return;
@@ -340,35 +500,7 @@ namespace Amc
             var line = new StackPanel { Orientation = Orientation.Horizontal };
             line.Children.Add(slider);
             line.Children.Add(readout);
-            return Row(Strings.T(labelKey), line);
-        }
-
-        /// <summary>Presets 1/2 overwrite the engine; copy the result into the config so the sliders agree.</summary>
-        void ApplyBassPreset(int idx)
-        {
-            BassReactor.ApplyPreset(idx);
-            if (idx == 0)
-            {
-                _cfg.BassReact = false;
-                _cfg.BassPreset = 0;
-            }
-            else
-            {
-                _cfg.BassReact = true;
-                BassReactor.Enabled = true;
-                if (idx == 1 || idx == 2)
-                {
-                    _cfg.BassGain = BassReactor.Gain;
-                    _cfg.BassAttack = BassReactor.Attack;
-                    _cfg.BassRelease = BassReactor.Release;
-                    _cfg.BassFreq = BassReactor.Freq;
-                    _cfg.BassZeta = BassReactor.Zeta;
-                    _cfg.BassOffset = BassReactor.MaxTravel;
-                    _cfg.BassScale = BassReactor.CoverScaleMax;
-                }
-                _cfg.BassPreset = idx;
-            }
-            LyricsService.Log("bass preset " + idx);
+            return Row(label, line);
         }
 
         /// <summary>歌名: size, alignment, colour, and whether the artist shares its line.</summary>
