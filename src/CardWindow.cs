@@ -2557,6 +2557,23 @@ namespace Amc
 
             string log = Environment.GetEnvironmentVariable("AMC_REACTOR_LOG");
             if (log == null) log = Environment.GetEnvironmentVariable("AMC_BASS_LOG");
+            string bandLog = Environment.GetEnvironmentVariable("AMC_BAND_LOG");
+            if (bandLog == "1" && ((int)(now * 2.0) != (int)((now - dt) * 2.0)) && _cfg.Reactors != null)
+            {
+                double binHz = AudioSpectrum.BinHz;
+                for (int i = 0; i < _cfg.Reactors.Count; i++)
+                {
+                    Reactor r = _cfg.Reactors[i];
+                    LyricsService.Log("band i=" + i
+                        + " src=" + r.Source
+                        + " lo=" + r.LastLo.ToString("0.##", CultureInfo.InvariantCulture)
+                        + " hi=" + r.LastHi.ToString("0.##", CultureInfo.InvariantCulture)
+                        + " bin=" + binHz.ToString("0.##", CultureInfo.InvariantCulture)
+                        + " rms=" + r.LastRms.ToString("0.00000", CultureInfo.InvariantCulture)
+                        + " lvl=" + r.LastLevel.ToString("0.00", CultureInfo.InvariantCulture));
+                }
+            }
+
             if (log == "1" && ((int)(now * 10.0) != (int)((now - dt) * 10.0)))
             {
                 int rows = _cfg.Reactors == null ? 0 : _cfg.Reactors.Count;

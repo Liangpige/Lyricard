@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // AudioSpectrum.cs
 //
 /// Real frequency bands for the "音乐律动条" module (phase B).
@@ -408,6 +408,89 @@ namespace Amc
             // bins while a pure tone sits in one, and averaging would make the tone look quiet.
             // The bin count is fixed here, so the scale stays comparable between calls.
             return 10.0 * Math.Log10(sum + 1e-12);
+        }
+
+        // One FFT per rendered frame, shared by every reactor row. The cache is keyed by
+        // Environment.TickCount, so a frame of ten rows still does one transform.
+        static float[] _frameMag;
+        static int _frameHalf;
+        static int _frameSr;
+        static int _frameTick = -1;
+
+        /// <summary>Frequency width of one FFT bin at the current device rate.</summary>
+        public static double BinHz
+        {
+            get { lock (_lock) { return (double)_sampleRate / FFTSize; } }
+        }
+
+        static float[] FrameMagnitudes(out int half, out int sr)
+        {
+            int now = Environment.TickCount;
+            float[] mono;
+            lock (_lock)
+            {
+                if (_frameMag != null && _frameTick == now)
+                {
+                    half = _frameHalf;
+                    sr = _frameSr;
+                    return _frameMag;
+                }
+                if (_ringTotal < FFTSize || (now - _lastWriteTick) > 500)
+                {
+                    half = 0;
+                    sr = _sampleRate;
+                    return null;
+                }
+                mono = new float[FFTSize];
+                int n = RingSize;
+                int start = (_ringWrite - FFTSize + n) % n;
+                for (int i = 0; i < FFTSize; i++) mono[i] = _ring[(start + i) % n];
+                sr = _sampleRate;
+            }
+            float[] mag = Magnitudes(mono, out half);
+            lock (_lock)
+            {
+                _frameMag = mag;
+                _frameHalf = half;
+                _frameSr = sr;
+                _frameTick = now;
+            }
+            return mag;
+        }
+
+        /// <summary>
+        /// RMS of the FFT bins covering <paramref name="loHz"/>..<paramref name="hiHz"/>. This is the
+        /// custom-band source: the caller sees a linear amplitude (full-scale sine at one bin is
+        /// about 1.0 / sqrt(binCount)), which the reactor converts to a perceptual level. Bin edges
+        /// are clamped to [1, half-1] so asking for 0 Hz or above Nyquist cannot throw.
+        /// </summary>
+        public static double BandRms(double loHz, double hiHz, out bool ok)
+        {
+            ok = false;
+            int half, sr;
+            float[] mag = FrameMagnitudes(out half, out sr);
+            if (mag == null || half <= 1) return 0.0;
+
+            double nyquist = sr * 0.5;
+            if (loHz < 20.0) loHz = 20.0;
+            if (hiHz > nyquist) hiHz = nyquist;
+            if (hiHz <= loHz + 1.0) return 0.0;
+
+            double perBin = (double)sr / FFTSize;
+            int i0 = (int)Math.Floor(loHz / perBin);
+            int i1 = (int)Math.Ceiling(hiHz / perBin);
+            if (i0 < 1) i0 = 1;
+            if (i1 >= half) i1 = half - 1;
+            if (i1 < i0) return 0.0;
+
+            double sum = 0.0;
+            for (int i = i0; i <= i1; i++)
+            {
+                double m = mag[i];
+                sum += m * m;
+            }
+            ok = true;
+            return Math.Sqrt(sum / (i1 - i0 + 1));
         }
 
         /// <summary>

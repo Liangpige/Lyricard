@@ -122,14 +122,25 @@ envelope; `dt` is clamped to 1/30 s so a stalled frame cannot kick the explicit-
 
 ### Bands
 
-- **低频 20–150 Hz** — time domain (`AudioSpectrum.BassEnergy`, 512-sample ring, 2x one-pole HP 20 Hz
-  + 2x LP 150 Hz). The 1024-point FFT resolves 47 Hz per bin, i.e. three bins for this whole band.
-- **中频 150 Hz–2 kHz** — FFT (`AudioSpectrum.BandDb`), mapped `((dB + 50) / 35)` then `pow(.85)`,
-  clamped to 0..1.1. This is the vocal/presence band, used for lyric breathing.
-- **高频 4–16 kHz** — FFT (`AudioSpectrum.BandDb`), mapped `((dB + 55) / 35)` then `pow(.85)`,
-  clamped to 0..1.1. It stops at 16 kHz on purpose: near Nyquist the device rolls off and the
-  band would read as silence. High energy is much quieter than bass in normal music — raise the
-  row's Amount or use "scale" if you need a visible reaction.
+Bands are now plain frequency ranges over the same 1024-point FFT (46.9 Hz/bin at 48 kHz), so a
+custom range and a preset behave identically:
+
+    perBin = sampleRate / FFTSize
+    i0     = clamp(floor(startHz / perBin), 1, half - 1)
+    i1     = clamp(ceil(endHz / perBin),   i0, half - 1)
+    rms    = sqrt(sum(mag[i0..i1]^2) / (i1 - i0 + 1))
+    level  = pow(clamp((20*log10(rms) + 50) / 40, 0, 1.1), 0.85)
+
+`AudioSpectrum.BandRms` returns that linear RMS and caches one magnitude array per audio frame
+(`BandRms` for the four preset rows plus any number of custom rows costs one FFT). A silent or
+stale ring returns `ok=false`; the caller treats it as 0. The low preset is no longer a
+time-domain filter — at 3 bins the FFT is coarse, but it is stable enough for a kick and keeps
+every band on one code path.
+
+- **全频段 20 Hz–16 kHz**, **低频 20–150**, **中频 150 Hz–2 kHz**, **高频 4–16 kHz**; custom
+  rows store `StartFreq` / `EndFreq` and clamp to 20..16000 with end >= start + 5 Hz.
+- The 20 Hz floor avoids DC/rumble; 16 kHz cap avoids the device rolloff near Nyquist.
+- High energy is much quieter than bass in normal music — raise the row's Amount or use "scale".
 
 ### Targets
 
@@ -157,7 +168,9 @@ its background (origin 0.5) so the row labelled "卡片" is not secretly moving 
 Rows live in `config.ini` as flat keys, like the preset capsules:
 
     ReactorCount=2
-    Reactor0.Source=low
+    Reactor0.Source=custom
+    Reactor0.StartFreq=80
+    Reactor0.EndFreq=600
     Reactor0.Target=card/offset
     Reactor0.Mode=add
     Reactor0.Base=0
@@ -173,7 +186,9 @@ Rows live in `config.ini` as flat keys, like the preset capsules:
 Look presets no longer carry the matrix: 律动 has its own capsules, stored as
 `MotionPresetCount=N` and `MotionPresetN=名字|pairs` (the same flat pairs, joined by `;`).
 `Config.ClampAll()` validates target/source/mode, clamps Base to the target's resting range,
-Amount to 0..maximum, attack/release to 0.002–0.5 s, freq to 0.5–8 Hz, zeta to 0.1–2.
+Amount to 0..maximum, attack/release to 0.002–0.5 s, freq to 0.5–8 Hz, zeta to 0.1–2. Sources are
+`full | low | mid | high | custom`; preset rows force their canonical range on load, custom rows
+keep 20..16000 with at least 5 Hz between the edges.
 
 A config with no `Reactor*` key is migrated once in `Config.Load`: the legacy
 `BassReact/BassGain/BassAttack/BassRelease/BassFreq/BassZeta/BassOffset/BassScale` become two rows —
@@ -191,6 +206,10 @@ The migrated rows are written back immediately, so the next launch starts from `
 - Header shows `低频 → 卡片`, property + amount + angle/mode; click the title to expand.
 - Three folds per row: 触发规则 (band/module/property/mode), 物理手感 (Q弹/平滑/硬切 + attack,
   release, stiffness, zeta), 幅度范围 (Base, Amount, Invert + meter).
+- 频段预设 is a five-pill group (全频段 / 低频 / 中频 / 高频 / 自定义). Choosing 自定义 reveals
+  log-scaled 起始频率 / 结束频率 sliders (20 Hz–16 kHz) and a 264x46 static log grid with the
+  selected range painted as a translucent blue band; dragging one edge past the other carries the
+  far edge so the band keeps its width instead of collapsing to 5 Hz.
 - 新增律动器 creates a `cover/offset` row (max 12); `×` deletes; the header switch toggles `On`.
 - 作用模块 (card/cover/lyrics/progress) and 属性 filter each other; changing either resets
   Base/Amount/Invert to that target's defaults. Picking 自由位移 reveals a 0–360° slider with

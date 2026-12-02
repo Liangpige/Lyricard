@@ -143,7 +143,15 @@ namespace Amc
             Both("reactor.empty", "还没有律动器。点下面按钮加一条，或把旧的低音震动迁移过来。",
                 "No reactors yet. Add one below, or migrate the old bass shake.");
             Both("reactor.max", "最多 12 条连接。", "Up to 12 connections.");
-            Both("reactor.source", "频段", "Band");
+            Both("reactor.source", "频段预设", "Band preset");
+            Both("reactor.band.full", "全频段", "Full");
+            Both("reactor.band.low", "低频", "Low");
+            Both("reactor.band.mid", "中频", "Mid");
+            Both("reactor.band.high", "高频", "High");
+            Both("reactor.band.custom", "自定义", "Custom");
+            Both("reactor.startFreq", "起始频率", "Start");
+            Both("reactor.endFreq", "结束频率", "End");
+            Both("reactor.bandHint", "自定义频段按 FFT 频点取 RMS 能量；拖动时会自动保持至少 5 Hz 间隔。", "Custom bands use the RMS energy of the FFT bins in range; a 5 Hz gap is kept automatically.");
             Both("reactor.low", "低频", "Low");
             Both("reactor.high", "高频", "High");
             Both("reactor.target", "作用模块", "Module");
@@ -172,8 +180,8 @@ namespace Amc
             Both("nav.motion", "律动", "Motion");
             Both("motion.caption", "律动矩阵", "Motion matrix");
             Both("motion.hint",
-                "每个律动器挑一个频段、一个模块属性。低频 20–150 Hz、中频 150 Hz–2 kHz、高频 4–16 kHz。调完松手就写入 config.ini。",
-                "Each reactor picks one band and one module property. Low 20-150 Hz, mid 150 Hz-2 kHz, high 4-16 kHz. Changes are saved when you let go.");
+                "每个律动器挑一个频段、一个模块属性。预设是低频 20–150 Hz、中频 150 Hz–2 kHz、高频 4–16 kHz、全频段 20 Hz–16 kHz，也可以自己填起止频率。调完松手就写入 config.ini。",
+                "Each reactor picks a band and a module property. Presets: low 20-150 Hz, mid 150 Hz-2 kHz, high 4-16 kHz, full 20 Hz-16 kHz, or a custom range. Changes save when you let go.");
             Both("motion.test", "测试一下", "Test");
             Both("motion.testHint", "不用放歌，也能看到这一下", "Works without music");
             Both("motion.add", "新增律动器", "Add reactor");

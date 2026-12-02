@@ -767,6 +767,8 @@ namespace Amc
             {
                 Reactor r = Reactors[i];
                 l.Add("Reactor" + i + ".Source=" + r.Source);
+                l.Add("Reactor" + i + ".StartFreq=" + r.StartFreq.ToString("0.#", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".EndFreq=" + r.EndFreq.ToString("0.#", CultureInfo.InvariantCulture));
                 l.Add("Reactor" + i + ".Target=" + r.Target);
                 l.Add("Reactor" + i + ".Mode=" + r.Mode);
                 l.Add("Reactor" + i + ".Base=" + r.Base.ToString("0.####", CultureInfo.InvariantCulture));
@@ -851,9 +853,25 @@ namespace Amc
             switch (f)
             {
                 case "Source":
-                    r.Source = string.Equals(v, "high", StringComparison.OrdinalIgnoreCase) ? "high" :
-                               (string.Equals(v, "mid", StringComparison.OrdinalIgnoreCase) ? "mid" : "low");
+                {
+                    r.Source = ReactorBands.KeyOf((v == null ? "" : v.Trim().ToLowerInvariant()));
+                    double lo, hi;
+                    if (r.Source == "custom")
+                    {
+                        // A row that only says custom gets the old mid band as a starting point;
+                        // the StartFreq/EndFreq lines that follow override it.
+                        if (r.StartFreq < 20.0 || r.EndFreq <= r.StartFreq) { r.StartFreq = 100.0; r.EndFreq = 2000.0; }
+                    }
+                    else
+                    {
+                        ReactorBands.Range(r.Source, out lo, out hi);
+                        r.StartFreq = lo;
+                        r.EndFreq = hi;
+                    }
                     break;
+                }
+                case "StartFreq": if (ParseD(v, out d)) r.StartFreq = d; break;
+                case "EndFreq": if (ParseD(v, out d)) r.EndFreq = d; break;
                 case "Target":
                 {
                     bool legacyX = v.EndsWith("/offsetX", StringComparison.OrdinalIgnoreCase);
@@ -966,7 +984,21 @@ namespace Amc
                 r.Target = ReactorCatalog.NormalizeId(r.Target);
                 if (!ReactorCatalog.Exists(r.Target)) r.Target = "card/offset";
                 ReactorTarget t = ReactorCatalog.Get(r.Target);
-                if (r.Source != "high" && r.Source != "mid") r.Source = "low";
+                r.Source = ReactorBands.KeyOf(r.Source);
+                double bandLo, bandHi;
+                if (r.Source == "custom")
+                {
+                    r.StartFreq = Clamp(r.StartFreq, 20.0, 16000.0);
+                    r.EndFreq = Clamp(r.EndFreq, 20.0, 16000.0);
+                    if (r.EndFreq < r.StartFreq + 5.0) r.EndFreq = r.StartFreq + 5.0;
+                    if (r.EndFreq > 16000.0) { r.EndFreq = 16000.0; r.StartFreq = r.EndFreq - 5.0; }
+                }
+                else
+                {
+                    ReactorBands.Range(r.Source, out bandLo, out bandHi);
+                    r.StartFreq = bandLo;
+                    r.EndFreq = bandHi;
+                }
                 if (r.Mode != "scale" && r.Mode != "add") r.Mode = "add";
                 if (r.Mode == "scale" && !t.Scalable) r.Mode = "add";
                 if (!r.HasBase) { r.Base = t.Base; r.HasBase = true; }

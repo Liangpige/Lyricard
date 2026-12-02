@@ -25,7 +25,9 @@ namespace Amc
     /// <summary>One row of the modulation matrix. Mutable on purpose; the UI edits it live.</summary>
     public class Reactor
     {
-        public string Source = "low";             // low | mid | high
+        public string Source = "low";             // full | low | mid | high | custom
+        public double StartFreq = 20.0;            // custom band, Hz
+        public double EndFreq = 150.0;             // custom band, Hz
         public string Target = "cover/offset";   // see ReactorCatalog
         public string Mode = "add";               // add | scale (scale only on scalable targets)
         public double Base;                       // resting value: 0 for offsets, 1 for scale/opacity
@@ -46,6 +48,8 @@ namespace Amc
         public bool HasBase;                      // a Base key was present (else take the target's)
         public bool HasAngle;                     // an Angle key was present (else 90 for free offsets)
         internal double X, V, Env, Level;
+        // Numbers from the last analysis frame, for the AMC_BAND_LOG trace.
+        public double LastRms, LastLevel, LastLo, LastHi;
 
         public void Reset()
         {
@@ -66,6 +70,10 @@ namespace Amc
             r.Angle = t.Property == "offset" ? 90.0 : 0.0;
             r.HasAngle = true;
             r.Amount = t.DefaultAmount;
+            double lo, hi;
+            ReactorBands.Range(r.Source, out lo, out hi);
+            r.StartFreq = lo;
+            r.EndFreq = hi;
             r.SecTrigger = true;
             return r;
         }
@@ -107,6 +115,32 @@ namespace Amc
             if (X > 1.4) { X = 1.4; V = 0.0; }
             if (X < -0.6) { X = -0.6; V = 0.0; }
             Level = Env;
+        }
+    }
+
+    /// <summary>Built-in band presets. A custom row uses its own StartFreq/EndFreq.</summary>
+    public static class ReactorBands
+    {
+        public const double FullLow = 20.0, FullHigh = 16000.0;
+        public const double LowLow = 20.0, LowHigh = 150.0;
+        public const double MidLow = 150.0, MidHigh = 2000.0;
+        public const double HighLow = 4000.0, HighHigh = 16000.0;
+
+        public static readonly string[] Keys = { "full", "low", "mid", "high", "custom" };
+
+        public static void Range(string band, out double lo, out double hi)
+        {
+            if (band == "full") { lo = FullLow; hi = FullHigh; }
+            else if (band == "mid") { lo = MidLow; hi = MidHigh; }
+            else if (band == "high") { lo = HighLow; hi = HighHigh; }
+            else if (band == "custom") { lo = 100.0; hi = 2000.0; }
+            else { lo = LowLow; hi = LowHigh; }
+        }
+
+        public static string KeyOf(string band)
+        {
+            for (int i = 0; i < Keys.Length; i++) if (Keys[i] == band) return band;
+            return "low";
         }
     }
 
@@ -167,51 +201,51 @@ namespace Amc
             AudioSpectrum.Start();
 
             bool ok;
-            double low = AudioSpectrum.BassEnergy(out ok);
-            if (!ok || low < 0.0) low = 0.0;
-            low = Math.Pow(Math.Min(1.10, low / 0.55), 0.85);
-
-            double mid = MidBand();
-            double high = HighBand();
-            LastLow = low;
-            LastMid = mid;
-            LastHigh = high;
+            double lowRms = AudioSpectrum.BandRms(ReactorBands.LowLow, ReactorBands.LowHigh, out ok);
+            double midRms = AudioSpectrum.BandRms(ReactorBands.MidLow, ReactorBands.MidHigh, out ok);
+            double highRms = AudioSpectrum.BandRms(ReactorBands.HighLow, ReactorBands.HighHigh, out ok);
+            double fullRms = AudioSpectrum.BandRms(ReactorBands.FullLow, ReactorBands.FullHigh, out ok);
+            LastLow = Level(lowRms);
+            LastMid = Level(midRms);
+            LastHigh = Level(highRms);
 
             for (int i = 0; i < rows.Count; i++)
             {
                 Reactor r = rows[i];
-                double band = r.Source == "high" ? high : (r.Source == "mid" ? mid : low);
+                double lo, hi, rms;
+                ReactorBands.Range(r.Source, out lo, out hi);
+                if (r.Source == "custom")
+                {
+                    lo = r.StartFreq < 20.0 ? 20.0 : r.StartFreq;
+                    hi = r.EndFreq > 16000.0 ? 16000.0 : r.EndFreq;
+                    if (hi < lo + 5.0) hi = lo + 5.0;
+                    rms = AudioSpectrum.BandRms(lo, hi, out ok);
+                }
+                else if (r.Source == "full") rms = fullRms;
+                else if (r.Source == "high") rms = highRms;
+                else if (r.Source == "mid") rms = midRms;
+                else rms = lowRms;
+
+                double lvl = Level(rms);
+                r.LastRms = rms;
+                r.LastLevel = lvl;
+                r.LastLo = lo;
+                r.LastHi = hi;
+                double band = lvl;
                 if (test > band) band = test;
                 r.Step(dt, band);
             }
         }
 
         /// <summary>
-        /// 150 Hz - 2 kHz as a 0..1 level. The FFT bin is 47 Hz at 48 kHz, so this band still
-        /// has ~39 bins; the energy sum is hotter than a single bin, hence its own dB window.
+        /// Linear bin RMS to a 0..1 perceptual level. A full-scale tone in a narrow band reads
+        /// about -5 dB (0.58 at one bin), a normal mix around -35 dB, silence below -70 dB.
         /// </summary>
-        static double MidBand()
+        static double Level(double rms)
         {
-            bool ok;
-            double db = AudioSpectrum.BandDb(150.0, 2000.0, out ok);
-            if (!ok || db < -75.0) return 0.0;
-            double lvl = (db + 50.0) / 35.0;
-            if (lvl < 0.0) lvl = 0.0;
-            if (lvl > 1.1) lvl = 1.1;
-            return Math.Pow(lvl, 0.85);
-        }
-
-        /// <summary>
-        /// 4-16 kHz as a 0..1 level. The sum of many FFT bins is much hotter than a single band,
-        /// so the dB window is calibrated rather than the linear average: a normal mix sits near
-        /// -45 dB, a cymbal-heavy passage around -25 dB.
-        /// </summary>
-        static double HighBand()
-        {
-            bool ok;
-            double db = AudioSpectrum.BandDb(4000.0, 16000.0, out ok);
-            if (!ok || db < -70.0) return 0.0;
-            double lvl = (db + 55.0) / 35.0;      // -55 dB .. -20 dB -> 0..1
+            if (rms <= 1e-7) return 0.0;
+            double db = 20.0 * Math.Log10(rms);
+            double lvl = (db + 50.0) / 40.0;
             if (lvl < 0.0) lvl = 0.0;
             if (lvl > 1.1) lvl = 1.1;
             return Math.Pow(lvl, 0.85);
