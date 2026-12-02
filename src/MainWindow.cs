@@ -1937,7 +1937,28 @@ namespace Amc
             var unRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 4) };
             unRow.Children.Add(Pill(Strings.T("about.uninstall"), delegate { Uninstall.Run(true, true); }, false));
             box.Children.Add(unRow);
+
+            // Last card on the page: the one thing a user should see before filing a complaint.
+            box.Children.Add(Section(Strings.T("sec.feedback")));
+            box.Children.Add(Body(Strings.T("page.about.feedback"), 11.5));
+            var fbRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 4) };
+            fbRow.Children.Add(Pill(Strings.T("about.github"), delegate { OpenProjectIssues(); }, true));
+            box.Children.Add(fbRow);
             return box;
+        }
+
+        static void OpenProjectIssues()
+        {
+            try
+            {
+                var psi = new ProcessStartInfo("https://github.com/Liangpige/Lyricard/issues");
+                psi.UseShellExecute = true;
+                Process.Start(psi);
+            }
+            catch (Exception ex)
+            {
+                LyricsService.Log("open issues failed: " + ex.Message);
+            }
         }
 
         /// <summary>Minimise / close glyph drawn as strokes, matching the card's flat style.</summary>
