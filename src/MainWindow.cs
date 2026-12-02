@@ -1944,6 +1944,16 @@ namespace Amc
             var fbRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 4) };
             fbRow.Children.Add(Pill(Strings.T("about.github"), delegate { OpenProjectIssues(); }, true));
             box.Children.Add(fbRow);
+
+            box.Children.Add(Section(Strings.T("sec.roast")));
+            box.Children.Add(Body(Strings.T("page.about.roast"), 11.5));
+            var roastRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 4) };
+            roastRow.Children.Add(Pill(Strings.T("about.roast"), delegate
+            {
+                MessageBox.Show(this, Strings.T("about.roastWait"), Strings.T("sec.roast"),
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+            }, true));
+            box.Children.Add(roastRow);
             return box;
         }
 
