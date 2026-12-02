@@ -17,7 +17,25 @@ namespace Amc
     /// <summary>Bass energy to a spring-damped vertical offset, in DIP.</summary>
     public static class BassReactor
     {
-        public static bool Enabled;
+        static bool _enabled;
+
+        /// <summary>
+        /// Turning the shake on also starts the loopback capture: the reactor reads the same ring
+        /// the spectrum bars use, and when neither the bars nor the audio probe are running nothing
+        /// else calls <see cref="AudioSpectrum.Start"/> -- the ring stays empty and the card never
+        /// moves even though the switch says it should. <see cref="AudioSpectrum.Start"/> is a no-op
+        /// once the capture thread exists.
+        /// </summary>
+        public static bool Enabled
+        {
+            get { return _enabled; }
+            set
+            {
+                _enabled = value;
+                if (value) AudioSpectrum.Start();
+            }
+        }
+
         public static double Gain = 1.0;          // user sensitivity, 0.1 .. 5.0
 
         // The spring is described the way a person can feel it -- frequency and damping ratio --

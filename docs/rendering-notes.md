@@ -125,9 +125,18 @@ K/C outside what the integrator handles at 60 fps.
 so 20-150 Hz is three bins out of a 21 ms window. Two cascaded one-pole high-passes at 20 Hz and
 two low-passes at 150 Hz give a usable envelope for a few microseconds.
 
-The offset is rounded to whole device pixels before it is applied: a half-pixel slide makes WPF
-re-rasterise the text and the line goes soft for no reason. Only the translation and the cover
-scale live here; text never scales (see the LayoutTransform note above).
+The offset is applied **sub-pixel**. It used to be rounded to `1/DpiScale()` steps, but the card is
+itself scaled by `Scale` (0.73 by default), so those steps are 0.73 device px -- neither a pixel
+grid nor smooth: at the soft preset the offset held for two or three frames and then jumped, which
+reads as stuttering. Text is rasterised at the shifted position while the spring moves and settles
+crisp again when it stops; that is the only way to get continuous motion in WPF, because whole-pixel
+offsets always read as stepping. `dt` is clamped to 1/30 s so a stalled frame cannot kick the
+explicit-Euler spring.
+
+`BassReactor.Enabled` itself calls `AudioSpectrum.Start()`. The reactor reads the same loopback ring
+as the spectrum bars; when neither the bars nor the audio probe had started capture, the ring stayed
+empty and the switch appeared to do nothing. Only the translation and the cover scale live here;
+text never scales (see the LayoutTransform note above).
 
 Cost, measured on this machine: 7.8 % of one core at 60 fps versus 7.8 % with the feature off
 (15.6 % vs 7.8 %) - i.e. the shake itself is about 7.8 points, mostly the layered window

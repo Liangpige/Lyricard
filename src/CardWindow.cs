@@ -2497,8 +2497,11 @@ namespace Amc
 
         /// <summary>
         /// Frame-clock driver for the bass shake. Capped at ~60 fps: a 144 Hz panel fires this 144
-        /// times a second and the effect cannot use that; the offset is also rounded to whole device
-        /// pixels, because a half-pixel slide re-rasterises the text and looks soft for no reason.
+        /// times a second and the effect cannot use that. The offset stays sub-pixel on purpose --
+        /// the card is itself scaled by <c>Scale</c> (0.73 by default), so rounding to whole DIPs
+        /// is neither a device pixel nor smooth: it holds the offset for two or three frames and
+        /// then jumps, which reads as "stuttering". Text is rasterised at the shifted position while
+        /// the spring moves and settles crisp again when it stops.
         /// </summary>
         void OnBassFrame(object sender, EventArgs e)
         {
@@ -2516,10 +2519,12 @@ namespace Amc
             double dt = now - _bassLast;
             if (dt < 1.0 / 61.0) return;
             _bassLast = now;
+            // A stalled frame must not hand the explicit-Euler spring a huge step: at 6 Hz the
+            // stiffness is ~1421 and dt above ~1/30 s kicks the card instead of shaking it.
+            if (dt > 1.0 / 30.0) dt = 1.0 / 30.0;
 
             BassReactor.Step(dt);
-            double px = 1.0 / DpiScale();
-            double target = Math.Round(BassReactor.Offset / px) * px;
+            double target = BassReactor.Offset;
             _bassShift.Y = target;
             if (Environment.GetEnvironmentVariable("AMC_BASS_LOG") == "1" &&
                 ((int)(now * 10.0) != (int)((now - dt) * 10.0)))
