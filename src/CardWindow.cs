@@ -65,6 +65,13 @@ namespace Amc
         TranslateTransform _reactorLyricShift;
         TranslateTransform _reactorBarShift;
         ScaleTransform _reactorBarScale;
+        RotateTransform _reactorBarRotate;
+        TranslateTransform _reactorTitleShift;
+        TranslateTransform _reactorArtistShift;
+        TranslateTransform _reactorControlsShift;
+        TranslateTransform _reactorBarsShift;
+        ScaleTransform _reactorBarsScale;
+        RotateTransform _reactorBarsRotate;
         ReactorTargets _reactorTargets;
         bool _bassHooked;
         readonly System.Diagnostics.Stopwatch _bassClock = new System.Diagnostics.Stopwatch();
@@ -1178,6 +1185,8 @@ namespace Amc
             // --- title + artist on one line: title bold, artist dimmer and smaller ---
             var titleHost = new Grid { ClipToBounds = true };
             _hostTitle = titleHost;
+            _reactorTitleShift = new TranslateTransform(0, 0);
+            titleHost.RenderTransform = _reactorTitleShift;
             _title = new TextBlock
             {
                 FontSize = 15.5,
@@ -1218,6 +1227,8 @@ namespace Amc
             // laid out with real coordinates yet never painted.
             root.Children.Add(_artist);
             _hostArtist = _artist;
+            _reactorArtistShift = new TranslateTransform(0, 0);
+            _artist.RenderTransform = _reactorArtistShift;
 
             // --- lyrics ---
             var lyricHost = new Grid { ClipToBounds = true };
@@ -1271,9 +1282,11 @@ namespace Amc
             barGrid.MouseLeftButtonDown += OnBarClick;
             _reactorBarShift = new TranslateTransform(0, 0);
             _reactorBarScale = new ScaleTransform(1, 1);
+            _reactorBarRotate = new RotateTransform(0);
             var barGroup = new TransformGroup();
             barGroup.Children.Add(_reactorBarShift);
             barGroup.Children.Add(_reactorBarScale);
+            barGroup.Children.Add(_reactorBarRotate);
             barGrid.RenderTransformOrigin = new Point(0.5, 0.5);
             barGrid.RenderTransform = barGroup;
             root.Children.Add(barGrid);
@@ -1290,10 +1303,21 @@ namespace Amc
             bottom.Children.Add(_controls);
             bottom.SizeChanged += delegate { ApplyControlsPos(); };
             _content = bottom;
+            _reactorControlsShift = new TranslateTransform(0, 0);
+            bottom.RenderTransform = _reactorControlsShift;
             root.Children.Add(bottom);
 
             // --- level bars (optional module) ---
             _barsHost = new Canvas { Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+            _reactorBarsShift = new TranslateTransform(0, 0);
+            _reactorBarsScale = new ScaleTransform(1, 1);
+            _reactorBarsRotate = new RotateTransform(0);
+            var barsGroup = new TransformGroup();
+            barsGroup.Children.Add(_reactorBarsShift);
+            barsGroup.Children.Add(_reactorBarsScale);
+            barsGroup.Children.Add(_reactorBarsRotate);
+            _barsHost.RenderTransformOrigin = new Point(0.5, 0.5);
+            _barsHost.RenderTransform = barsGroup;
             root.Children.Add(_barsHost);
 
             // --- cover ---
@@ -1345,7 +1369,11 @@ namespace Amc
                 _bassShift, _reactorCardRotate,
                 _reactorCoverShift, _reactorCoverScale, _reactorCoverRotate,
                 _reactorLyricShift, _hostLyric,
-                _reactorBarShift, _reactorBarScale, _barRow);
+                _reactorBarShift, _reactorBarScale, _reactorBarRotate, _barRow,
+                _reactorTitleShift, _hostTitle,
+                _reactorArtistShift, _hostArtist,
+                _reactorControlsShift, _content,
+                _reactorBarsShift, _reactorBarsScale, _reactorBarsRotate, _barsHost);
 
             // --- interactions ---
             _card.MouseLeftButtonDown += OnCardMouseDown;

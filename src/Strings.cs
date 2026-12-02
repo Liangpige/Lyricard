@@ -160,6 +160,10 @@ namespace Amc
             Both("reactor.mod.cover", "封面", "Cover");
             Both("reactor.mod.lyrics", "歌词", "Lyrics");
             Both("reactor.mod.progress", "进度条", "Progress");
+            Both("reactor.mod.title", "歌名", "Title");
+            Both("reactor.mod.artist", "艺人", "Artist");
+            Both("reactor.mod.controls", "按钮", "Buttons");
+            Both("reactor.mod.bars", "频谱", "Bars");
             Both("reactor.prop.offset", "自由位移", "Free offset");
             Both("reactor.angle", "方向角度", "Direction");
             Both("reactor.angleHint", "0° 向右，90° 向下，180° 向左，270° 向上。", "0° right, 90° down, 180° left, 270° up.");

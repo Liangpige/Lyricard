@@ -60,11 +60,22 @@ namespace Amc
             new ReactorTarget("cover/offset",     "cover",    "offset",   0.0, -40.0,  40.0, 1.0, -48.0,  48.0, 40.0, 0.5,   6.0, false, false, false, "px"),
             new ReactorTarget("cover/scale",      "cover",    "scale",    1.0,   0.5,   1.5, 0.005, 0.30, 2.0,  0.50, 0.005, 0.03, false, true, true, ""),
             new ReactorTarget("cover/rotation",   "cover",    "rotation", 0.0, -15.0,  15.0, 0.5, -30.0,  30.0, 12.0, 0.5,   3.0, false, false, false, "\u00b0"),
+            new ReactorTarget("title/offset",     "title",    "offset",   0.0, -40.0,  40.0, 1.0, -48.0,  48.0, 40.0, 0.5,   4.0, false, false, false, "px"),
+            new ReactorTarget("title/opacity",    "title",    "opacity",  1.0,   0.05,  1.0, 0.01, 0.0,   1.0,  0.60, 0.02,  0.30, true,  true, true, ""),
+            new ReactorTarget("artist/offset",    "artist",   "offset",   0.0, -40.0,  40.0, 1.0, -48.0,  48.0, 40.0, 0.5,   4.0, false, false, false, "px"),
+            new ReactorTarget("artist/opacity",   "artist",   "opacity",  1.0,   0.05,  1.0, 0.01, 0.0,   1.0,  0.60, 0.02,  0.30, true,  true, true, ""),
             new ReactorTarget("lyrics/offset",    "lyrics",   "offset",   0.0, -40.0,  40.0, 1.0, -48.0,  48.0, 40.0, 0.5,   4.0, false, false, false, "px"),
             new ReactorTarget("lyrics/opacity",   "lyrics",   "opacity",  1.0,   0.05,  1.0, 0.01, 0.0,   1.0,  0.60, 0.02,  0.30, true,  true, true, ""),
             new ReactorTarget("progress/offset",  "progress", "offset",   0.0, -40.0,  40.0, 1.0, -48.0,  48.0, 40.0, 0.5,   4.0, false, false, false, "px"),
             new ReactorTarget("progress/scale",   "progress", "scale",    1.0,   0.5,   1.5, 0.005, 0.30, 2.0,  0.50, 0.005, 0.05, false, true, true, ""),
+            new ReactorTarget("progress/rotation", "progress", "rotation", 0.0, -10.0, 10.0, 0.5, -20.0,  20.0,  6.0, 0.5,   1.5, false, false, false, "\u00b0"),
             new ReactorTarget("progress/opacity", "progress", "opacity",  1.0,   0.05,  1.0, 0.01, 0.0,   1.0,  0.60, 0.02,  0.30, true,  true, true, ""),
+            new ReactorTarget("controls/offset",  "controls", "offset",   0.0, -40.0,  40.0, 1.0, -48.0,  48.0, 40.0, 0.5,   4.0, false, false, false, "px"),
+            new ReactorTarget("controls/opacity", "controls", "opacity",  1.0,   0.05,  1.0, 0.01, 0.0,   1.0,  0.60, 0.02,  0.30, true,  true, true, ""),
+            new ReactorTarget("bars/offset",      "bars",     "offset",   0.0, -40.0,  40.0, 1.0, -48.0,  48.0, 40.0, 0.5,   6.0, false, false, false, "px"),
+            new ReactorTarget("bars/scale",       "bars",     "scale",    1.0,   0.5,   1.5, 0.005, 0.30, 2.0,  0.50, 0.005, 0.06, false, true, true, ""),
+            new ReactorTarget("bars/rotation",    "bars",     "rotation", 0.0, -15.0,  15.0, 0.5, -30.0,  30.0, 10.0, 0.5,   2.5, false, false, false, "\u00b0"),
+            new ReactorTarget("bars/opacity",     "bars",     "opacity",  1.0,   0.05,  1.0, 0.01, 0.0,   1.0,  0.60, 0.02,  0.30, true,  true, true, ""),
         };
 
         public static ReactorTarget Get(string id)
@@ -113,7 +124,7 @@ namespace Amc
 
         public static string[] Modules()
         {
-            return new string[] { "card", "cover", "lyrics", "progress" };
+            return new string[] { "card", "cover", "title", "artist", "lyrics", "progress", "controls", "bars" };
         }
 
         /// <summary>The target's neutral value: what the property sits at without any modulation.</summary>
@@ -135,7 +146,11 @@ namespace Amc
         public ReactorTargets(TranslateTransform cardShift, RotateTransform cardRotate,
                               TranslateTransform coverShift, ScaleTransform coverScale, RotateTransform coverRotate,
                               TranslateTransform lyricShift, FrameworkElement lyricHost,
-                              TranslateTransform barShift, ScaleTransform barScale, FrameworkElement barHost)
+                              TranslateTransform barShift, ScaleTransform barScale, RotateTransform barRotate, FrameworkElement barHost,
+                              TranslateTransform titleShift, FrameworkElement titleHost,
+                              TranslateTransform artistShift, FrameworkElement artistHost,
+                              TranslateTransform controlsShift, FrameworkElement controlsHost,
+                              TranslateTransform barsShift, ScaleTransform barsScale, RotateTransform barsRotate, FrameworkElement barsHost)
         {
             if (cardShift != null) BindXY("card/offset", cardShift);
             if (cardRotate != null) BindTo("card/rotation", delegate(double v) { cardRotate.Angle = v; });
@@ -146,7 +161,18 @@ namespace Amc
             if (lyricHost != null) BindTo("lyrics/opacity", delegate(double v) { lyricHost.Opacity = v; });
             if (barShift != null) BindXY("progress/offset", barShift);
             if (barScale != null) BindTo("progress/scale", delegate(double v) { barScale.ScaleX = barScale.ScaleY = v; });
+            if (barRotate != null) BindTo("progress/rotation", delegate(double v) { barRotate.Angle = v; });
             if (barHost != null) BindTo("progress/opacity", delegate(double v) { barHost.Opacity = v; });
+            if (titleShift != null) BindXY("title/offset", titleShift);
+            if (titleHost != null) BindTo("title/opacity", delegate(double v) { titleHost.Opacity = v; });
+            if (artistShift != null) BindXY("artist/offset", artistShift);
+            if (artistHost != null) BindTo("artist/opacity", delegate(double v) { artistHost.Opacity = v; });
+            if (controlsShift != null) BindXY("controls/offset", controlsShift);
+            if (controlsHost != null) BindTo("controls/opacity", delegate(double v) { controlsHost.Opacity = v; });
+            if (barsShift != null) BindXY("bars/offset", barsShift);
+            if (barsScale != null) BindTo("bars/scale", delegate(double v) { barsScale.ScaleX = barsScale.ScaleY = v; });
+            if (barsRotate != null) BindTo("bars/rotation", delegate(double v) { barsRotate.Angle = v; });
+            if (barsHost != null) BindTo("bars/opacity", delegate(double v) { barsHost.Opacity = v; });
         }
 
         void BindTo(string id, Action<double> set)

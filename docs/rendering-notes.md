@@ -173,16 +173,32 @@ every band on one code path.
 | cover/offset | 0 | ±48 px per axis | 6 px |
 | cover/scale | 1 | 0.5–1.5 | 0.03 (3 %) |
 | cover/rotation | 0 | ±15° | 3° |
+| title/offset | 0 | ±48 px per axis | 4 px |
+| title/opacity | 1 | 0.05–1 | 0.30 (invert on) |
+| artist/offset | 0 | ±48 px per axis | 4 px |
+| artist/opacity | 1 | 0.05–1 | 0.30 (invert on) |
 | lyrics/offset | 0 | ±48 px per axis | 4 px |
 | lyrics/opacity | 1 | 0.05–1 | 0.30 (invert on) |
 | progress/offset | 0 | ±48 px per axis | 4 px |
 | progress/scale | 1 | 0.5–1.5 | 0.05 (5 %) |
+| progress/rotation | 0 | ±20° | 1.5° |
 | progress/opacity | 1 | 0.05–1 | 0.30 (invert on) |
+| controls/offset | 0 | ±48 px per axis | 4 px |
+| controls/opacity | 1 | 0.05–1 | 0.30 (invert on) |
+| bars/offset | 0 | ±48 px per axis | 6 px |
+| bars/scale | 1 | 0.5–1.5 | 0.06 (6 %) |
+| bars/rotation | 0 | ±30° | 2.5° |
+| bars/opacity | 1 | 0.05–1 | 0.30 (invert on) |
 
 Free offsets are one option per module, with a per-row `Angle` slider; the two old X/Y targets
-normalise to it. Text modules are only offered offset / opacity — never scale or rotate. Scaling a split glyph run
+normalise to it. All seven rendered modules are covered: 卡片 / 封面 / 歌名 / 艺人 / 歌词 / 进度条 /
+按钮 / 频谱 (`ModuleKind.Album` exists in the template but `CardWindow` does not build an album host,
+so it is not a target). Text modules (title / artist / lyrics) and the button row are only offered
+offset / opacity — never scale or rotate. Scaling a split glyph run
 through `RenderTransform` softens it (the `LayoutTransform` note above), and rotating a text box
-around its centre looks like a tilt, not a shake. Card rotation rotates the whole card including
+around its centre looks like a tilt, not a shake. The button row already scales via
+`ApplyControlsScale()`'s `LayoutTransform`; a second RenderTransform scale would fight it.
+Card rotation rotates the whole card including
 its background (origin 0.5) so the row labelled "卡片" is not secretly moving only the text.
 
 ### Config and migration

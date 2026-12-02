@@ -375,7 +375,9 @@ namespace Amc
 
             string[] mods = ReactorCatalog.Modules();
             string[] modLabels = { Strings.T("reactor.mod.card"), Strings.T("reactor.mod.cover"),
-                                   Strings.T("reactor.mod.lyrics"), Strings.T("reactor.mod.progress") };
+                                   Strings.T("reactor.mod.title"), Strings.T("reactor.mod.artist"),
+                                   Strings.T("reactor.mod.lyrics"), Strings.T("reactor.mod.progress"),
+                                   Strings.T("reactor.mod.controls"), Strings.T("reactor.mod.bars") };
             int mi = 0;
             for (int i = 0; i < mods.Length; i++) if (mods[i] == t.Module) { mi = i; break; }
             box.Children.Add(LineRow(Strings.T("reactor.target"), Segmented(modLabels, mi, delegate(int i)
@@ -752,6 +754,10 @@ namespace Amc
             if (module == "cover") return Strings.T("reactor.mod.cover");
             if (module == "lyrics") return Strings.T("reactor.mod.lyrics");
             if (module == "progress") return Strings.T("reactor.mod.progress");
+            if (module == "title") return Strings.T("reactor.mod.title");
+            if (module == "artist") return Strings.T("reactor.mod.artist");
+            if (module == "controls") return Strings.T("reactor.mod.controls");
+            if (module == "bars") return Strings.T("reactor.mod.bars");
             return module;
         }
 
