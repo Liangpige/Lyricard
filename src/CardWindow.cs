@@ -42,7 +42,7 @@ namespace Amc
         // breathing room (two full-width glyphs at the title font size).
         // left-edge breathing room, in DIP; configurable from the settings panel
         public const double CardH = 120;
-        public const double ShadowPad = 24;
+        public const double ShadowPad = 128;
 
         Config _cfg;
         SmtcService _smtc;
@@ -215,6 +215,9 @@ namespace Amc
         public bool HideWhenIdle;
         /// <summary>Hide while a fullscreen window owns the card's monitor (home page option).</summary>
         public bool HideFullscreen;
+        // Gutter reserved inside the window for reactor transforms. 128 DIP covers the worst
+        // case (48 px offset + 8 deg card rotation / 50 % cover scale / 30 deg bars rotation).
+        double _pad = ShadowPad;
 
         public Config Cfg { get { return _cfg; } }
 
@@ -1160,11 +1163,12 @@ namespace Amc
 
             _shadowHost = new Border
             {
-                // Gutter around the card inside its own window. Press-scale shrinks the card and
-                // hover rings/halo draw slightly outside the card box; with zero padding those
-                // pixels were clipped by the window edge. The window already reserves 2*ShadowPad.
-                Padding = new Thickness(ShadowPad),
-                Background = Brushes.Transparent,
+                // Gutter around the card inside its own window. Reactor offsets/rotation/scale
+                // can push modules past the card box; the window reserves 2*_pad so they are not
+                // clipped. The gutter is not hit-testable (null background) so it never eats a
+                // desktop click.
+                Padding = new Thickness(_pad),
+                Background = null,
                 Child = _card,
                 LayoutTransform = new ScaleTransform(_cfg.Scale, _cfg.Scale)
             };
@@ -1458,7 +1462,7 @@ namespace Amc
             }
             else
             {
-                Background = Brushes.Transparent;
+                Background = null;
                 _card.BorderBrush = White(0.10);
                 _shadowHost.Effect = null;
                 _artEllipse.Effect = null;
@@ -1878,37 +1882,39 @@ namespace Amc
         double ActualW()
         {
             double w = ActualWidth;
-            if (w < 1) w = (CardWidthNow() + ShadowPad * 2) * _cfg.Scale;
+            if (w < 1) w = (CardWidthNow() + _pad * 2) * _cfg.Scale;
             return w;
         }
 
         double ActualH()
         {
             double h = ActualHeight;
-            if (h < 1) h = (CardH + ShadowPad * 2) * _cfg.Scale;
+            if (h < 1) h = (CardH + _pad * 2) * _cfg.Scale;
             return h;
         }
 
         void PlaceInitial()
         {
             Rect wa = WorkArea();
-            double w = (CardWidthNow() + ShadowPad * 2) * _cfg.Scale;
-            double h = (CardH + ShadowPad * 2) * _cfg.Scale;
+            double w = (CardWidthNow() + _pad * 2) * _cfg.Scale;
+            double h = (CardH + _pad * 2) * _cfg.Scale;
 
+            double pad = _pad * _cfg.Scale;
             bool ok = !double.IsNaN(_cfg.Left) && !double.IsNaN(_cfg.Top)
                       && _cfg.Left > wa.Left - 40 && _cfg.Left < wa.Right - 80
                       && _cfg.Top > wa.Top - 40 && _cfg.Top < wa.Bottom - 60;
             if (ok)
             {
                 // cfg.Left/Top are card coordinates; the window has a ShadowPad gutter around it
-                Left = _cfg.Left - ShadowPad * _cfg.Scale;
-                Top = _cfg.Top - ShadowPad * _cfg.Scale;
+                Left = _cfg.Left - _pad * _cfg.Scale;
+                Top = _cfg.Top - _pad * _cfg.Scale;
                 ClampToScreen();
             }
             else
             {
-                Left = wa.Right - w - 12;
-                Top = wa.Top + 12;
+                // Right edge of the visible card, not the transparent gutter.
+                Left = wa.Right - 12 - (w - pad * 2) - pad;
+                Top = wa.Top + 12 - pad;
             }
         }
 
@@ -1917,10 +1923,14 @@ namespace Amc
             Rect wa = WorkArea();
             double w = ActualW();
             double h = ActualH();
-            if (Left + w > wa.Right) Left = wa.Right - w - 1;
-            if (Top + h > wa.Bottom) Top = wa.Bottom - h - 1;
-            if (Left < wa.Left) Left = wa.Left;
-            if (Top < wa.Top) Top = wa.Top;
+            // Clamp the card, not the window: the transparent gutter may hang off-screen so the
+            // card can still be dragged to the very edge.
+            double pad = _pad * _cfg.Scale;
+            double cw = w - pad * 2, ch = h - pad * 2;
+            if (Left + pad + cw > wa.Right) Left = wa.Right - cw - pad - 1;
+            if (Top + pad + ch > wa.Bottom) Top = wa.Bottom - ch - pad - 1;
+            if (Left + pad < wa.Left) Left = wa.Left - pad;
+            if (Top + pad < wa.Top) Top = wa.Top - pad;
         }
 
         // ---------------- interaction ----------------
@@ -2117,7 +2127,7 @@ namespace Amc
         /// </summary>
         void ApplyScale(bool animate = true)
         {
-            double oldW = (CardWidthNow() + ShadowPad * 2) * ((ScaleTransform)_shadowHost.LayoutTransform).ScaleX;
+            double oldW = (CardWidthNow() + _pad * 2) * ((ScaleTransform)_shadowHost.LayoutTransform).ScaleX;
             var st = (ScaleTransform)_shadowHost.LayoutTransform;
             if (animate && !_suspendSize)
             {
@@ -2135,7 +2145,7 @@ namespace Amc
                 st.ScaleY = _cfg.Scale;
             }
             UpdateLayout();
-            double newW = (CardWidthNow() + ShadowPad * 2) * _cfg.Scale;
+            double newW = (CardWidthNow() + _pad * 2) * _cfg.Scale;
             if (!double.IsNaN(Left)) Left = Left + (oldW - newW);
             ClampToScreen();
             RememberPosition();
@@ -2345,8 +2355,8 @@ namespace Amc
         void RememberPosition()
         {
             if (double.IsNaN(Left) || double.IsNaN(Top)) return;
-            _cfg.Left = Left + ShadowPad * _cfg.Scale;
-            _cfg.Top = Top + ShadowPad * _cfg.Scale;
+            _cfg.Left = Left + _pad * _cfg.Scale;
+            _cfg.Top = Top + _pad * _cfg.Scale;
         }
 
         // ---------------- context menu ----------------
@@ -2916,8 +2926,12 @@ namespace Amc
             _bgTick = 0;
             try
             {
-                Point p0 = PointToScreen(new Point(0, 0));
-                Point p1 = PointToScreen(new Point(ActualWidth, ActualHeight));
+                // The window now has a wide transparent gutter for reactor overflow. Sampling
+                // the window rect would push the 6 px ring 104 DIP farther out than before, so
+                // pass the card rect; Backdrop.Ring still lands just outside the card.
+                double pad = _pad * _cfg.Scale;
+                Point p0 = PointToScreen(new Point(pad, pad));
+                Point p1 = PointToScreen(new Point(ActualWidth - pad, ActualHeight - pad));
                 int w = (int)(p1.X - p0.X), h = (int)(p1.Y - p0.Y);
                 if (w <= 0 || h <= 0) return;
                 if (!Backdrop.Poll((int)p0.X, (int)p0.Y, w, h)) return;

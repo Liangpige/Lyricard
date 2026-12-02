@@ -72,6 +72,12 @@ RenderOptions.SetBitmapScalingMode(_card, BitmapScalingMode.HighQuality);
 顺带两个数：一次 `CopyFromScreen` 固定约 **5.5 ms**（跟矩形大小几乎无关），
 所以**一次抓整个外框**再只统计「卡片矩形之外」的像素；10 Hz 采样约 5% 单核。
 
+窗口现在给律动溢出留了 128 DIP 的透明边（`ShadowPad`），如果还按整个窗口矩形去采，
+6 px 环会被推到卡片外 100 多 DIP，取到的就不是「卡片紧邻的背景」了。所以
+`CardWindow.PollBackdrop()` 传的是**卡片内缩矩形**（`pad = _pad * _cfg.Scale`，
+`p0=(pad,pad)`、`p1=(ActualWidth-pad,ActualHeight-pad)`），
+`Backdrop.Measure` 照旧在它外面扩 6 px；与旧版相比只多了「溢出模块可能落进环里」这一项差异。
+
 ## 四、截图/自动化：哪种窗口能用哪种方法
 
 | 窗口类型 | 方法 | 备注 |
@@ -274,8 +280,10 @@ The card offset stays **sub-pixel**. Rounding it to `1/DpiScale()` steps looks l
 but is not: the card itself is scaled 0.73, so one step is 0.73 device px — neither snapped nor
 smooth. At soft settings the offset then held for two or three frames and jumped, which read as
 stuttering. Text is rasterised at the shifted position while the spring moves and settles crisp
-when it stops; whole-pixel offsets always read as stepping. Card/cover rotations pivot at 0.5; the clamps keep a rotated
-card inside the window's shadow padding. A layered window cannot do ClearType, so
+when it stops; whole-pixel offsets always read as stepping. Card/cover rotations pivot at the row's `OriginX/OriginY` (0.5 default); the card is clamped
+inside the work area, not the window, so the transparent gutter may hang off-screen while the
+card still reaches an edge. The gutter is 128 DIP (`ShadowPad`) and uses a null Background so
+it never eats a desktop click. A layered window cannot do ClearType, so
 `TextRenderingMode.Grayscale` is deliberate.
 
 `AMC_REACTOR_LOG=1` (or the old `AMC_BASS_LOG=1`) logs 10x/s:
