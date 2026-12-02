@@ -51,6 +51,8 @@ namespace Amc
         public bool SecRange;
         public bool HasBase;                      // a Base key was present (else take the target's)
         public bool HasAngle;                     // an Angle key was present (else 90 for free offsets)
+        public double OriginX = 0.5;              // scale/rotation pivot, 0..1 of the module box
+        public double OriginY = 0.5;
         internal double X, V, Env, Level, Smoothed;
         // Numbers from the last analysis frame, for the AMC_BAND_LOG trace.
         public double LastRms, LastLevel, LastLo, LastHi;

@@ -1366,8 +1366,8 @@ namespace Amc
 
             // Every module now has a transform channel; the matrix only writes to these.
             _reactorTargets = new ReactorTargets(
-                _bassShift, _reactorCardRotate,
-                _reactorCoverShift, _reactorCoverScale, _reactorCoverRotate,
+                _bassShift, _reactorCardRotate, _card,
+                _reactorCoverShift, _reactorCoverScale, _reactorCoverRotate, _artHost,
                 _reactorLyricShift, _hostLyric,
                 _reactorBarShift, _reactorBarScale, _reactorBarRotate, _barRow,
                 _reactorTitleShift, _hostTitle,

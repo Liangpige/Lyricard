@@ -200,6 +200,10 @@ around its centre looks like a tilt, not a shake. The button row already scales 
 `ApplyControlsScale()`'s `LayoutTransform`; a second RenderTransform scale would fight it.
 Card rotation rotates the whole card including
 its background (origin 0.5) so the row labelled "卡片" is not secretly moving only the text.
+Every row also carries `OriginX`/`OriginY` (0–1, default 0.5/0.5). Before a module's scale/rotate
+is written, `ReactorTargets.Apply` sets that host's `RenderTransformOrigin` from the row's values,
+so cover swell expands around the centre instead of growing from the top edge. The editor exposes
+a 3×3 dot grid (基准点) for scale/rotation rows; the chosen dot is white and saves immediately.
 
 ### Config and migration
 
@@ -213,6 +217,8 @@ Rows live in `config.ini` as flat keys, like the preset capsules:
     Reactor0.Mode=add
     Reactor0.Base=0
     Reactor0.Angle=90
+    Reactor0.OriginX=0.5
+    Reactor0.OriginY=0.5
     Reactor0.Amount=16
     Reactor0.Attack=0.02
     Reactor0.Release=0.15
@@ -252,7 +258,8 @@ The migrated rows are written back immediately, so the next launch starts from `
 - 新增律动器 creates a `cover/offset` row (max 12); `×` deletes; the header switch toggles `On`.
 - 作用模块 (card/cover/lyrics/progress) and 属性 filter each other; changing either resets
   Base/Amount/Invert to that target's defaults. Picking 自由位移 reveals a 0–360° slider with
-  the hint "0° 向右，90° 向下"; the value is per row, not per target.
+  the hint "0° 向右，90° 向下"; the value is per row, not per target. Scale/rotation rows show a
+  3×3 基准点 grid (default centre); the pivot is per row and saved as OriginX/OriginY.
 - Values save on mouse-up; a target change saves immediately. The row meter (50 ms timer,
   `Reactor.Meter = Env`) shows the envelope, not raw audio.
 - Two enabled rows on one target show a warning card and a `⚠` prefix: effects add up.

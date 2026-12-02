@@ -137,14 +137,23 @@ namespace Amc
         class Bind
         {
             public string Id;
+            public string Module;
+            public FrameworkElement Host;
             public Action<double> Set;
             public Action<double, double> SetXY;
         }
 
+        static string ModuleOf(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return "";
+            int slash = id.IndexOf('/');
+            return slash < 0 ? id : id.Substring(0, slash);
+        }
+
         readonly List<Bind> _binds = new List<Bind>();
 
-        public ReactorTargets(TranslateTransform cardShift, RotateTransform cardRotate,
-                              TranslateTransform coverShift, ScaleTransform coverScale, RotateTransform coverRotate,
+        public ReactorTargets(TranslateTransform cardShift, RotateTransform cardRotate, FrameworkElement cardHost,
+                              TranslateTransform coverShift, ScaleTransform coverScale, RotateTransform coverRotate, FrameworkElement coverHost,
                               TranslateTransform lyricShift, FrameworkElement lyricHost,
                               TranslateTransform barShift, ScaleTransform barScale, RotateTransform barRotate, FrameworkElement barHost,
                               TranslateTransform titleShift, FrameworkElement titleHost,
@@ -153,32 +162,34 @@ namespace Amc
                               TranslateTransform barsShift, ScaleTransform barsScale, RotateTransform barsRotate, FrameworkElement barsHost)
         {
             if (cardShift != null) BindXY("card/offset", cardShift);
-            if (cardRotate != null) BindTo("card/rotation", delegate(double v) { cardRotate.Angle = v; });
+            if (cardRotate != null) BindTo("card/rotation", delegate(double v) { cardRotate.Angle = v; }, cardHost);
             if (coverShift != null) BindXY("cover/offset", coverShift);
-            if (coverScale != null) BindTo("cover/scale", delegate(double v) { coverScale.ScaleX = coverScale.ScaleY = v; });
-            if (coverRotate != null) BindTo("cover/rotation", delegate(double v) { coverRotate.Angle = v; });
+            if (coverScale != null) BindTo("cover/scale", delegate(double v) { coverScale.ScaleX = coverScale.ScaleY = v; }, coverHost);
+            if (coverRotate != null) BindTo("cover/rotation", delegate(double v) { coverRotate.Angle = v; }, coverHost);
             if (lyricShift != null) BindXY("lyrics/offset", lyricShift);
-            if (lyricHost != null) BindTo("lyrics/opacity", delegate(double v) { lyricHost.Opacity = v; });
+            if (lyricHost != null) BindTo("lyrics/opacity", delegate(double v) { lyricHost.Opacity = v; }, lyricHost);
             if (barShift != null) BindXY("progress/offset", barShift);
-            if (barScale != null) BindTo("progress/scale", delegate(double v) { barScale.ScaleX = barScale.ScaleY = v; });
-            if (barRotate != null) BindTo("progress/rotation", delegate(double v) { barRotate.Angle = v; });
-            if (barHost != null) BindTo("progress/opacity", delegate(double v) { barHost.Opacity = v; });
+            if (barScale != null) BindTo("progress/scale", delegate(double v) { barScale.ScaleX = barScale.ScaleY = v; }, barHost);
+            if (barRotate != null) BindTo("progress/rotation", delegate(double v) { barRotate.Angle = v; }, barHost);
+            if (barHost != null) BindTo("progress/opacity", delegate(double v) { barHost.Opacity = v; }, barHost);
             if (titleShift != null) BindXY("title/offset", titleShift);
-            if (titleHost != null) BindTo("title/opacity", delegate(double v) { titleHost.Opacity = v; });
+            if (titleHost != null) BindTo("title/opacity", delegate(double v) { titleHost.Opacity = v; }, titleHost);
             if (artistShift != null) BindXY("artist/offset", artistShift);
-            if (artistHost != null) BindTo("artist/opacity", delegate(double v) { artistHost.Opacity = v; });
+            if (artistHost != null) BindTo("artist/opacity", delegate(double v) { artistHost.Opacity = v; }, artistHost);
             if (controlsShift != null) BindXY("controls/offset", controlsShift);
-            if (controlsHost != null) BindTo("controls/opacity", delegate(double v) { controlsHost.Opacity = v; });
+            if (controlsHost != null) BindTo("controls/opacity", delegate(double v) { controlsHost.Opacity = v; }, controlsHost);
             if (barsShift != null) BindXY("bars/offset", barsShift);
-            if (barsScale != null) BindTo("bars/scale", delegate(double v) { barsScale.ScaleX = barsScale.ScaleY = v; });
-            if (barsRotate != null) BindTo("bars/rotation", delegate(double v) { barsRotate.Angle = v; });
-            if (barsHost != null) BindTo("bars/opacity", delegate(double v) { barsHost.Opacity = v; });
+            if (barsScale != null) BindTo("bars/scale", delegate(double v) { barsScale.ScaleX = barsScale.ScaleY = v; }, barsHost);
+            if (barsRotate != null) BindTo("bars/rotation", delegate(double v) { barsRotate.Angle = v; }, barsHost);
+            if (barsHost != null) BindTo("bars/opacity", delegate(double v) { barsHost.Opacity = v; }, barsHost);
         }
 
-        void BindTo(string id, Action<double> set)
+        void BindTo(string id, Action<double> set, FrameworkElement host)
         {
             var b = new Bind();
             b.Id = id;
+            b.Module = ModuleOf(id);
+            b.Host = host;
             b.Set = set;
             _binds.Add(b);
         }
@@ -187,8 +198,14 @@ namespace Amc
         {
             var b = new Bind();
             b.Id = id;
+            b.Module = ModuleOf(id);
             b.SetXY = delegate(double x, double y) { t.X = x; t.Y = y; };
             _binds.Add(b);
+        }
+
+        static double Clamp01(double value)
+        {
+            return value < 0.0 ? 0.0 : (value > 1.0 ? 1.0 : value);
         }
 
         /// <summary>
@@ -202,6 +219,22 @@ namespace Amc
             {
                 Bind bind = _binds[b];
                 ReactorTarget t = ReactorCatalog.Get(bind.Id);
+
+                if (bind.Host != null)
+                {
+                    Point origin = new Point(0.5, 0.5);
+                    if (rows != null)
+                    {
+                        for (int i = 0; i < rows.Count; i++)
+                        {
+                            Reactor r = rows[i];
+                            if (!r.On || ModuleOf(r.Target) != bind.Module) continue;
+                            origin = new Point(Clamp01(r.OriginX), Clamp01(r.OriginY));
+                            break;
+                        }
+                    }
+                    bind.Host.RenderTransformOrigin = origin;
+                }
 
                 if (bind.SetXY != null)
                 {

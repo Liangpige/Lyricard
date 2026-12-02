@@ -166,6 +166,8 @@ namespace Amc
             Both("reactor.mod.bars", "频谱", "Bars");
             Both("reactor.prop.offset", "自由位移", "Free offset");
             Both("reactor.angle", "方向角度", "Direction");
+            Both("reactor.origin", "基准点", "Anchor");
+            Both("reactor.originHint", "缩放和旋转绕这个点发生，默认正中。", "Scale and rotation pivot here; centre by default.");
             Both("reactor.angleHint", "0° 向右，90° 向下，180° 向左，270° 向上。", "0° right, 90° down, 180° left, 270° up.");
             Both("reactor.prop.offsetY", "上下位移", "Offset Y");
             Both("reactor.prop.scale", "缩放", "Scale");

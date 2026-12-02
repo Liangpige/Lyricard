@@ -773,6 +773,8 @@ namespace Amc
                 l.Add("Reactor" + i + ".Mode=" + r.Mode);
                 l.Add("Reactor" + i + ".Base=" + r.Base.ToString("0.####", CultureInfo.InvariantCulture));
                 l.Add("Reactor" + i + ".Angle=" + r.Angle.ToString("0.##", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".OriginX=" + r.OriginX.ToString("0.###", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".OriginY=" + r.OriginY.ToString("0.###", CultureInfo.InvariantCulture));
                 l.Add("Reactor" + i + ".Amount=" + r.Amount.ToString("0.####", CultureInfo.InvariantCulture));
                 l.Add("Reactor" + i + ".Attack=" + r.Attack.ToString("0.####", CultureInfo.InvariantCulture));
                 l.Add("Reactor" + i + ".Release=" + r.Release.ToString("0.####", CultureInfo.InvariantCulture));
@@ -899,6 +901,8 @@ namespace Amc
                 }
                 case "Mode": r.Mode = string.Equals(v, "scale", StringComparison.OrdinalIgnoreCase) ? "scale" : "add"; break;
                 case "Base": if (ParseD(v, out d)) { r.Base = d; r.HasBase = true; } break;
+                case "OriginX": if (ParseD(v, out d)) r.OriginX = d; break;
+                case "OriginY": if (ParseD(v, out d)) r.OriginY = d; break;
                 case "Angle":
                     if (ParseD(v, out d))
                     {
@@ -1014,6 +1018,8 @@ namespace Amc
                 if (t.Property == "offset" && !r.HasAngle) { r.Angle = 90.0; r.HasAngle = true; }
                 r.Angle = r.Angle % 360.0;
                 if (r.Angle < 0.0) r.Angle += 360.0;
+                r.OriginX = Clamp(r.OriginX, 0.0, 1.0);
+                r.OriginY = Clamp(r.OriginY, 0.0, 1.0);
                 r.Amount = Clamp(r.Amount, 0.0, t.AmountMax);
                 r.Attack = Clamp(r.Attack, 0.002, 0.500);
                 r.Release = Clamp(r.Release, 0.002, 0.500);
