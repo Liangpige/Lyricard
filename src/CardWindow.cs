@@ -104,6 +104,9 @@ namespace Amc
         public event Action LookChanged;
 
         bool _suspendSize;
+        bool _dragging;
+        Point _dragCur;
+        double _dragLeft, _dragTop;
         double _pendingW = -1, _pendingH = -1;
         Color _artBg = Color.FromArgb(238, 18, 18, 21);
         bool _hasArtBg;
@@ -1382,6 +1385,8 @@ namespace Amc
 
             // --- interactions ---
             _card.MouseLeftButtonDown += OnCardMouseDown;
+            _card.MouseMove += OnCardMouseMove;
+            _card.MouseLeftButtonUp += OnCardMouseUp;
             _card.MouseWheel += OnWheel;
             _card.MouseRightButtonUp += OnRightClick;
             _card.MouseEnter += delegate
@@ -1949,12 +1954,52 @@ namespace Amc
             // the progress row handles its own press (seek); dragging from there used to be
             // impossible because the bar swallowed the event - keep that rule, now via the rect
             if (HitModule(e.GetPosition(_canvas), ModuleKind.Progress, 4.0)) return;
+            Native.POINT cur;
+            if (!Native.GetCursorPos(out cur)) return;
+            double sc0 = DpiScale();
+            if (sc0 <= 0) sc0 = 1.0;
+            _dragging = true;
+            _dragCur = new Point(cur.X / sc0, cur.Y / sc0);
+            _dragLeft = Left;
+            _dragTop = Top;
             _suspendSize = true;
-            try { DragMove(); } catch { }
+            _card.CaptureMouse();
+            e.Handled = true;
+        }
+
+        void OnCardMouseMove(object s, MouseEventArgs e)
+        {
+            if (!_dragging) return;
+            if (e.LeftButton != MouseButtonState.Pressed)
+            {
+                EndCardDrag();
+                return;
+            }
+            Native.POINT cur;
+            if (!Native.GetCursorPos(out cur)) return;
+            double sc = DpiScale();
+            if (sc <= 0) sc = 1.0;
+            Left = _dragLeft + cur.X / sc - _dragCur.X;
+            Top = _dragTop + cur.Y / sc - _dragCur.Y;
+        }
+
+        void OnCardMouseUp(object s, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton != MouseButton.Left) return;
+            if (!_dragging) return;
+            EndCardDrag();
+            e.Handled = true;
+        }
+
+        void EndCardDrag()
+        {
+            _dragging = false;
             _suspendSize = false;
+            _card.ReleaseMouseCapture();
             CommitCardSize();
             SnapToScreenEdge();
             RememberPosition();
+            LyricsService.Log("drag left=" + Left.ToString("0.#") + " top=" + Top.ToString("0.#"));
         }
 
         // The 128 DIP gutter means the window top sits ~93 px above the card at 125%. DragMove
