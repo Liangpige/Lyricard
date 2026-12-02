@@ -800,8 +800,7 @@ namespace Amc
         {
             var p = new MotionPreset();
             p.Name = name;
-            p.Data = "MotionEnabled=" + (MotionEnabled ? "True" : "False") + ";"
-                + string.Join(";", ReactorPairs().ToArray());
+            p.Data = string.Join(";", ReactorPairs().ToArray());
             return p;
         }
 
@@ -817,12 +816,9 @@ namespace Amc
                 if (eq <= 0) continue;
                 string k = pair.Substring(0, eq).Trim();
                 string v = pair.Substring(eq + 1).Trim();
-                if (string.Equals(k, "MotionEnabled", StringComparison.OrdinalIgnoreCase))
-                {
-                    bool on;
-                    if (bool.TryParse(v, out on)) MotionEnabled = on;
-                    continue;
-                }
+                // The master switch is not part of a motion preset (owner 2026-12-02).
+                // Old presets still contain it; ignore instead of applying.
+                if (k.StartsWith("Motion", StringComparison.OrdinalIgnoreCase)) continue;
                 ApplyReactorKey(k, v);
             }
             ClampReactors();

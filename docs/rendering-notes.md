@@ -273,8 +273,9 @@ The migrated rows are written back immediately, so the next launch starts from `
   be tuned with no music playing.
 - 总开关 (`MotionEnabled`, default on) sits above it: off parks every row (`Reactor.Reset()` +
   `ReactorTargets.Apply(null)`), leaves `OnBassFrame` running only as a frame counter, and greys
-  out 测试一下. It is saved in `config.ini` and captured by 律动 presets; look presets skip every
-  `Motion*`/`Reactor*` key, so applying one can never flip the matrix.
+  out 测试一下. It is saved in `config.ini` but **not** captured by 律动 presets (old presets that still
+  contain `MotionEnabled` are ignored when applied); look presets skip every `Motion*`/`Reactor*`
+  key, so neither preset type can flip the matrix.
 - A 500 ms timer prints `帧率 97 fps · 矩阵每帧 0.10 ms` under the test row: `MotionPerf` counts
   `CompositionTarget.Rendering` calls and the `ReactorEngine.Step` + `ReactorTargets.Apply`
   `Stopwatch` span; with the master off it says the matrix is parked (frame rate still sampled).
