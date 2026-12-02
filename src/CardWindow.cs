@@ -1953,7 +1953,33 @@ namespace Amc
             try { DragMove(); } catch { }
             _suspendSize = false;
             CommitCardSize();
+            SnapToScreenEdge();
             RememberPosition();
+        }
+
+        // The 128 DIP gutter means the window top sits ~93 px above the card at 125%. DragMove
+        // can only follow the cursor, and the cursor cannot leave the screen, so grabbing the
+        // card near its title bar leaves the card stuck ~90 px below the top edge. Snap the card
+        // (not the window) when the release happens on a screen edge; the gutter is allowed to
+        // hang outside, which is exactly what ClampToScreen already permits.
+        void SnapToScreenEdge()
+        {
+            Native.POINT cur;
+            if (!Native.GetCursorPos(out cur)) return;
+            double s = DpiScale();
+            if (s <= 0) s = 1.0;
+            double cx = cur.X / s, cy = cur.Y / s;
+            Rect wa = WorkArea();
+            double pad = _pad * _cfg.Scale;
+            double w = ActualW(), h = ActualH();
+            double cw = w - pad * 2, ch = h - pad * 2;
+            const double edge = 6.0;
+            bool snapped = false;
+            if (cy <= wa.Top + edge) { Top = wa.Top - pad; snapped = true; }
+            else if (cy >= wa.Bottom - edge) { Top = wa.Bottom - ch - pad - 1; snapped = true; }
+            if (cx <= wa.Left + edge) { Left = wa.Left - pad; snapped = true; }
+            else if (cx >= wa.Right - edge) { Left = wa.Right - cw - pad - 1; snapped = true; }
+            if (snapped) LyricsService.Log("edge snap left=" + Left.ToString("0.#") + " top=" + Top.ToString("0.#"));
         }
 
         void OnRightClick(object s, MouseButtonEventArgs e)

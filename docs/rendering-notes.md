@@ -289,7 +289,10 @@ smooth. At soft settings the offset then held for two or three frames and jumped
 stuttering. Text is rasterised at the shifted position while the spring moves and settles crisp
 when it stops; whole-pixel offsets always read as stepping. Card/cover rotations pivot at the row's `OriginX/OriginY` (0.5 default); the card is clamped
 inside the work area, not the window, so the transparent gutter may hang off-screen while the
-card still reaches an edge. The gutter is 128 DIP (`ShadowPad`) and uses a null Background so
+card still reaches an edge. Dragging cannot reach the top by itself: `DragMove` follows the cursor
+and the cursor cannot leave the screen, so with a 93.6 DIP gutter the card used to stop one gutter
+below the edge. `SnapToScreenEdge()` (release handler, 6 DIP threshold) now snaps the **card** to
+the work-area edge and lets the window hang outside (`edge snap left=6.4 top=-93.6`). The gutter is 128 DIP (`ShadowPad`) and uses a null Background so
 it never eats a desktop click. A layered window cannot do ClearType, so
 `TextRenderingMode.Grayscale` is deliberate.
 
