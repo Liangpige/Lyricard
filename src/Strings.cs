@@ -93,7 +93,7 @@ namespace Amc
                 "If you paid for it, the seller is reselling free software: ask for a refund and report them.\n\n" +
                 "https://github.com/Liangpige/Lyricard");
             Both("app.version", "v0.5.0", "v0.5.0");
-            Both("app.tip", "Lyricard v0.4.9 · 桌面歌词卡片", "Lyricard v0.4.9 · desktop lyric card");
+            Both("app.tip", "Lyricard v0.5.0 · 桌面歌词卡片", "Lyricard v0.5.0 · desktop lyric card");
 
             Both("menu.showHide", "显示 / 隐藏", "Show / hide");
             Both("menu.settings", "个性化设置…", "Appearance…");
