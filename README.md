@@ -5,7 +5,7 @@
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](#快速使用)
-[![Version](https://img.shields.io/badge/version-v0.4.9-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
+[![Version](https://img.shields.io/badge/version-v0.5.0-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-success.svg)](#自己编译)
 
 ![](docs/card.png)
@@ -16,7 +16,7 @@
 
 ## 外观页：十一个停靠点
 
-v0.4 把「外观」拆成左栏十个独立页面，v0.4.9 又把「律动」独立成主导航的一栏 —— 外观仍是 **画板 / 卡片 / 歌名 / 艺人 / 歌词 / 进度条 / 按钮 / 频谱 / 封面 / 预设**。点哪一项换哪一页，标题跟着写成「外观 · 画板」；左栏逐条淡入，切页有一瞬间的淡入。
+v0.4 把「外观」拆成左栏十个独立页面，v0.4.9 把「律动」独立成主导航的一栏，v0.5.0 又把它扩成调制矩阵 —— 外观仍是 **画板 / 卡片 / 歌名 / 艺人 / 歌词 / 进度条 / 按钮 / 频谱 / 封面 / 预设**。点哪一项换哪一页，标题跟着写成「外观 · 画板」；左栏逐条淡入，切页有一瞬间的淡入。
 
 - **画板**：拖动、应用/取消、添加模块、刷新，以及全部「模板尺寸」（歌名/艺人/歌词长度上限、封面大小、进度条长度、**按钮大小**、频谱长度与最大高度）和**封面样式（圆形/方形）** —— 选方形，画板里的封面框当场变方。
 - 板上的拖动是**草稿**：没点「应用」就切去别的页再回来，位置还在；只有「应用」「取消」会清掉它。
@@ -176,7 +176,7 @@ Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询
 
 ```bash
 LYRICARD_INSTALL="/path/to/your/install" bash build.sh   # 编译 + 部署（不设变量只编译）
-bash build.sh dist       # 另外生成 dist/Lyricard-v0.4.9.zip（并复制到桌面、清掉桌面上其它版本的 zip）
+bash build.sh dist       # 另外生成 dist/Lyricard-v0.5.0.zip（并复制到桌面、清掉桌面上其它版本的 zip）
 bash build.sh desktop    # 同 dist
 ```
 
