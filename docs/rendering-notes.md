@@ -1,4 +1,4 @@
-# 界面渲染笔记（文字为什么糊、截图怎么量）
+﻿# 界面渲染笔记（文字为什么糊、截图怎么量）
 
 > 开发日志 · 2026-12-01。这份记的是「WPF 上看起来像玄学、其实是机制」的几件事，
 > 以及验证它们的方法（都能复现，不靠肉眼）。
@@ -94,15 +94,22 @@ small modulation matrix. The 律动 page is a list of connections: `来源频段
 expandable row each. The engine runs every row's envelope and spring once per frame and composes
 the results onto dedicated transform channels owned by `CardWindow`.
 
-    # every enabled row that targets the same property (first row's Base anchors):
-    level   = Invert ? -x : x
-    add:    value += Amount * level
-    scale:  value *= 1 + Amount * level
-    value   = clamp(value, Min, Max)    # no matching row -> target.Base
+    # one row's scalar travel:
+    offset = Base + (Invert ? -1 : 1) * Amount * x
+
+    # free offsets are vectors: project by the row's angle, then sum every row
+    rad    = Angle * pi / 180
+    X     += offset * cos(rad)
+    Y     += offset * sin(rad)
+
+    # scalar properties (scale/opacity/rotation): first row's Base anchors,
+    # add rows sum Amount*x, scale rows multiply by 1 + Amount*x
+    value  = clamp(anchor * mul + add, Min, Max)   # no row -> target.Base
 
 `Base` is the resting value (0 for offsets/rotation, 1 for scale/opacity), `Amount` is the
-maximum travel, and `Invert` flips the direction. The old 下限/上限 UI is gone; `Min`/`Max`
-survive only as hidden safety rails.
+maximum travel, and `Invert` flips the row's direction. `Angle` only matters for free offsets:
+0° is right, 90° down, 180° left, 270° up. The old 下限/上限 UI is gone; `Min`/`Max` survive
+only as hidden safety rails (per axis for offsets).
 
 The spring is the same one the old shake used:
 
@@ -128,22 +135,19 @@ envelope; `dt` is clamped to 1/30 s so a stalled frame cannot kick the explicit-
 
 | id | base | safety clamp | default amount |
 |---|---|---|---|
-| card/offsetX | 0 | ±40 px | 4 px |
-| card/offsetY | 0 | ±40 px | 6 px |
+| card/offset | 0 | ±48 px per axis | 6 px |
 | card/rotation | 0 | ±8° | 2° |
-| cover/offsetX | 0 | ±40 px | 4 px |
-| cover/offsetY | 0 | ±40 px | 6 px |
+| cover/offset | 0 | ±48 px per axis | 6 px |
 | cover/scale | 1 | 0.5–1.5 | 0.03 (3 %) |
 | cover/rotation | 0 | ±15° | 3° |
-| lyrics/offsetX | 0 | ±40 px | 4 px |
-| lyrics/offsetY | 0 | ±40 px | 4 px |
+| lyrics/offset | 0 | ±48 px per axis | 4 px |
 | lyrics/opacity | 1 | 0.05–1 | 0.30 (invert on) |
-| progress/offsetX | 0 | ±40 px | 4 px |
-| progress/offsetY | 0 | ±40 px | 4 px |
+| progress/offset | 0 | ±48 px per axis | 4 px |
 | progress/scale | 1 | 0.5–1.5 | 0.05 (5 %) |
 | progress/opacity | 1 | 0.05–1 | 0.30 (invert on) |
 
-Text modules are only offered Y offset / opacity — never scale or rotate. Scaling a split glyph run
+Free offsets are one option per module, with a per-row `Angle` slider; the two old X/Y targets
+normalise to it. Text modules are only offered offset / opacity — never scale or rotate. Scaling a split glyph run
 through `RenderTransform` softens it (the `LayoutTransform` note above), and rotating a text box
 around its centre looks like a tilt, not a shake. Card rotation rotates the whole card including
 its background (origin 0.5) so the row labelled "卡片" is not secretly moving only the text.
@@ -154,9 +158,10 @@ Rows live in `config.ini` as flat keys, like the preset capsules:
 
     ReactorCount=2
     Reactor0.Source=low
-    Reactor0.Target=card/offsetY
+    Reactor0.Target=card/offset
     Reactor0.Mode=add
     Reactor0.Base=0
+    Reactor0.Angle=90
     Reactor0.Amount=16
     Reactor0.Attack=0.02
     Reactor0.Release=0.15
@@ -172,21 +177,24 @@ Amount to 0..maximum, attack/release to 0.002–0.5 s, freq to 0.5–8 Hz, zeta 
 
 A config with no `Reactor*` key is migrated once in `Config.Load`: the legacy
 `BassReact/BassGain/BassAttack/BassRelease/BassFreq/BassZeta/BassOffset/BassScale` become two rows —
-`card/offsetY` with `Amount = BassOffset * BassGain`, and `cover/scale` with
+`card/offset` (Angle 90) with `Amount = BassOffset * BassGain`, and `cover/scale` with
 `Amount = BassScale * BassGain` — sharing the old envelope/spring values and `On = BassReact`,
 with `Base` taken from each target. Legacy negative amounts are converted to `Invert` + absolute
-`Amount`; legacy `Min`/`Max` keys are ignored.
+`Amount`; legacy `Min`/`Max` keys are ignored. Rows still saved as `card/offsetX` / `*/offsetY`
+are rewritten to `*/offset` with Angle 0 / 90 (an explicit `Angle` key wins because it follows
+`Target` in the save order).
 The migrated rows are written back immediately, so the next launch starts from `Reactor*`. The old
 `Bass*` keys are left in the file for rollback; the old four-pill preset strip is gone.
 
 ### UI behaviour
 
-- Header shows `低频 → 卡片`, property + amount + mode; click the title to expand.
+- Header shows `低频 → 卡片`, property + amount + angle/mode; click the title to expand.
 - Three folds per row: 触发规则 (band/module/property/mode), 物理手感 (Q弹/平滑/硬切 + attack,
   release, stiffness, zeta), 幅度范围 (Base, Amount, Invert + meter).
-- 新增律动器 creates a `cover/offsetY` row (max 12); `×` deletes; the header switch toggles `On`.
+- 新增律动器 creates a `cover/offset` row (max 12); `×` deletes; the header switch toggles `On`.
 - 作用模块 (card/cover/lyrics/progress) and 属性 filter each other; changing either resets
-  Base/Amount/Invert to that target's defaults.
+  Base/Amount/Invert to that target's defaults. Picking 自由位移 reveals a 0–360° slider with
+  the hint "0° 向右，90° 向下"; the value is per row, not per target.
 - Values save on mouse-up; a target change saves immediately. The row meter (50 ms timer,
   `Reactor.Meter = Env`) shows the envelope, not raw audio.
 - Two enabled rows on one target show a warning card and a `⚠` prefix: effects add up.

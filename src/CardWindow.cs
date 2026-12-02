@@ -1343,9 +1343,9 @@ namespace Amc
             // Every module now has a transform channel; the matrix only writes to these.
             _reactorTargets = new ReactorTargets(
                 _bassShift, _reactorCardRotate,
-                _reactorCoverShift, _reactorCoverShift, _reactorCoverScale, _reactorCoverRotate,
-                _reactorLyricShift, _reactorLyricShift, _hostLyric,
-                _reactorBarShift, _reactorBarShift, _reactorBarScale, _barRow);
+                _reactorCoverShift, _reactorCoverScale, _reactorCoverRotate,
+                _reactorLyricShift, _hostLyric,
+                _reactorBarShift, _reactorBarScale, _barRow);
 
             // --- interactions ---
             _card.MouseLeftButtonDown += OnCardMouseDown;

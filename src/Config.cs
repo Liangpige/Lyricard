@@ -770,6 +770,7 @@ namespace Amc
                 l.Add("Reactor" + i + ".Target=" + r.Target);
                 l.Add("Reactor" + i + ".Mode=" + r.Mode);
                 l.Add("Reactor" + i + ".Base=" + r.Base.ToString("0.####", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".Angle=" + r.Angle.ToString("0.##", CultureInfo.InvariantCulture));
                 l.Add("Reactor" + i + ".Amount=" + r.Amount.ToString("0.####", CultureInfo.InvariantCulture));
                 l.Add("Reactor" + i + ".Attack=" + r.Attack.ToString("0.####", CultureInfo.InvariantCulture));
                 l.Add("Reactor" + i + ".Release=" + r.Release.ToString("0.####", CultureInfo.InvariantCulture));
@@ -854,16 +855,37 @@ namespace Amc
                                (string.Equals(v, "mid", StringComparison.OrdinalIgnoreCase) ? "mid" : "low");
                     break;
                 case "Target":
-                    if (ReactorCatalog.Exists(v))
+                {
+                    bool legacyX = v.EndsWith("/offsetX", StringComparison.OrdinalIgnoreCase);
+                    bool legacyY = v.EndsWith("/offsetY", StringComparison.OrdinalIgnoreCase);
+                    string tv = ReactorCatalog.NormalizeId(v);
+                    if (ReactorCatalog.Exists(tv))
                     {
-                        r.Target = v;
+                        r.Target = tv;
                         // Reset to the target's neutral base unless an explicit Base key follows.
-                        r.Base = ReactorCatalog.Get(v).Base;
+                        r.Base = ReactorCatalog.Get(tv).Base;
                         r.HasBase = false;
+                        // The first matrix stored direction as separate X/Y targets; keep the
+                        // axis the user picked as a 0/90 degree angle.
+                        if (legacyX || legacyY)
+                        {
+                            r.Angle = legacyX ? 0.0 : 90.0;
+                            r.HasAngle = true;
+                        }
                     }
                     break;
+                }
                 case "Mode": r.Mode = string.Equals(v, "scale", StringComparison.OrdinalIgnoreCase) ? "scale" : "add"; break;
                 case "Base": if (ParseD(v, out d)) { r.Base = d; r.HasBase = true; } break;
+                case "Angle":
+                    if (ParseD(v, out d))
+                    {
+                        d = d % 360.0;
+                        if (d < 0.0) d += 360.0;
+                        r.Angle = d;
+                        r.HasAngle = true;
+                    }
+                    break;
                 case "Amount":
                     if (ParseD(v, out d))
                     {
@@ -885,7 +907,7 @@ namespace Amc
 
         Reactor ReactorAt(int idx)
         {
-            while (Reactors.Count <= idx) Reactors.Add(Reactor.Create("cover/offsetY"));
+            while (Reactors.Count <= idx) Reactors.Add(Reactor.Create("cover/offset"));
             return Reactors[idx];
         }
 
@@ -905,7 +927,9 @@ namespace Amc
             if (!_reactorConfigured)
             {
                 double gain = BassGain > 0.0 ? BassGain : 1.0;
-                Reactor slide = Reactor.Create("card/offsetY");
+                Reactor slide = Reactor.Create("card/offset");
+                slide.Angle = 90.0;
+                slide.HasAngle = true;
                 slide.Amount = BassOffset * gain;
                 slide.Attack = BassAttack;
                 slide.Release = BassRelease;
@@ -930,7 +954,7 @@ namespace Amc
             if (_reactorDeclared >= 0)
             {
                 while (Reactors.Count > _reactorDeclared) Reactors.RemoveAt(Reactors.Count - 1);
-                while (Reactors.Count < _reactorDeclared) Reactors.Add(Reactor.Create("cover/offsetY"));
+                while (Reactors.Count < _reactorDeclared) Reactors.Add(Reactor.Create("cover/offset"));
             }
         }
 
@@ -939,13 +963,17 @@ namespace Amc
             for (int i = 0; i < Reactors.Count; i++)
             {
                 Reactor r = Reactors[i];
-                if (!ReactorCatalog.Exists(r.Target)) r.Target = "card/offsetY";
+                r.Target = ReactorCatalog.NormalizeId(r.Target);
+                if (!ReactorCatalog.Exists(r.Target)) r.Target = "card/offset";
                 ReactorTarget t = ReactorCatalog.Get(r.Target);
                 if (r.Source != "high" && r.Source != "mid") r.Source = "low";
                 if (r.Mode != "scale" && r.Mode != "add") r.Mode = "add";
                 if (r.Mode == "scale" && !t.Scalable) r.Mode = "add";
                 if (!r.HasBase) { r.Base = t.Base; r.HasBase = true; }
                 r.Base = Clamp(r.Base, t.BaseMin, t.BaseMax);
+                if (t.Property == "offset" && !r.HasAngle) { r.Angle = 90.0; r.HasAngle = true; }
+                r.Angle = r.Angle % 360.0;
+                if (r.Angle < 0.0) r.Angle += 360.0;
                 r.Amount = Clamp(r.Amount, 0.0, t.AmountMax);
                 r.Attack = Clamp(r.Attack, 0.002, 0.500);
                 r.Release = Clamp(r.Release, 0.002, 0.500);

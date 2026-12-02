@@ -136,7 +136,7 @@ namespace Amc
             var add = Pill(Strings.T("motion.add"), delegate
             {
                 if (_cfg.Reactors.Count >= 12) return;
-                Reactor r = Reactor.Create("cover/offsetY");
+                Reactor r = Reactor.Create("cover/offset");
                 r.Open = true;
                 r.SecTrigger = true;
                 _cfg.Reactors.Add(r);
@@ -366,6 +366,17 @@ namespace Amc
                 RebuildAll();
             })));
 
+            if (t.Property == "offset")
+            {
+                box.Children.Add(SliderRow(Strings.T("reactor.angle"), 0.0, 360.0, r.Angle, 1.0,
+                    delegate(double v) { return Num(v, "0") + "\u00b0"; },
+                    delegate(double v) { r.Angle = v; refresh(); },
+                    delegate { summary.Text = ReactorSummary(r, ReactorCatalog.Get(r.Target)); _cfg.Save(); }));
+                TextBlock angleHint = Hint(Strings.T("reactor.angleHint"));
+                angleHint.Margin = new Thickness(0, 4, 0, 0);
+                box.Children.Add(angleHint);
+            }
+
             if (t.Scalable)
             {
                 box.Children.Add(LineRow(Strings.T("reactor.mode"), Segmented(
@@ -478,6 +489,7 @@ namespace Amc
             r.Target = t.Id;
             r.Base = t.Base;
             r.HasBase = true;
+            if (t.Property == "offset") { r.Angle = 90.0; r.HasAngle = true; }
             r.Amount = t.DefaultAmount;
             r.Invert = t.DefaultInvert;
             r.Mode = "add";
@@ -544,6 +556,7 @@ namespace Amc
         string ReactorSummary(Reactor r, ReactorTarget t)
         {
             string s = Strings.T("reactor.prop." + t.Property) + "  " + AmountText(t, r.Amount);
+            if (t.Property == "offset") s += "  " + Num(r.Angle, "0") + "\u00b0";
             if (t.Scalable && r.Mode == "scale") s += "  " + Strings.T("reactor.mode.scale");
             if (r.Invert) s += "  " + Strings.T("motion.inverted");
             if (ConflictCount(r.Target) > 1) s = "\u26a0 " + s;

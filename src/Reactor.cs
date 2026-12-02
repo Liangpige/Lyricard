@@ -26,10 +26,11 @@ namespace Amc
     public class Reactor
     {
         public string Source = "low";             // low | mid | high
-        public string Target = "cover/offsetY";  // see ReactorCatalog
+        public string Target = "cover/offset";   // see ReactorCatalog
         public string Mode = "add";               // add | scale (scale only on scalable targets)
         public double Base;                       // resting value: 0 for offsets, 1 for scale/opacity
         public double Amount = 6.0;               // DIP, degrees, or ratio (0.05 = 5 %)
+        public double Angle = 90.0;               // degrees, free-offset targets only (0 = right, 90 = down)
         public double Attack = 0.012;             // seconds to reach a new peak
         public double Release = 0.120;            // seconds to fall back
         public double Freq = 2.5;                 // spring frequency, Hz
@@ -43,6 +44,7 @@ namespace Amc
         public bool SecFeel;
         public bool SecRange;
         public bool HasBase;                      // a Base key was present (else take the target's)
+        public bool HasAngle;                     // an Angle key was present (else 90 for free offsets)
         internal double X, V, Env, Level;
 
         public void Reset()
@@ -61,6 +63,8 @@ namespace Amc
             r.Target = t.Id;
             r.Base = t.Base;
             r.HasBase = true;
+            r.Angle = t.Property == "offset" ? 90.0 : 0.0;
+            r.HasAngle = true;
             r.Amount = t.DefaultAmount;
             r.SecTrigger = true;
             return r;

@@ -10,6 +10,9 @@
 // Base is where the property rests; Amount is how far the signal can push it,
 // with Invert choosing the direction. Min/Max here are safety rails only (opacity
 // must not go negative, a scale must not collapse to zero); they are never shown.
+//
+// Free offsets are vectors: a row has an angle, and its scalar value is projected
+// onto (cos, sin) before all rows for that module are summed. 0 is right, 90 down.
 // ---------------------------------------------------------------------------
 using System;
 using System.Collections.Generic;
@@ -22,7 +25,7 @@ namespace Amc
     {
         public string Id;
         public string Module;       // card | cover | lyrics | progress
-        public string Property;     // offsetX | offsetY | scale | opacity | rotation
+        public string Property;     // offset | scale | opacity | rotation
         public double Base;         // resting value with no modulation
         public double BaseMin, BaseMax, BaseStep;
         public double Min, Max;     // safety clamp on the final value (not editable)
@@ -31,7 +34,7 @@ namespace Amc
         public bool DefaultInvert;  // opacity rows default to "fade down"
         public bool Scalable;       // scale/opacity accept the multiplicative mode
         public bool Percent;        // amounts are ratios: 0.05 shows as 5 %
-        public string Unit;         // "px", "°", "" (percent implies %)
+        public string Unit;         // "px", "\u00b0", "" (percent implies %)
 
         public ReactorTarget(string id, string module, string property,
                              double baseValue, double baseMin, double baseMax, double baseStep,
@@ -52,18 +55,14 @@ namespace Amc
     {
         public static readonly ReactorTarget[] All =
         {
-            new ReactorTarget("card/offsetX",     "card",     "offsetX",  0.0, -40.0,  40.0, 1.0, -60.0,  60.0, 40.0, 0.5,   4.0, false, false, false, "px"),
-            new ReactorTarget("card/offsetY",     "card",     "offsetY",  0.0, -40.0,  40.0, 1.0, -60.0,  60.0, 40.0, 0.5,   6.0, false, false, false, "px"),
+            new ReactorTarget("card/offset",      "card",     "offset",   0.0, -40.0,  40.0, 1.0, -48.0,  48.0, 40.0, 0.5,   6.0, false, false, false, "px"),
             new ReactorTarget("card/rotation",    "card",     "rotation", 0.0,  -8.0,   8.0, 0.5, -20.0,  20.0,  8.0, 0.5,   2.0, false, false, false, "\u00b0"),
-            new ReactorTarget("cover/offsetX",    "cover",    "offsetX",  0.0, -40.0,  40.0, 1.0, -60.0,  60.0, 40.0, 0.5,   3.0, false, false, false, "px"),
-            new ReactorTarget("cover/offsetY",    "cover",    "offsetY",  0.0, -40.0,  40.0, 1.0, -60.0,  60.0, 40.0, 0.5,   6.0, false, false, false, "px"),
+            new ReactorTarget("cover/offset",     "cover",    "offset",   0.0, -40.0,  40.0, 1.0, -48.0,  48.0, 40.0, 0.5,   6.0, false, false, false, "px"),
             new ReactorTarget("cover/scale",      "cover",    "scale",    1.0,   0.5,   1.5, 0.005, 0.30, 2.0,  0.50, 0.005, 0.03, false, true, true, ""),
             new ReactorTarget("cover/rotation",   "cover",    "rotation", 0.0, -15.0,  15.0, 0.5, -30.0,  30.0, 12.0, 0.5,   3.0, false, false, false, "\u00b0"),
-            new ReactorTarget("lyrics/offsetX",   "lyrics",   "offsetX",  0.0, -40.0,  40.0, 1.0, -60.0,  60.0, 40.0, 0.5,   3.0, false, false, false, "px"),
-            new ReactorTarget("lyrics/offsetY",   "lyrics",   "offsetY",  0.0, -40.0,  40.0, 1.0, -60.0,  60.0, 40.0, 0.5,   4.0, false, false, false, "px"),
+            new ReactorTarget("lyrics/offset",    "lyrics",   "offset",   0.0, -40.0,  40.0, 1.0, -48.0,  48.0, 40.0, 0.5,   4.0, false, false, false, "px"),
             new ReactorTarget("lyrics/opacity",   "lyrics",   "opacity",  1.0,   0.05,  1.0, 0.01, 0.0,   1.0,  0.60, 0.02,  0.30, true,  true, true, ""),
-            new ReactorTarget("progress/offsetX", "progress", "offsetX",  0.0, -40.0,  40.0, 1.0, -60.0,  60.0, 40.0, 0.5,   3.0, false, false, false, "px"),
-            new ReactorTarget("progress/offsetY", "progress", "offsetY",  0.0, -40.0,  40.0, 1.0, -60.0,  60.0, 40.0, 0.5,   4.0, false, false, false, "px"),
+            new ReactorTarget("progress/offset",  "progress", "offset",   0.0, -40.0,  40.0, 1.0, -48.0,  48.0, 40.0, 0.5,   4.0, false, false, false, "px"),
             new ReactorTarget("progress/scale",   "progress", "scale",    1.0,   0.5,   1.5, 0.005, 0.30, 2.0,  0.50, 0.005, 0.05, false, true, true, ""),
             new ReactorTarget("progress/opacity", "progress", "opacity",  1.0,   0.05,  1.0, 0.01, 0.0,   1.0,  0.60, 0.02,  0.30, true,  true, true, ""),
         };
@@ -89,6 +88,22 @@ namespace Amc
             return false;
         }
 
+        /// <summary>
+        /// Turns the two-axis targets of the first matrix (card/offsetX, cover/offsetY, ...)
+        /// into the free-offset target. The caller keeps the old axis as the row's angle.
+        /// </summary>
+        public static string NormalizeId(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return id;
+            int slash = id.LastIndexOf('/');
+            if (slash < 0) return id;
+            string prop = id.Substring(slash + 1);
+            if (string.Equals(prop, "offsetX", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(prop, "offsetY", StringComparison.OrdinalIgnoreCase))
+                return id.Substring(0, slash + 1) + "offset";
+            return id;
+        }
+
         public static List<ReactorTarget> ForModule(string module)
         {
             var list = new List<ReactorTarget>();
@@ -112,32 +127,24 @@ namespace Amc
         {
             public string Id;
             public Action<double> Set;
+            public Action<double, double> SetXY;
         }
 
         readonly List<Bind> _binds = new List<Bind>();
 
         public ReactorTargets(TranslateTransform cardShift, RotateTransform cardRotate,
-                              TranslateTransform coverShiftX, TranslateTransform coverShiftY,
-                              ScaleTransform coverScale, RotateTransform coverRotate,
-                              TranslateTransform lyricShiftX, TranslateTransform lyricShiftY, FrameworkElement lyricHost,
-                              TranslateTransform barShiftX, TranslateTransform barShiftY,
-                              ScaleTransform barScale, FrameworkElement barHost)
+                              TranslateTransform coverShift, ScaleTransform coverScale, RotateTransform coverRotate,
+                              TranslateTransform lyricShift, FrameworkElement lyricHost,
+                              TranslateTransform barShift, ScaleTransform barScale, FrameworkElement barHost)
         {
-            if (cardShift != null)
-            {
-                BindTo("card/offsetX", delegate(double v) { cardShift.X = v; });
-                BindTo("card/offsetY", delegate(double v) { cardShift.Y = v; });
-            }
+            if (cardShift != null) BindXY("card/offset", cardShift);
             if (cardRotate != null) BindTo("card/rotation", delegate(double v) { cardRotate.Angle = v; });
-            if (coverShiftX != null) BindTo("cover/offsetX", delegate(double v) { coverShiftX.X = v; });
-            if (coverShiftY != null) BindTo("cover/offsetY", delegate(double v) { coverShiftY.Y = v; });
+            if (coverShift != null) BindXY("cover/offset", coverShift);
             if (coverScale != null) BindTo("cover/scale", delegate(double v) { coverScale.ScaleX = coverScale.ScaleY = v; });
             if (coverRotate != null) BindTo("cover/rotation", delegate(double v) { coverRotate.Angle = v; });
-            if (lyricShiftX != null) BindTo("lyrics/offsetX", delegate(double v) { lyricShiftX.X = v; });
-            if (lyricShiftY != null) BindTo("lyrics/offsetY", delegate(double v) { lyricShiftY.Y = v; });
+            if (lyricShift != null) BindXY("lyrics/offset", lyricShift);
             if (lyricHost != null) BindTo("lyrics/opacity", delegate(double v) { lyricHost.Opacity = v; });
-            if (barShiftX != null) BindTo("progress/offsetX", delegate(double v) { barShiftX.X = v; });
-            if (barShiftY != null) BindTo("progress/offsetY", delegate(double v) { barShiftY.Y = v; });
+            if (barShift != null) BindXY("progress/offset", barShift);
             if (barScale != null) BindTo("progress/scale", delegate(double v) { barScale.ScaleX = barScale.ScaleY = v; });
             if (barHost != null) BindTo("progress/opacity", delegate(double v) { barHost.Opacity = v; });
         }
@@ -150,11 +157,18 @@ namespace Amc
             _binds.Add(b);
         }
 
+        void BindXY(string id, TranslateTransform t)
+        {
+            var b = new Bind();
+            b.Id = id;
+            b.SetXY = delegate(double x, double y) { t.X = x; t.Y = y; };
+            _binds.Add(b);
+        }
+
         /// <summary>
-        /// Compose every row that targets each property, then write the result. The first
-        /// row's Base anchors the property; "add" rows sum their amount, "scale" rows
-        /// multiply (base * (1 + amount*level)), invert flips the row's own signal so the
-        /// neutral value never flips. Multiple rows targeting one property stack.
+        /// Compose every row that targets each property, then write the result. Free offsets
+        /// project each row onto its own angle and sum the vectors. Scalar rows use the first
+        /// row's Base as the anchor, "add" rows sum their amount, "scale" rows multiply.
         /// </summary>
         public void Apply(List<Reactor> rows)
         {
@@ -162,6 +176,30 @@ namespace Amc
             {
                 Bind bind = _binds[b];
                 ReactorTarget t = ReactorCatalog.Get(bind.Id);
+
+                if (bind.SetXY != null)
+                {
+                    double x = 0.0, y = 0.0;
+                    if (rows != null)
+                    {
+                        for (int i = 0; i < rows.Count; i++)
+                        {
+                            Reactor r = rows[i];
+                            if (!r.On || r.Target != bind.Id) continue;
+                            double offset = r.Base + (r.Invert ? -1.0 : 1.0) * r.Amount * r.X;
+                            double rad = r.Angle * Math.PI / 180.0;
+                            x += offset * Math.Cos(rad);
+                            y += offset * Math.Sin(rad);
+                        }
+                    }
+                    if (x < t.Min) x = t.Min;
+                    if (x > t.Max) x = t.Max;
+                    if (y < t.Min) y = t.Min;
+                    if (y > t.Max) y = t.Max;
+                    bind.SetXY(x, y);
+                    continue;
+                }
+
                 double anchor = t.Base;
                 double add = 0.0;
                 double mul = 1.0;
