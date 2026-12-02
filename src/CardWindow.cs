@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -1879,9 +1880,31 @@ namespace Amc
             _displayHook = null;
         }
 
-        static Rect WorkArea()
+        Rect WorkArea()
         {
-            // SystemParameters.WorkArea is already in DIP and excludes the taskbar.
+            // Use the monitor the card is on, not the primary work area: on a secondary
+            // screen SystemParameters.WorkArea would clamp and snap the card back to the
+            // primary display. GetMonitorInfo returns device pixels; convert with the
+            // window's current DPI scale so the result stays in WPF DIPs.
+            try
+            {
+                IntPtr hwnd = new WindowInteropHelper(this).Handle;
+                if (hwnd != IntPtr.Zero)
+                {
+                    IntPtr mon = Native.MonitorFromWindow(hwnd, Native.MONITOR_DEFAULTTONEAREST);
+                    Native.MONITORINFO mi = new Native.MONITORINFO();
+                    mi.cbSize = Marshal.SizeOf(typeof(Native.MONITORINFO));
+                    if (Native.GetMonitorInfo(mon, ref mi))
+                    {
+                        double sc = DpiScale();
+                        if (sc <= 0) sc = 1.0;
+                        return new Rect(mi.rcWork.Left / sc, mi.rcWork.Top / sc,
+                                        (mi.rcWork.Right - mi.rcWork.Left) / sc,
+                                        (mi.rcWork.Bottom - mi.rcWork.Top) / sc);
+                    }
+                }
+            }
+            catch { }
             return SystemParameters.WorkArea;
         }
 
