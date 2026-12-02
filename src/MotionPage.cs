@@ -36,6 +36,8 @@ namespace Amc
 
         readonly List<MotionMeter> _motionMeters = new List<MotionMeter>();
         DispatcherTimer _motionTimer;
+        DispatcherTimer _perfTimer;
+        TextBlock _perfText;
 
         // ---- page ---------------------------------------------------------
 
@@ -43,6 +45,8 @@ namespace Amc
         {
             _motionMeters.Clear();
             if (_motionTimer != null) { _motionTimer.Stop(); _motionTimer = null; }
+            if (_perfTimer != null) { _perfTimer.Stop(); _perfTimer = null; }
+            MotionPerf.Reset();
 
             var root = new StackPanel();
             root.Children.Add(MotionIntroCard());
@@ -65,6 +69,8 @@ namespace Amc
             root.Unloaded += delegate
             {
                 if (_motionTimer != null) { _motionTimer.Stop(); _motionTimer = null; }
+                if (_perfTimer != null) { _perfTimer.Stop(); _perfTimer = null; }
+                _perfText = null;
             };
             return root;
         }
@@ -97,19 +103,71 @@ namespace Amc
             hint.Margin = new Thickness(0, 0, 0, 10);
             box.Children.Add(hint);
 
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
             var test = Pill(Strings.T("motion.test"), delegate
             {
                 ReactorEngine.TestPulse();
                 LyricsService.Log("reactor test pulse");
             }, false);
+            test.IsEnabled = _cfg.MotionEnabled;
+            test.Opacity = _cfg.MotionEnabled ? 1.0 : 0.45;
+
+            var master = new StackPanel { Orientation = Orientation.Horizontal };
+            master.Margin = new Thickness(0, 0, 0, 8);
+            master.Children.Add(Label(Strings.T("motion.master"), 11.5, TextDim, FontWeights.Normal));
+            var masterToggle = (FrameworkElement)Toggle(_cfg.MotionEnabled, delegate(bool v)
+            {
+                _cfg.MotionEnabled = v;
+                _cfg.Save();
+                test.IsEnabled = v;
+                test.Opacity = v ? 1.0 : 0.45;
+                UpdateMotionPerf();
+            });
+            masterToggle.Margin = new Thickness(10, 0, 10, 0);
+            master.Children.Add(masterToggle);
+            TextBlock masterHint = Hint(Strings.T("motion.masterHint"));
+            masterHint.VerticalAlignment = VerticalAlignment.Center;
+            master.Children.Add(masterHint);
+            box.Children.Add(master);
+
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(test);
             TextBlock testHint = Hint(Strings.T("motion.testHint"));
             testHint.Margin = new Thickness(10, 0, 0, 0);
             testHint.VerticalAlignment = VerticalAlignment.Center;
             row.Children.Add(testHint);
             box.Children.Add(row);
+
+            _perfText = Hint("");
+            _perfText.Margin = new Thickness(0, 8, 0, 0);
+            box.Children.Add(_perfText);
+            UpdateMotionPerf();
+            if (_perfTimer == null)
+            {
+                _perfTimer = new DispatcherTimer();
+                _perfTimer.Interval = TimeSpan.FromMilliseconds(500);
+                _perfTimer.Tick += delegate { UpdateMotionPerf(); };
+            }
+            _perfTimer.Start();
             return MotionBox(box);
+        }
+
+        void UpdateMotionPerf()
+        {
+            if (_perfText == null) return;
+            if (!_cfg.MotionEnabled)
+            {
+                _perfText.Text = Strings.T("motion.perfOff");
+                return;
+            }
+            if (MotionPerf.Fps <= 0.0)
+            {
+                _perfText.Text = Strings.T("motion.perfWait");
+                return;
+            }
+            _perfText.Text = string.Format(CultureInfo.InvariantCulture,
+                Strings.T("motion.perfFmt"),
+                MotionPerf.Fps.ToString("0", CultureInfo.InvariantCulture),
+                MotionPerf.AvgStepMs.ToString("0.00", CultureInfo.InvariantCulture));
         }
 
         UIElement MotionNoteCard(string text)

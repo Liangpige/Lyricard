@@ -241,6 +241,11 @@ namespace Amc
         public System.Collections.Generic.List<MotionPreset> MotionPresets =
             new System.Collections.Generic.List<MotionPreset>();
 
+        /// <summary>Global switch for the whole modulation matrix. Separate from every per-row
+        /// On flag and from the look presets: turning it off parks every target at its base and
+        /// stops the per-frame engine work without touching the card's static appearance.</summary>
+        public bool MotionEnabled = true;
+
         // Two presets the author ships with the app. They are seeded only on a first run
         // (no config.ini yet), so deleting them later stays deleted.
         static readonly string[] BuiltInPresets =
@@ -598,6 +603,7 @@ namespace Amc
                         case "ClearBg": if (bool.TryParse(v, out b)) ClearBg = b; break;
                         case "ArtSat": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtSat = d; break;
                         case "BassReact": BassReact = (v == "True" || v == "true" || v == "1"); break;
+                        case "MotionEnabled": MotionEnabled = (v == "True" || v == "true" || v == "1"); break;
                         case "BassGain": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BassGain = d; break;
                         case "BassAttack": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BassAttack = d; break;
                         case "BassRelease": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BassRelease = d; break;
@@ -794,7 +800,8 @@ namespace Amc
         {
             var p = new MotionPreset();
             p.Name = name;
-            p.Data = string.Join(";", ReactorPairs().ToArray());
+            p.Data = "MotionEnabled=" + (MotionEnabled ? "True" : "False") + ";"
+                + string.Join(";", ReactorPairs().ToArray());
             return p;
         }
 
@@ -808,7 +815,15 @@ namespace Amc
             {
                 int eq = pair.IndexOf('=');
                 if (eq <= 0) continue;
-                ApplyReactorKey(pair.Substring(0, eq).Trim(), pair.Substring(eq + 1).Trim());
+                string k = pair.Substring(0, eq).Trim();
+                string v = pair.Substring(eq + 1).Trim();
+                if (string.Equals(k, "MotionEnabled", StringComparison.OrdinalIgnoreCase))
+                {
+                    bool on;
+                    if (bool.TryParse(v, out on)) MotionEnabled = on;
+                    continue;
+                }
+                ApplyReactorKey(k, v);
             }
             ClampReactors();
         }
@@ -825,6 +840,8 @@ namespace Amc
                 // Reactor keys. Applying a look must not reshuffle the 律动 page, so skip them;
                 // the motion presets have their own store now.
                 if (k.StartsWith("Reactor", StringComparison.OrdinalIgnoreCase)) continue;
+                // The master switch belongs to 律动 too; an old look preset must never flip it.
+                if (k.StartsWith("Motion", StringComparison.OrdinalIgnoreCase)) continue;
                 ApplyKey(k, pair.Substring(eq + 1).Trim());
             }
             ClampAll();
@@ -1117,6 +1134,7 @@ namespace Amc
                 sb.AppendLine("BassOffset=" + BassOffset.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("BassScale=" + BassScale.ToString("0.####", CultureInfo.InvariantCulture));
                 sb.AppendLine("BassPreset=" + BassPreset.ToString(CultureInfo.InvariantCulture));
+                sb.AppendLine("MotionEnabled=" + (MotionEnabled ? "True" : "False"));
                 foreach (string line in ReactorPairs()) sb.AppendLine(line);
                 sb.AppendLine("MotionPresetCount=" + MotionPresets.Count.ToString(CultureInfo.InvariantCulture));
                 for (int i = 0; i < MotionPresets.Count; i++)

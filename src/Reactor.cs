@@ -162,6 +162,47 @@ namespace Amc
         }
     }
 
+    /// <summary>Cheap frame/step meter for the 律动 page. Counts every CompositionTarget tick
+    /// (including the ones the 60 fps cap drops) and the time spent inside Step+Apply, so the
+    /// page can show the real cost of the matrix rather than a guess.</summary>
+    public static class MotionPerf
+    {
+        static long _since;
+        static int _frames, _steps;
+        static double _stepSum;
+
+        public static double Fps { get; private set; }
+        public static double AvgStepMs { get; private set; }
+
+        public static void Frame(double stepMs)
+        {
+            long now = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (_since == 0) _since = now;
+            _frames++;
+            if (stepMs > 0.0) { _stepSum += stepMs; _steps++; }
+            double seconds = (now - _since) / (double)System.Diagnostics.Stopwatch.Frequency;
+            if (seconds >= 0.5)
+            {
+                Fps = _frames / seconds;
+                AvgStepMs = _steps > 0 ? _stepSum / _steps : 0.0;
+                _since = now;
+                _frames = 0;
+                _steps = 0;
+                _stepSum = 0.0;
+            }
+        }
+
+        public static void Reset()
+        {
+            _since = 0;
+            _frames = 0;
+            _steps = 0;
+            _stepSum = 0.0;
+            Fps = 0.0;
+            AvgStepMs = 0.0;
+        }
+    }
+
     /// <summary>Shared band analysis + stepping for every row.</summary>
     public static class ReactorEngine
     {

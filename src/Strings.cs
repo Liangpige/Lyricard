@@ -190,6 +190,13 @@ namespace Amc
                 "Each reactor picks a band and a module property. Presets: low 20-150 Hz, mid 150 Hz-2 kHz, high 4-16 kHz, full 20 Hz-16 kHz, or a custom range. Changes save when you let go.");
             Both("motion.test", "测试一下", "Test");
             Both("motion.testHint", "不用放歌，也能看到这一下", "Works without music");
+            Both("motion.master", "总开关", "Master");
+            Both("motion.masterHint",
+                "关闭后所有律动器都不生效，目标回到基准值；外观预设和卡片的样子不受影响。",
+                "Turns every reactor off at once and parks targets at their base; look presets and the card's static appearance are untouched.");
+            Both("motion.perfFmt", "帧率 {0} fps · 矩阵每帧 {1} ms", "{0} fps · matrix {1} ms/frame");
+            Both("motion.perfOff", "总开关已关，矩阵不参与每帧计算（帧率仍在采样）", "Master off; the matrix is parked (frame rate still sampled)");
+            Both("motion.perfWait", "正在采样帧率…", "Sampling the frame rate...");
             Both("motion.add", "新增律动器", "Add reactor");
             Both("motion.addHint", "最多 12 行", "Up to 12 rows");
             Both("motion.max", "已经到 12 行上限", "12 rows is the limit");

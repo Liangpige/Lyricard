@@ -271,6 +271,13 @@ The migrated rows are written back immediately, so the next launch starts from `
 - Two enabled rows on one target show a warning card and a `⚠` prefix: effects add up.
 - 测试一下 injects a synthetic 4 Hz beat for 1.4 s (`ReactorEngine.TestPulse`), so the shake can
   be tuned with no music playing.
+- 总开关 (`MotionEnabled`, default on) sits above it: off parks every row (`Reactor.Reset()` +
+  `ReactorTargets.Apply(null)`), leaves `OnBassFrame` running only as a frame counter, and greys
+  out 测试一下. It is saved in `config.ini` and captured by 律动 presets; look presets skip every
+  `Motion*`/`Reactor*` key, so applying one can never flip the matrix.
+- A 500 ms timer prints `帧率 97 fps · 矩阵每帧 0.10 ms` under the test row: `MotionPerf` counts
+  `CompositionTarget.Rendering` calls and the `ReactorEngine.Step` + `ReactorTargets.Apply`
+  `Stopwatch` span; with the master off it says the matrix is parked (frame rate still sampled).
 - Only the first module of a kind is driven; `layout.ini` keeps one section per kind, but the
   preview can add duplicates.
 
@@ -292,3 +299,8 @@ it never eats a desktop click. A layered window cannot do ClearType, so
 Cost: the old shake measured 7.8 points of one core at 60 fps, mostly the layered-window
 recomposite. The matrix adds per-row arithmetic (max 12 rows) and ten transform writes per frame —
 negligible next to that. If it ever matters, cap `OnBassFrame` at 30 fps.
+
+`MotionPerf` on the dev machine (125%, 144 Hz panel, idle card) reads 96–97 fps and 0.09–0.10 ms
+per matrix frame, with the master either on or off (off only skips the step). The timer runs only
+while the 律动 page is built and stops on `Unloaded`; leave it in — it is the fastest way to catch
+a regression on someone else's machine.

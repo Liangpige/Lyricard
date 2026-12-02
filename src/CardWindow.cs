@@ -73,6 +73,7 @@ namespace Amc
         ScaleTransform _reactorBarsScale;
         RotateTransform _reactorBarsRotate;
         ReactorTargets _reactorTargets;
+        bool _motionParked;
         bool _bassHooked;
         readonly System.Diagnostics.Stopwatch _bassClock = new System.Diagnostics.Stopwatch();
         double _bassLast;
@@ -2582,16 +2583,37 @@ namespace Amc
         {
             if (_reactorTargets == null || _cfg == null) return;
 
+            // Master switch: park every target at its base exactly once and skip the whole
+            // engine while it is off. The spectrum thread belongs to the bars/probe too, so it
+            // is deliberately not stopped here -- only the matrix work is.
+            if (!_cfg.MotionEnabled)
+            {
+                if (!_motionParked)
+                {
+                    _motionParked = true;
+                    if (_cfg.Reactors != null)
+                        for (int i = 0; i < _cfg.Reactors.Count; i++) _cfg.Reactors[i].Reset();
+                    _reactorTargets.Apply(null);
+                }
+                MotionPerf.Frame(0.0);
+                return;
+            }
+            _motionParked = false;
+
             double now = _bassClock.Elapsed.TotalSeconds;
             double dt = now - _bassLast;
-            if (dt < 1.0 / 61.0) return;
+            if (dt < 1.0 / 61.0) { MotionPerf.Frame(0.0); return; }
             _bassLast = now;
             // A stalled frame must not hand the explicit-Euler spring a huge step: at 6 Hz the
             // stiffness is ~1421 and dt above ~1/30 s kicks the card instead of shaking it.
             if (dt > 1.0 / 30.0) dt = 1.0 / 30.0;
 
+            long perfStart = System.Diagnostics.Stopwatch.GetTimestamp();
             ReactorEngine.Step(_cfg.Reactors, dt);
             _reactorTargets.Apply(_cfg.Reactors);
+            double perfMs = (System.Diagnostics.Stopwatch.GetTimestamp() - perfStart)
+                * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            MotionPerf.Frame(perfMs);
 
             string log = Environment.GetEnvironmentVariable("AMC_REACTOR_LOG");
             if (log == null) log = Environment.GetEnvironmentVariable("AMC_BASS_LOG");
