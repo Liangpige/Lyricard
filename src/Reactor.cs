@@ -33,6 +33,10 @@ namespace Amc
         public double Base;                       // resting value: 0 for offsets, 1 for scale/opacity
         public double Amount = 6.0;               // DIP, degrees, or ratio (0.05 = 5 %)
         public double Angle = 90.0;               // degrees, free-offset targets only (0 = right, 90 = down)
+        public double Threshold;                  // energy gate: below this the row rests
+        public double Gain = 1.0;                 // input gain before the curve
+        public double Curve = 1.0;                // pow(energy, Curve); 0.5 lifts quiet parts, 2 is peaky
+        public double Smoothing;                  // 0..0.95 EMA on the raw band
         public double Attack = 0.012;             // seconds to reach a new peak
         public double Release = 0.120;            // seconds to fall back
         public double Freq = 2.5;                 // spring frequency, Hz
@@ -47,7 +51,7 @@ namespace Amc
         public bool SecRange;
         public bool HasBase;                      // a Base key was present (else take the target's)
         public bool HasAngle;                     // an Angle key was present (else 90 for free offsets)
-        internal double X, V, Env, Level;
+        internal double X, V, Env, Level, Smoothed;
         // Numbers from the last analysis frame, for the AMC_BAND_LOG trace.
         public double LastRms, LastLevel, LastLo, LastHi;
 
@@ -57,6 +61,7 @@ namespace Amc
             V = 0.0;
             Env = 0.0;
             Level = 0.0;
+            Smoothed = 0.0;
         }
 
         /// <summary>A fresh row aimed at <paramref name="target"/>.</summary>
@@ -98,11 +103,22 @@ namespace Amc
             if (!On) { Reset(); return; }
             if (dt <= 0.0 || dt > 0.25) dt = 1.0 / 60.0;
 
+            // 1) EMA the raw band so a row can trail the beat if the user wants that.
+            double sm = Smoothing;
+            if (sm < 0.0) sm = 0.0;
+            if (sm > 0.95) sm = 0.95;
+            Smoothed = Smoothed * sm + input * (1.0 - sm);
+
+            // 2) gain, 3) threshold gate, 4) response curve.
+            double e = Smoothed * Gain;
+            if (e < Threshold) e = 0.0;
+            if (e > 0.0) e = Math.Pow(e, Curve);
+
             double a = Attack < 0.002 ? 0.002 : Attack;
             double r = Release < 0.002 ? 0.002 : Release;
-            double k = input > Env ? dt / a : dt / r;
+            double k = e > Env ? dt / a : dt / r;
             if (k > 1.0) k = 1.0;
-            Env += (input - Env) * k;
+            Env += (e - Env) * k;
 
             // Room tone is not a beat. Same floor the old single-band shake used.
             double target = Env < 0.006 ? 0.0 : Env;

@@ -438,12 +438,44 @@ namespace Amc
             string[] feel = { Strings.T("motion.feel.bouncy"), Strings.T("motion.feel.smooth"), Strings.T("motion.feel.hard") };
             box.Children.Add(LineRow(Strings.T("motion.feel"), Segmented(feel, FeelIndex(r), delegate(int i)
             {
-                if (i == 0) { r.Attack = 0.008; r.Release = 0.100; r.Freq = 2.8; r.Zeta = 0.50; }
-                else if (i == 1) { r.Attack = 0.030; r.Release = 0.260; r.Freq = 1.8; r.Zeta = 0.90; }
-                else { r.Attack = 0.004; r.Release = 0.060; r.Freq = 4.0; r.Zeta = 0.70; }
+                if (i == 0)
+                {
+                    r.Attack = 0.008; r.Release = 0.100; r.Freq = 2.8; r.Zeta = 0.50;
+                    r.Threshold = 0.02; r.Gain = 1.0; r.Curve = 1.0; r.Smoothing = 0.20;
+                }
+                else if (i == 1)
+                {
+                    r.Attack = 0.030; r.Release = 0.260; r.Freq = 1.8; r.Zeta = 0.90;
+                    r.Threshold = 0.03; r.Gain = 0.8; r.Curve = 0.9; r.Smoothing = 0.55;
+                }
+                else
+                {
+                    r.Attack = 0.004; r.Release = 0.060; r.Freq = 4.0; r.Zeta = 0.70;
+                    r.Threshold = 0.06; r.Gain = 1.6; r.Curve = 1.25; r.Smoothing = 0.05;
+                }
                 _cfg.Save();
                 RebuildAll();
             })));
+
+            box.Children.Add(SliderRow(Strings.T("reactor.threshold"), 0.0, 1.0, r.Threshold, 0.01,
+                delegate(double v) { return Num(v, "0.00"); },
+                delegate(double v) { r.Threshold = v; },
+                delegate { _cfg.Save(); }));
+
+            box.Children.Add(SliderRow(Strings.T("reactor.gain"), 0.1, 5.0, r.Gain, 0.05,
+                delegate(double v) { return Num(v, "0.00"); },
+                delegate(double v) { r.Gain = v; },
+                delegate { _cfg.Save(); }));
+
+            box.Children.Add(SliderRow(Strings.T("reactor.curve"), 0.1, 2.0, r.Curve, 0.05,
+                delegate(double v) { return Num(v, "0.00"); },
+                delegate(double v) { r.Curve = v; },
+                delegate { _cfg.Save(); }));
+
+            box.Children.Add(SliderRow(Strings.T("reactor.smoothing"), 0.0, 0.95, r.Smoothing, 0.05,
+                delegate(double v) { return Num(v, "0.00"); },
+                delegate(double v) { r.Smoothing = v; },
+                delegate { _cfg.Save(); }));
 
             box.Children.Add(SliderRow(Strings.T("lbl.bassattack"), 2, 60, r.Attack * 1000.0, 1,
                 delegate(double v) { return Num(v, "0") + " ms"; },

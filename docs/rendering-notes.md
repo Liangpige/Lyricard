@@ -120,6 +120,28 @@ Default 2.5 Hz at zeta 0.75 (one visible overshoot per beat). Each row owns its 
 envelope; `dt` is clamped to 1/30 s so a stalled frame cannot kick the explicit-Euler spring;
 `x` is clamped to [-0.6, 1.4]. Everything integrates with `dt`, so 144 Hz behaves like 60 Hz.
 
+Between the band analysis and the envelope follower every row runs four feel controls:
+
+    smooth = smooth * Smoothing + band * (1 - Smoothing)   # 0 = raw, 0.95 = very lazy
+    e      = smooth * Gain
+    if (e < Threshold) e = 0                               # rest below the floor
+    e      = pow(e, Curve)                                 # 0.5 lifts quiet hits, 2 = peaky
+
+| control | range | default | note |
+|---|---|---|---|
+| 触发阈值 Threshold | 0–1 | 0 | kills room-tone jitter; a hard gate, so above it the value is unchanged |
+| 灵敏度 Gain | 0.1–5 | 1 | evens out quiet and loud tracks |
+| 响应曲线 Curve | 0.1–2 | 1 | 1 = linear, <1 boosts small hits, >1 only lets peaks through |
+| 包络平滑 Smoothing | 0–0.95 | 0 | per-frame EMA on the band; high values trail the beat |
+
+The three handfeel presets fill all eight values, so switching a preset is reproducible:
+
+| preset | threshold | gain | curve | smoothing | attack | release | stiffness | zeta |
+|---|---|---|---|---|---|---|---|---|
+| Q弹 | 0.02 | 1.0 | 1.0 | 0.20 | 8 ms | 100 ms | ~310 (2.8 Hz) | 0.50 |
+| 平滑 | 0.03 | 0.8 | 0.90 | 0.55 | 30 ms | 260 ms | ~128 (1.8 Hz) | 0.90 |
+| 硬切 | 0.06 | 1.6 | 1.25 | 0.05 | 4 ms | 60 ms | ~632 (4.0 Hz) | 0.70 |
+
 ### Bands
 
 Bands are now plain frequency ranges over the same 1024-point FFT (46.9 Hz/bin at 48 kHz), so a
@@ -186,7 +208,8 @@ Rows live in `config.ini` as flat keys, like the preset capsules:
 Look presets no longer carry the matrix: 律动 has its own capsules, stored as
 `MotionPresetCount=N` and `MotionPresetN=名字|pairs` (the same flat pairs, joined by `;`).
 `Config.ClampAll()` validates target/source/mode, clamps Base to the target's resting range,
-Amount to 0..maximum, attack/release to 0.002–0.5 s, freq to 0.5–8 Hz, zeta to 0.1–2. Sources are
+Amount to 0..maximum, attack/release to 0.002–0.5 s, freq to 0.5–8 Hz, zeta to 0.1–2,
+Threshold to 0..1, Gain to 0.1..5, Curve to 0.1..2, Smoothing to 0..0.95. Sources are
 `full | low | mid | high | custom`; preset rows force their canonical range on load, custom rows
 keep 20..16000 with at least 5 Hz between the edges.
 

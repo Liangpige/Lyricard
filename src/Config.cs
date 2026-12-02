@@ -778,6 +778,10 @@ namespace Amc
                 l.Add("Reactor" + i + ".Release=" + r.Release.ToString("0.####", CultureInfo.InvariantCulture));
                 l.Add("Reactor" + i + ".Freq=" + r.Freq.ToString("0.####", CultureInfo.InvariantCulture));
                 l.Add("Reactor" + i + ".Zeta=" + r.Zeta.ToString("0.####", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".Threshold=" + r.Threshold.ToString("0.####", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".Gain=" + r.Gain.ToString("0.####", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".Curve=" + r.Curve.ToString("0.####", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".Smoothing=" + r.Smoothing.ToString("0.####", CultureInfo.InvariantCulture));
                 l.Add("Reactor" + i + ".Invert=" + (r.Invert ? "True" : "False"));
                 l.Add("Reactor" + i + ".On=" + (r.On ? "True" : "False"));
             }
@@ -917,6 +921,10 @@ namespace Amc
                 case "Release": if (ParseD(v, out d)) r.Release = d; break;
                 case "Freq": if (ParseD(v, out d)) r.Freq = d; break;
                 case "Zeta": if (ParseD(v, out d)) r.Zeta = d; break;
+                case "Threshold": if (ParseD(v, out d)) r.Threshold = d; break;
+                case "Gain": if (ParseD(v, out d)) r.Gain = d; break;
+                case "Curve": if (ParseD(v, out d)) r.Curve = d; break;
+                case "Smoothing": if (ParseD(v, out d)) r.Smoothing = d; break;
                 case "Invert": r.Invert = v == "True" || v == "true" || v == "1"; break;
                 case "On": r.On = v == "True" || v == "true" || v == "1"; break;
                 // Min/Max are safety rails now; older configs still parse, the values are ignored.
@@ -1011,6 +1019,10 @@ namespace Amc
                 r.Release = Clamp(r.Release, 0.002, 0.500);
                 r.Freq = Clamp(r.Freq, 0.5, 8.0);
                 r.Zeta = Clamp(r.Zeta, 0.1, 2.0);
+                r.Threshold = Clamp(r.Threshold, 0.0, 1.0);
+                r.Gain = Clamp(r.Gain, 0.1, 5.0);
+                r.Curve = Clamp(r.Curve, 0.1, 2.0);
+                r.Smoothing = Clamp(r.Smoothing, 0.0, 0.95);
             }
         }
 

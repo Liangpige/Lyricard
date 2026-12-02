@@ -205,6 +205,10 @@ namespace Amc
             Both("motion.inverted", "反相", "Inverted");
             Both("motion.stiffness", "弹簧刚度", "Stiffness");
             Both("motion.feel", "手感预设", "Feel preset");
+            Both("reactor.threshold", "触发阈值", "Threshold");
+            Both("reactor.gain", "灵敏度", "Gain");
+            Both("reactor.curve", "响应曲线", "Curve");
+            Both("reactor.smoothing", "包络平滑", "Smoothing");
             Both("motion.feel.bouncy", "Q 弹", "Bouncy");
             Both("motion.feel.smooth", "平滑", "Smooth");
             Both("motion.feel.hard", "硬切", "Hard");
