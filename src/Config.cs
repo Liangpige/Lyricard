@@ -246,6 +246,11 @@ namespace Amc
         /// stops the per-frame engine work without touching the card's static appearance.</summary>
         public bool MotionEnabled = true;
 
+        /// <summary>Revision of <see cref="PresetSeed"/> already delivered to this config. A
+        /// shipped preset bundle carries a revision; a config below it receives the missing
+        /// presets once, and later revisions never touch a config that has seen this one.</summary>
+        public int PresetSeedRevision;
+
         // Two presets the author ships with the app. They are seeded only on a first run
         // (no config.ini yet), so deleting them later stays deleted.
         static readonly string[] BuiltInPresets =
@@ -403,6 +408,7 @@ namespace Amc
                 if (!File.Exists(ConfigPath))
                 {
                     c.SeedBuiltInPresets();
+                    PresetSeed.Apply(c);
                     c.FinishReactors();
                     c.ClampAll();
                     c.Save();          // write the seeds out, so the presets exist before the first edit
@@ -428,6 +434,11 @@ namespace Amc
                         }
                         continue;
                     }
+                    if (k == "PresetSeedRev")
+                    {
+                        c.ApplyKey(k, v);
+                        continue;
+                    }
                     if (k.StartsWith("Preset"))
                     {
                         int bar = v.IndexOf('|');
@@ -442,6 +453,7 @@ namespace Amc
                 }
             }
             catch { }
+            bool presetSeeded = PresetSeed.Apply(c);
             bool hadReactors = c._reactorConfigured;
             c.FinishReactors();
             c.ClampAll();
@@ -461,6 +473,7 @@ namespace Amc
             // Persist the one-time migration so the next launch reads Reactor keys instead of
             // re-deriving the same two rows from the legacy Bass* values.
             if (!hadReactors) c.Save();
+            if (presetSeeded) c.Save();
             return c;
         }
 
@@ -604,6 +617,12 @@ namespace Amc
                         case "ArtSat": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtSat = d; break;
                         case "BassReact": BassReact = (v == "True" || v == "true" || v == "1"); break;
                         case "MotionEnabled": MotionEnabled = (v == "True" || v == "true" || v == "1"); break;
+                        case "PresetSeedRev":
+                            {
+                                int rev;
+                                if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out rev)) PresetSeedRevision = rev;
+                            }
+                            break;
                         case "BassGain": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BassGain = d; break;
                         case "BassAttack": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BassAttack = d; break;
                         case "BassRelease": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BassRelease = d; break;
@@ -1193,6 +1212,7 @@ namespace Amc
                 sb.AppendLine("BarFillColor=" + BarFillColor);
                 sb.AppendLine("ArtSize=" + ArtSize.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("ArtistMaxChars=" + ArtistMaxChars);
+                sb.AppendLine("PresetSeedRev=" + PresetSeedRevision.ToString(CultureInfo.InvariantCulture));
                 for (int i = 0; i < Presets.Count; i++)
                     sb.AppendLine("Preset" + i + "=" + Presets[i].Name + "|" + Presets[i].Data);
                 File.WriteAllText(ConfigPath, sb.ToString(), Encoding.UTF8);
