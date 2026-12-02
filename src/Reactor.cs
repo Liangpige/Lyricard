@@ -6,10 +6,16 @@
 // (cover Y and cover scale), and several rows can drive the same property -- the
 // target layer adds or multiplies them in order.
 //
+// A row is described the way an audio plug-in describes a modulation: a base
+// value (where the parameter sits with no signal) and an amount (how far the
+// signal may push it). Direction is a separate invert switch, so users never
+// have to reason about absolute min/max. Safety clamps still live in the target
+// catalogue; they are not part of the editing model.
+//
 // The analysis itself is shared: whatever the rows ask for, the card asks the
-// audio thread for one low reading and one high reading per frame. Each row owns
-// its envelope and its spring, because a bouncy cover and a slow lyric fade want
-// different feels even when they follow the same kick.
+// audio thread for one low, one mid and one high reading per frame. Each row
+// owns its envelope and its spring, because a bouncy cover and a slow lyric
+// fade want different feels even when they follow the same kick.
 // ---------------------------------------------------------------------------
 using System;
 using System.Collections.Generic;
@@ -19,21 +25,24 @@ namespace Amc
     /// <summary>One row of the modulation matrix. Mutable on purpose; the UI edits it live.</summary>
     public class Reactor
     {
-        public string Source = "low";             // low | high
+        public string Source = "low";             // low | mid | high
         public string Target = "cover/offsetY";  // see ReactorCatalog
-        public string Mode = "add";               // add | scale
-        public double Amount = 6.0;               // DIP, degrees, or ratio (0.03 = +3 %)
+        public string Mode = "add";               // add | scale (scale only on scalable targets)
+        public double Base;                       // resting value: 0 for offsets, 1 for scale/opacity
+        public double Amount = 6.0;               // DIP, degrees, or ratio (0.05 = 5 %)
         public double Attack = 0.012;             // seconds to reach a new peak
         public double Release = 0.120;            // seconds to fall back
         public double Freq = 2.5;                 // spring frequency, Hz
         public double Zeta = 0.75;                // damping ratio
-        public bool Invert;
-        public double Min = -40.0;                // hard clamp on the final value
-        public double Max = 40.0;
+        public bool Invert;                       // true: base - amount
         public bool On = true;
 
-        // Runtime only. Open is the UI's expanded state; it is deliberately not saved.
-        public bool Open;
+        // Runtime only. None of these are saved.
+        public bool Open;                         // row expanded
+        public bool SecTrigger;                   // the three editor groups
+        public bool SecFeel;
+        public bool SecRange;
+        public bool HasBase;                      // a Base key was present (else take the target's)
         internal double X, V, Env, Level;
 
         public void Reset()
@@ -44,20 +53,32 @@ namespace Amc
             Level = 0.0;
         }
 
-        /// <summary>A fresh row aimed at <paramref name="target"/>, with that target's neutral clamp.</summary>
+        /// <summary>A fresh row aimed at <paramref name="target"/>.</summary>
         public static Reactor Create(string target)
         {
             ReactorTarget t = ReactorCatalog.Get(target);
             Reactor r = new Reactor();
             r.Target = t.Id;
+            r.Base = t.Base;
+            r.HasBase = true;
             r.Amount = t.DefaultAmount;
-            r.Min = t.Min;
-            r.Max = t.Max;
+            r.SecTrigger = true;
             return r;
         }
 
         /// <summary>0..1 envelope, for the little meter in the editor.</summary>
         public double Meter { get { return Env < 0.0 ? 0.0 : (Env > 1.0 ? 1.0 : Env); } }
+
+        /// <summary>Spring stiffness K = (2 pi f)^2, the number the editor exposes.</summary>
+        public double Stiffness
+        {
+            get { double w = 2.0 * Math.PI * (Freq < 0.2 ? 0.2 : Freq); return w * w; }
+            set
+            {
+                double k = value < 40.0 ? 40.0 : value;
+                Freq = Math.Sqrt(k) / (2.0 * Math.PI);
+            }
+        }
 
         /// <summary>One frame of envelope + spring. <paramref name="dt"/> in seconds.</summary>
         public void Step(double dt, double input)
@@ -89,7 +110,15 @@ namespace Amc
     public static class ReactorEngine
     {
         /// <summary>Last frame's normalised readings, for logging and for the page meters.</summary>
-        public static double LastLow, LastHigh;
+        public static double LastLow, LastMid, LastHigh;
+
+        // A short synthetic hit so the editor can be judged without music playing. It is
+        // deliberately not routed through the speakers: the card reads the same envelope a
+        // real kick would produce, and the engine works even when the audio probe is off.
+        static double _testAt = -1.0;
+        public static bool TestActive { get { return _testAt >= 0.0; } }
+
+        public static void TestPulse() { _testAt = 0.0; }
 
         public static bool AnyOn(List<Reactor> rows)
         {
@@ -102,13 +131,30 @@ namespace Amc
         {
             if (rows == null || rows.Count == 0)
             {
-                LastLow = LastHigh = 0.0;
+                LastLow = LastMid = LastHigh = 0.0;
                 return;
             }
+
+            // The test pulse advances even when the rows are all off, so the next enable
+            // does not inherit a stale half-finished burst.
+            double test = 0.0;
+            if (_testAt >= 0.0)
+            {
+                _testAt += dt;
+                if (_testAt > 1.4) _testAt = -1.0;
+                else
+                {
+                    double env = Math.Exp(-3.2 * _testAt);
+                    double beat = 0.58 + 0.42 * Math.Sin(_testAt * 2.0 * Math.PI * 4.0);
+                    test = env * beat;
+                    if (test < 0.0) test = 0.0;
+                }
+            }
+
             if (!AnyOn(rows))
             {
                 for (int i = 0; i < rows.Count; i++) rows[i].Reset();
-                LastLow = LastHigh = 0.0;
+                LastLow = LastMid = LastHigh = 0.0;
                 return;
             }
 
@@ -121,12 +167,34 @@ namespace Amc
             if (!ok || low < 0.0) low = 0.0;
             low = Math.Pow(Math.Min(1.10, low / 0.55), 0.85);
 
+            double mid = MidBand();
             double high = HighBand();
             LastLow = low;
+            LastMid = mid;
             LastHigh = high;
 
             for (int i = 0; i < rows.Count; i++)
-                rows[i].Step(dt, rows[i].Source == "high" ? high : low);
+            {
+                Reactor r = rows[i];
+                double band = r.Source == "high" ? high : (r.Source == "mid" ? mid : low);
+                if (test > band) band = test;
+                r.Step(dt, band);
+            }
+        }
+
+        /// <summary>
+        /// 150 Hz - 2 kHz as a 0..1 level. The FFT bin is 47 Hz at 48 kHz, so this band still
+        /// has ~39 bins; the energy sum is hotter than a single bin, hence its own dB window.
+        /// </summary>
+        static double MidBand()
+        {
+            bool ok;
+            double db = AudioSpectrum.BandDb(150.0, 2000.0, out ok);
+            if (!ok || db < -75.0) return 0.0;
+            double lvl = (db + 50.0) / 35.0;
+            if (lvl < 0.0) lvl = 0.0;
+            if (lvl > 1.1) lvl = 1.1;
+            return Math.Pow(lvl, 0.85);
         }
 
         /// <summary>

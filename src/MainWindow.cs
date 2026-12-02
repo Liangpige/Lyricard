@@ -636,6 +636,7 @@ namespace Amc
             };
             tabs.Children.Add(Tab("home", Strings.T("nav.home")));
             tabs.Children.Add(Tab("look", Strings.T("nav.appearance")));
+            tabs.Children.Add(Tab("motion", Strings.T("nav.motion")));
             tabs.Children.Add(Tab("lyrics", Strings.T("nav.lyrics")));
             tabs.Children.Add(Tab("settings", Strings.T("nav.settings")));
             tabs.Children.Add(Tab("about", Strings.T("nav.about")));
@@ -829,6 +830,7 @@ namespace Amc
 
             UIElement body;
             if (key == "look") body = LookPage();
+            else if (key == "motion") body = MotionPage();
             else if (key == "lyrics") body = LyricsPage();
             else if (key == "settings") body = SettingsPage();
             else if (key == "about") body = AboutPage();
@@ -1609,7 +1611,6 @@ namespace Amc
             else if (On("rail.buttons")) ButtonStop(box);
             else if (On("sec.spectrum")) SpectrumStop(box);
             else if (On("rail.art")) ArtStop(box);
-            else if (On("rail.motion")) MotionStop(box);
             else PresetStop(box);
 
             _lookBox = box;

@@ -165,6 +165,41 @@ namespace Amc
             Both("reactor.max", "上限", "Max");
             Both("reactor.on", "启用", "On");
             Both("reactor.meter", "实时电平", "Live level");
+
+            Both("nav.motion", "律动", "Motion");
+            Both("motion.caption", "律动矩阵", "Motion matrix");
+            Both("motion.hint",
+                "每个律动器挑一个频段、一个模块属性。低频 20–150 Hz、中频 150 Hz–2 kHz、高频 4–16 kHz。调完松手就写入 config.ini。",
+                "Each reactor picks one band and one module property. Low 20-150 Hz, mid 150 Hz-2 kHz, high 4-16 kHz. Changes are saved when you let go.");
+            Both("motion.test", "测试一下", "Test");
+            Both("motion.testHint", "不用放歌，也能看到这一下", "Works without music");
+            Both("motion.add", "新增律动器", "Add reactor");
+            Both("motion.addHint", "最多 12 行", "Up to 12 rows");
+            Both("motion.max", "已经到 12 行上限", "12 rows is the limit");
+            Both("motion.empty", "还没有律动器。点下面按钮加一行。", "No reactors yet. Add a row below.");
+            Both("motion.conflict.title", "多个控制器作用于同一属性，效果将叠加", "Several reactors share one property; their effects stack");
+            Both("motion.preset", "律动预设", "Motion presets");
+            Both("motion.presetHint", "只存律动，不动外观；最多 10 条。", "Saves the matrix only, up to 10 presets.");
+            Both("motion.presetName", "预设名字", "Preset name");
+            Both("motion.save", "保存当前", "Save current");
+            Both("motion.defaultName", "律动 {0}", "Motion {0}");
+            Both("motion.presetEmpty", "还没有律动预设。", "No motion presets yet.");
+            Both("motion.sec.trigger", "触发规则", "Trigger");
+            Both("motion.sec.feel", "物理手感", "Feel");
+            Both("motion.sec.range", "幅度范围", "Range");
+            Both("motion.base", "基准值", "Rest");
+            Both("motion.amount", "最大偏移量", "Amount");
+            Both("motion.invert", "方向反相", "Invert");
+            Both("motion.invertHint", "关闭 = 基准 + 偏移；开启 = 基准 − 偏移。", "Off = rest + amount; on = rest - amount.");
+            Both("motion.inverted", "反相", "Inverted");
+            Both("motion.stiffness", "弹簧刚度", "Stiffness");
+            Both("motion.feel", "手感预设", "Feel preset");
+            Both("motion.feel.bouncy", "Q 弹", "Bouncy");
+            Both("motion.feel.smooth", "平滑", "Smooth");
+            Both("motion.feel.hard", "硬切", "Hard");
+            Both("motion.addOnly", "位移和旋转只有叠加模式。", "Offsets and rotation only add.");
+            Both("reactor.mid", "中频", "Mid");
+            Both("reactor.prop.offsetX", "左右位移", "Offset X");
             Both("page.home.cef", "调试模式启动", "Debug-port start");
             Both("cef.hint",
                 "Chromium 内核的播放器带调试端口启动后，能直接读到页面里的播放进度条，比系统媒体时间轴准得多。点按钮会用 --remote-debugging-port 启动它，并顺手打开「进度读取」；如果它已经在播放，会先退出再启动，播放会中断。",

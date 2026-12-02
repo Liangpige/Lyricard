@@ -1343,9 +1343,9 @@ namespace Amc
             // Every module now has a transform channel; the matrix only writes to these.
             _reactorTargets = new ReactorTargets(
                 _bassShift, _reactorCardRotate,
-                _reactorCoverShift, _reactorCoverScale, _reactorCoverRotate,
-                _reactorLyricShift, _hostLyric,
-                _reactorBarShift, _reactorBarScale, _barRow);
+                _reactorCoverShift, _reactorCoverShift, _reactorCoverScale, _reactorCoverRotate,
+                _reactorLyricShift, _reactorLyricShift, _hostLyric,
+                _reactorBarShift, _reactorBarShift, _reactorBarScale, _barRow);
 
             // --- interactions ---
             _card.MouseLeftButtonDown += OnCardMouseDown;
@@ -2562,6 +2562,7 @@ namespace Amc
                 int rows = _cfg.Reactors == null ? 0 : _cfg.Reactors.Count;
                 double first = rows > 0 ? _cfg.Reactors[0].X : 0.0;
                 LyricsService.Log("reactor low=" + ReactorEngine.LastLow.ToString("0.00", CultureInfo.InvariantCulture)
+                    + " mid=" + ReactorEngine.LastMid.ToString("0.00", CultureInfo.InvariantCulture)
                     + " high=" + ReactorEngine.LastHigh.ToString("0.00", CultureInfo.InvariantCulture)
                     + " rows=" + rows
                     + " x0=" + first.ToString("0.00", CultureInfo.InvariantCulture)

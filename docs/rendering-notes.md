@@ -94,14 +94,15 @@ small modulation matrix. The 律动 page is a list of connections: `来源频段
 expandable row each. The engine runs every row's envelope and spring once per frame and composes
 the results onto dedicated transform channels owned by `CardWindow`.
 
-    # every enabled row that targets the same property:
-    add:    value += Amount * (Invert ? -x : x)
-    scale:  value *= (1 - Amount) + Amount * (Invert ? 1-x : x)
-    value = clamp(value, Min, Max)      # no matching row -> target.Base
+    # every enabled row that targets the same property (first row's Base anchors):
+    level   = Invert ? -x : x
+    add:    value += Amount * level
+    scale:  value *= 1 + Amount * level
+    value   = clamp(value, Min, Max)    # no matching row -> target.Base
 
-`Amount` is the only depth control. `Min`/`Max` are hard clamps, never the neutral point --
-that is `Base` (0 for offsets/rotation, 1 for scale/opacity), because a matrix that maps
-`[-1,1]` onto `[Min,Max]` cannot express "at rest = 0".
+`Base` is the resting value (0 for offsets/rotation, 1 for scale/opacity), `Amount` is the
+maximum travel, and `Invert` flips the direction. The old 下限/上限 UI is gone; `Min`/`Max`
+survive only as hidden safety rails.
 
 The spring is the same one the old shake used:
 
@@ -116,6 +117,8 @@ envelope; `dt` is clamped to 1/30 s so a stalled frame cannot kick the explicit-
 
 - **低频 20–150 Hz** — time domain (`AudioSpectrum.BassEnergy`, 512-sample ring, 2x one-pole HP 20 Hz
   + 2x LP 150 Hz). The 1024-point FFT resolves 47 Hz per bin, i.e. three bins for this whole band.
+- **中频 150 Hz–2 kHz** — FFT (`AudioSpectrum.BandDb`), mapped `((dB + 50) / 35)` then `pow(.85)`,
+  clamped to 0..1.1. This is the vocal/presence band, used for lyric breathing.
 - **高频 4–16 kHz** — FFT (`AudioSpectrum.BandDb`), mapped `((dB + 55) / 35)` then `pow(.85)`,
   clamped to 0..1.1. It stops at 16 kHz on purpose: near Nyquist the device rolls off and the
   band would read as silence. High energy is much quieter than bass in normal music — raise the
@@ -123,18 +126,22 @@ envelope; `dt` is clamped to 1/30 s so a stalled frame cannot kick the explicit-
 
 ### Targets
 
-| id | base | clamp | default amount |
+| id | base | safety clamp | default amount |
 |---|---|---|---|
+| card/offsetX | 0 | ±40 px | 4 px |
 | card/offsetY | 0 | ±40 px | 6 px |
 | card/rotation | 0 | ±8° | 2° |
+| cover/offsetX | 0 | ±40 px | 4 px |
 | cover/offsetY | 0 | ±40 px | 6 px |
 | cover/scale | 1 | 0.5–1.5 | 0.03 (3 %) |
 | cover/rotation | 0 | ±15° | 3° |
+| lyrics/offsetX | 0 | ±40 px | 4 px |
 | lyrics/offsetY | 0 | ±40 px | 4 px |
-| lyrics/opacity | 1 | 0.05–1 | −0.35 |
+| lyrics/opacity | 1 | 0.05–1 | 0.30 (invert on) |
+| progress/offsetX | 0 | ±40 px | 4 px |
 | progress/offsetY | 0 | ±40 px | 4 px |
 | progress/scale | 1 | 0.5–1.5 | 0.05 (5 %) |
-| progress/opacity | 1 | 0.05–1 | −0.30 |
+| progress/opacity | 1 | 0.05–1 | 0.30 (invert on) |
 
 Text modules are only offered Y offset / opacity — never scale or rotate. Scaling a split glyph run
 through `RenderTransform` softens it (the `LayoutTransform` note above), and rotating a text box
@@ -149,36 +156,42 @@ Rows live in `config.ini` as flat keys, like the preset capsules:
     Reactor0.Source=low
     Reactor0.Target=card/offsetY
     Reactor0.Mode=add
+    Reactor0.Base=0
     Reactor0.Amount=16
     Reactor0.Attack=0.02
     Reactor0.Release=0.15
     Reactor0.Freq=2
     Reactor0.Zeta=0.9
     Reactor0.Invert=False
-    Reactor0.Min=-40
-    Reactor0.Max=40
     Reactor0.On=True
 
-`LookPairs()` includes every row, so look presets carry the matrix. `Config.ClampAll()` validates
-target/source/mode, clamps Amount to the target's range, attack/release to 0.002–0.5 s, freq to
-0.5–8 Hz, zeta to 0.1–2, and Min/Max to the target's clamp.
+Look presets no longer carry the matrix: 律动 has its own capsules, stored as
+`MotionPresetCount=N` and `MotionPresetN=名字|pairs` (the same flat pairs, joined by `;`).
+`Config.ClampAll()` validates target/source/mode, clamps Base to the target's resting range,
+Amount to 0..maximum, attack/release to 0.002–0.5 s, freq to 0.5–8 Hz, zeta to 0.1–2.
 
 A config with no `Reactor*` key is migrated once in `Config.Load`: the legacy
 `BassReact/BassGain/BassAttack/BassRelease/BassFreq/BassZeta/BassOffset/BassScale` become two rows —
 `card/offsetY` with `Amount = BassOffset * BassGain`, and `cover/scale` with
-`Amount = BassScale * BassGain` — sharing the old envelope/spring values and `On = BassReact`.
+`Amount = BassScale * BassGain` — sharing the old envelope/spring values and `On = BassReact`,
+with `Base` taken from each target. Legacy negative amounts are converted to `Invert` + absolute
+`Amount`; legacy `Min`/`Max` keys are ignored.
 The migrated rows are written back immediately, so the next launch starts from `Reactor*`. The old
 `Bass*` keys are left in the file for rollback; the old four-pill preset strip is gone.
 
 ### UI behaviour
 
-- Header shows `低频 → 卡片`, the current property + amount + mode; click the title to expand.
+- Header shows `低频 → 卡片`, property + amount + mode; click the title to expand.
+- Three folds per row: 触发规则 (band/module/property/mode), 物理手感 (Q弹/平滑/硬切 + attack,
+  release, stiffness, zeta), 幅度范围 (Base, Amount, Invert + meter).
 - 新增律动器 creates a `cover/offsetY` row (max 12); `×` deletes; the header switch toggles `On`.
 - 作用模块 (card/cover/lyrics/progress) and 属性 filter each other; changing either resets
-  Amount/Min/Max to that target's defaults.
-- 幅度, 下限, 上限, 起振/回落, 弹簧频率, 阻尼比 are live; values save on mouse-up only, and a
-  target change saves immediately. The row meter (50 ms timer, `Reactor.Meter = Env`) shows the
-  envelope, not raw audio.
+  Base/Amount/Invert to that target's defaults.
+- Values save on mouse-up; a target change saves immediately. The row meter (50 ms timer,
+  `Reactor.Meter = Env`) shows the envelope, not raw audio.
+- Two enabled rows on one target show a warning card and a `⚠` prefix: effects add up.
+- 测试一下 injects a synthetic 4 Hz beat for 1.4 s (`ReactorEngine.TestPulse`), so the shake can
+  be tuned with no music playing.
 - Only the first module of a kind is driven; `layout.ini` keeps one section per kind, but the
   preview can add duplicates.
 
@@ -193,7 +206,7 @@ card inside the window's shadow padding. A layered window cannot do ClearType, s
 `TextRenderingMode.Grayscale` is deliberate.
 
 `AMC_REACTOR_LOG=1` (or the old `AMC_BASS_LOG=1`) logs 10x/s:
-`reactor low=0.36 high=0.81 rows=2 x0=0.51 y=8.10 rot=0.00`.
+`reactor low=0.36 mid=0.00 high=0.81 rows=2 x0=0.51 y=8.10 rot=0.00`.
 
 Cost: the old shake measured 7.8 points of one core at 60 fps, mostly the layered-window
 recomposite. The matrix adds per-row arithmetic (max 12 rows) and ten transform writes per frame —

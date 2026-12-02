@@ -230,6 +230,17 @@ namespace Amc
         public System.Collections.Generic.List<LookPreset> Presets =
             new System.Collections.Generic.List<LookPreset>();
 
+        public class MotionPreset
+        {
+            public string Name = "";
+            public string Data = "";
+        }
+
+        /// <summary>Saved 律动 setups. Deliberately separate from <see cref="Presets"/>: a look
+        /// preset describes the card's static appearance, a motion preset describes what moves.</summary>
+        public System.Collections.Generic.List<MotionPreset> MotionPresets =
+            new System.Collections.Generic.List<MotionPreset>();
+
         // Two presets the author ships with the app. They are seeded only on a first run
         // (no config.ini yet), so deleting them later stays deleted.
         static readonly string[] BuiltInPresets =
@@ -400,6 +411,18 @@ namespace Amc
                     if (eq <= 0) continue;
                     string k = line.Substring(0, eq).Trim();
                     string v = line.Substring(eq + 1).Trim();
+                    if (k.StartsWith("MotionPreset", StringComparison.Ordinal))
+                    {
+                        if (!string.Equals(k, "MotionPresetCount", StringComparison.Ordinal))
+                        {
+                            int bar = v.IndexOf('|');
+                            var mp = new MotionPreset();
+                            if (bar > 0) { mp.Name = v.Substring(0, bar).Trim(); mp.Data = v.Substring(bar + 1); }
+                            else { mp.Name = v.Trim(); }
+                            if (mp.Name.Length > 0) c.MotionPresets.Add(mp);
+                        }
+                        continue;
+                    }
                     if (k.StartsWith("Preset"))
                     {
                         int bar = v.IndexOf('|');
@@ -724,23 +747,6 @@ namespace Amc
             l.Add("BarsMaxHeight=" + BarsMaxHeight.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("BarsColor=" + BarsColor);
             l.Add("ArtistMaxChars=" + ArtistMaxChars);
-            l.Add("ReactorCount=" + Reactors.Count.ToString(CultureInfo.InvariantCulture));
-            for (int i = 0; i < Reactors.Count; i++)
-            {
-                Reactor r = Reactors[i];
-                l.Add("Reactor" + i + ".Source=" + r.Source);
-                l.Add("Reactor" + i + ".Target=" + r.Target);
-                l.Add("Reactor" + i + ".Mode=" + r.Mode);
-                l.Add("Reactor" + i + ".Amount=" + r.Amount.ToString("0.####", CultureInfo.InvariantCulture));
-                l.Add("Reactor" + i + ".Attack=" + r.Attack.ToString("0.####", CultureInfo.InvariantCulture));
-                l.Add("Reactor" + i + ".Release=" + r.Release.ToString("0.####", CultureInfo.InvariantCulture));
-                l.Add("Reactor" + i + ".Freq=" + r.Freq.ToString("0.####", CultureInfo.InvariantCulture));
-                l.Add("Reactor" + i + ".Zeta=" + r.Zeta.ToString("0.####", CultureInfo.InvariantCulture));
-                l.Add("Reactor" + i + ".Invert=" + (r.Invert ? "True" : "False"));
-                l.Add("Reactor" + i + ".Min=" + r.Min.ToString("0.###", CultureInfo.InvariantCulture));
-                l.Add("Reactor" + i + ".Max=" + r.Max.ToString("0.###", CultureInfo.InvariantCulture));
-                l.Add("Reactor" + i + ".On=" + (r.On ? "True" : "False"));
-            }
             return l;
         }
 
@@ -752,36 +758,67 @@ namespace Amc
             return p;
         }
 
+        /// <summary>The matrix as config lines. Shared by Save and the motion presets.</summary>
+        public List<string> ReactorPairs()
+        {
+            var l = new List<string>();
+            l.Add("ReactorCount=" + Reactors.Count.ToString(CultureInfo.InvariantCulture));
+            for (int i = 0; i < Reactors.Count; i++)
+            {
+                Reactor r = Reactors[i];
+                l.Add("Reactor" + i + ".Source=" + r.Source);
+                l.Add("Reactor" + i + ".Target=" + r.Target);
+                l.Add("Reactor" + i + ".Mode=" + r.Mode);
+                l.Add("Reactor" + i + ".Base=" + r.Base.ToString("0.####", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".Amount=" + r.Amount.ToString("0.####", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".Attack=" + r.Attack.ToString("0.####", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".Release=" + r.Release.ToString("0.####", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".Freq=" + r.Freq.ToString("0.####", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".Zeta=" + r.Zeta.ToString("0.####", CultureInfo.InvariantCulture));
+                l.Add("Reactor" + i + ".Invert=" + (r.Invert ? "True" : "False"));
+                l.Add("Reactor" + i + ".On=" + (r.On ? "True" : "False"));
+            }
+            return l;
+        }
+
+        public MotionPreset CaptureMotion(string name)
+        {
+            var p = new MotionPreset();
+            p.Name = name;
+            p.Data = string.Join(";", ReactorPairs().ToArray());
+            return p;
+        }
+
+        public void ApplyMotionPreset(MotionPreset pres)
+        {
+            if (pres == null || pres.Data == null) return;
+            Reactors.Clear();
+            _reactorConfigured = true;
+            _reactorDeclared = -1;
+            foreach (string pair in pres.Data.Split(';'))
+            {
+                int eq = pair.IndexOf('=');
+                if (eq <= 0) continue;
+                ApplyReactorKey(pair.Substring(0, eq).Trim(), pair.Substring(eq + 1).Trim());
+            }
+            ClampReactors();
+        }
+
         public void ApplyLookPreset(LookPreset pres)
         {
             if (pres == null || pres.Data == null) return;
-            // A preset saved after the matrix landed carries its own rows. An old preset does not:
-            // applying it must leave the user's current reactors alone, not silently clear them.
-            bool hasReactors = false;
             foreach (string pair in pres.Data.Split(';'))
             {
                 int eq = pair.IndexOf('=');
                 if (eq <= 0) continue;
-                if (string.Equals(pair.Substring(0, eq).Trim(), "ReactorCount", StringComparison.Ordinal))
-                {
-                    hasReactors = true;
-                    break;
-                }
-            }
-            if (hasReactors)
-            {
-                Reactors.Clear();
-                _reactorConfigured = true;
-                _reactorDeclared = -1;
-            }
-            foreach (string pair in pres.Data.Split(';'))
-            {
-                int eq = pair.IndexOf('=');
-                if (eq <= 0) continue;
-                ApplyKey(pair.Substring(0, eq).Trim(), pair.Substring(eq + 1).Trim());
+                string k = pair.Substring(0, eq).Trim();
+                // Presets saved by the brief period when the matrix lived under 外观 still carry
+                // Reactor keys. Applying a look must not reshuffle the 律动 page, so skip them;
+                // the motion presets have their own store now.
+                if (k.StartsWith("Reactor", StringComparison.OrdinalIgnoreCase)) continue;
+                ApplyKey(k, pair.Substring(eq + 1).Trim());
             }
             ClampAll();
-            if (hasReactors) FinishReactors();
         }
 
         // ---- modulation matrix --------------------------------------------
@@ -812,18 +849,37 @@ namespace Amc
             double d;
             switch (f)
             {
-                case "Source": r.Source = string.Equals(v, "high", StringComparison.OrdinalIgnoreCase) ? "high" : "low"; break;
-                case "Target": if (ReactorCatalog.Exists(v)) r.Target = v; break;
+                case "Source":
+                    r.Source = string.Equals(v, "high", StringComparison.OrdinalIgnoreCase) ? "high" :
+                               (string.Equals(v, "mid", StringComparison.OrdinalIgnoreCase) ? "mid" : "low");
+                    break;
+                case "Target":
+                    if (ReactorCatalog.Exists(v))
+                    {
+                        r.Target = v;
+                        // Reset to the target's neutral base unless an explicit Base key follows.
+                        r.Base = ReactorCatalog.Get(v).Base;
+                        r.HasBase = false;
+                    }
+                    break;
                 case "Mode": r.Mode = string.Equals(v, "scale", StringComparison.OrdinalIgnoreCase) ? "scale" : "add"; break;
-                case "Amount": if (ParseD(v, out d)) r.Amount = d; break;
+                case "Base": if (ParseD(v, out d)) { r.Base = d; r.HasBase = true; } break;
+                case "Amount":
+                    if (ParseD(v, out d))
+                    {
+                        // 0.4.9 configs encoded "fade down" as a negative amount. The editor has a
+                        // direction switch now, so fold the sign into Invert and keep Amount >= 0.
+                        if (d < 0.0) { d = -d; r.Invert = true; }
+                        r.Amount = d;
+                    }
+                    break;
                 case "Attack": if (ParseD(v, out d)) r.Attack = d; break;
                 case "Release": if (ParseD(v, out d)) r.Release = d; break;
                 case "Freq": if (ParseD(v, out d)) r.Freq = d; break;
                 case "Zeta": if (ParseD(v, out d)) r.Zeta = d; break;
                 case "Invert": r.Invert = v == "True" || v == "true" || v == "1"; break;
-                case "Min": if (ParseD(v, out d)) r.Min = d; break;
-                case "Max": if (ParseD(v, out d)) r.Max = d; break;
                 case "On": r.On = v == "True" || v == "true" || v == "1"; break;
+                // Min/Max are safety rails now; older configs still parse, the values are ignored.
             }
         }
 
@@ -885,16 +941,16 @@ namespace Amc
                 Reactor r = Reactors[i];
                 if (!ReactorCatalog.Exists(r.Target)) r.Target = "card/offsetY";
                 ReactorTarget t = ReactorCatalog.Get(r.Target);
-                if (r.Source != "high") r.Source = "low";
-                if (r.Mode != "scale") r.Mode = "add";
-                r.Amount = Clamp(r.Amount, t.AmountMin, t.AmountMax);
+                if (r.Source != "high" && r.Source != "mid") r.Source = "low";
+                if (r.Mode != "scale" && r.Mode != "add") r.Mode = "add";
+                if (r.Mode == "scale" && !t.Scalable) r.Mode = "add";
+                if (!r.HasBase) { r.Base = t.Base; r.HasBase = true; }
+                r.Base = Clamp(r.Base, t.BaseMin, t.BaseMax);
+                r.Amount = Clamp(r.Amount, 0.0, t.AmountMax);
                 r.Attack = Clamp(r.Attack, 0.002, 0.500);
                 r.Release = Clamp(r.Release, 0.002, 0.500);
                 r.Freq = Clamp(r.Freq, 0.5, 8.0);
                 r.Zeta = Clamp(r.Zeta, 0.1, 2.0);
-                r.Min = Clamp(r.Min, t.Min, t.Max);
-                r.Max = Clamp(r.Max, t.Min, t.Max);
-                if (r.Min > r.Max) { double swap = r.Min; r.Min = r.Max; r.Max = swap; }
             }
         }
 
@@ -983,22 +1039,12 @@ namespace Amc
                 sb.AppendLine("BassOffset=" + BassOffset.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("BassScale=" + BassScale.ToString("0.####", CultureInfo.InvariantCulture));
                 sb.AppendLine("BassPreset=" + BassPreset.ToString(CultureInfo.InvariantCulture));
-                sb.AppendLine("ReactorCount=" + Reactors.Count.ToString(CultureInfo.InvariantCulture));
-                for (int i = 0; i < Reactors.Count; i++)
+                foreach (string line in ReactorPairs()) sb.AppendLine(line);
+                sb.AppendLine("MotionPresetCount=" + MotionPresets.Count.ToString(CultureInfo.InvariantCulture));
+                for (int i = 0; i < MotionPresets.Count; i++)
                 {
-                    Reactor r = Reactors[i];
-                    sb.AppendLine("Reactor" + i + ".Source=" + r.Source);
-                    sb.AppendLine("Reactor" + i + ".Target=" + r.Target);
-                    sb.AppendLine("Reactor" + i + ".Mode=" + r.Mode);
-                    sb.AppendLine("Reactor" + i + ".Amount=" + r.Amount.ToString("0.####", CultureInfo.InvariantCulture));
-                    sb.AppendLine("Reactor" + i + ".Attack=" + r.Attack.ToString("0.####", CultureInfo.InvariantCulture));
-                    sb.AppendLine("Reactor" + i + ".Release=" + r.Release.ToString("0.####", CultureInfo.InvariantCulture));
-                    sb.AppendLine("Reactor" + i + ".Freq=" + r.Freq.ToString("0.####", CultureInfo.InvariantCulture));
-                    sb.AppendLine("Reactor" + i + ".Zeta=" + r.Zeta.ToString("0.####", CultureInfo.InvariantCulture));
-                    sb.AppendLine("Reactor" + i + ".Invert=" + (r.Invert ? "True" : "False"));
-                    sb.AppendLine("Reactor" + i + ".Min=" + r.Min.ToString("0.###", CultureInfo.InvariantCulture));
-                    sb.AppendLine("Reactor" + i + ".Max=" + r.Max.ToString("0.###", CultureInfo.InvariantCulture));
-                    sb.AppendLine("Reactor" + i + ".On=" + (r.On ? "True" : "False"));
+                    MotionPreset mp = MotionPresets[i];
+                    sb.AppendLine("MotionPreset" + i + "=" + mp.Name + "|" + mp.Data);
                 }
                 sb.AppendLine("ArtBlur=" + ArtBlur.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("ArtBlackAlpha=" + ArtBlackAlpha.ToString("0.###", CultureInfo.InvariantCulture));
