@@ -259,23 +259,22 @@ namespace Amc
 
         UIElement MotionChip(Config.MotionPreset preset)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 8, 8) };
-            var chip = Pill(preset.Name, delegate
-            {
-                _cfg.ApplyMotionPreset(preset);
-                _cfg.Save();
-                RebuildAll();
-            }, false);
-            row.Children.Add(chip);
-            var del = Pill("\u00d7", delegate
+            // Same chip as the appearance presets: the name and the cross are one rounded
+            // surface, and the cross is the only part that deletes.
+            var kc = UiKit.Chip(_kit, preset.Name, delegate
             {
                 _cfg.MotionPresets.Remove(preset);
                 _cfg.Save();
                 RebuildAll();
-            }, false);
-            del.Margin = new Thickness(4, 0, 0, 0);
-            row.Children.Add(del);
-            return row;
+            });
+            kc.MouseLeftButtonUp += delegate
+            {
+                _cfg.ApplyMotionPreset(preset);
+                _cfg.Save();
+                RebuildAll();
+            };
+            kc.Margin = new Thickness(0, 0, 6, 6);
+            return kc;
         }
 
         // ---- one reactor ---------------------------------------------------
