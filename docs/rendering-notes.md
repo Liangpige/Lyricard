@@ -190,6 +190,8 @@ every band on one code path.
 | progress/rotation | 0 | ±20° | 1.5° |
 | progress/opacity | 1 | 0.05–1 | 0.30 (invert on) |
 | controls/offset | 0 | ±48 px per axis | 4 px |
+| controls/scale | 1 | 0.5–1.5 | 0.06 (6 %) |
+| controls/rotation | 0 | ±20° | 2° |
 | controls/opacity | 1 | 0.05–1 | 0.30 (invert on) |
 | bars/offset | 0 | ±48 px per axis | 6 px |
 | bars/scale | 1 | 0.5–1.5 | 0.06 (6 %) |
