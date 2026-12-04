@@ -196,6 +196,7 @@ namespace Amc
         public double BarsThickness = 5.0;     // bar width in DIP
         public double BarsLength = 300.0;      // module width in DIP
         public double BarsMaxHeight = 18.0;    // module height in DIP
+        public double BarsMinHeight = 1.0;     // silent-line height in DIP, so the row never disappears
         public string BarsColor = "";          // "" = white; no longer follows the bar colours
         public double BarScale = 1.0;
         public string BarColor = "";
@@ -216,6 +217,7 @@ namespace Amc
         public double RadialThickness = 2.0;
         public double RadialGap = 6.0;
         public double RadialGain = 1.0;
+        public double RadialMinLength = 1.5;   // silent-line length in DIP
         public string RadialColor = "#FFC9CCD2";
 
         // Duotone: map luminance onto a dark->light ramp. Off by default; while it is on the
@@ -338,6 +340,7 @@ namespace Amc
             RadialThickness = 2.0;
             RadialGap = 6.0;
             RadialGain = 1.0;
+            RadialMinLength = 1.5;
             RadialColor = "#FFC9CCD2";
             ArtTint = false;
             ArtTintDark = "#3A0A0A";
@@ -350,6 +353,7 @@ namespace Amc
             BarsThickness = 5.0;
             BarsLength = 300.0;
             BarsMaxHeight = 18.0;
+            BarsMinHeight = 1.0;
             BarsColor = "";
         }
 
@@ -680,6 +684,7 @@ namespace Amc
                         case "BarsThickness": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BarsThickness = d; break;
                         case "BarsLength": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BarsLength = d; break;
                         case "BarsMaxHeight": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BarsMaxHeight = d; break;
+                        case "BarsMinHeight": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BarsMinHeight = d; break;
                         case "BarsColor": BarsColor = v; break;
                         case "AdaptTitle": if (bool.TryParse(v, out b)) AdaptTitle = b; break;
                         case "AdaptArtist": if (bool.TryParse(v, out b)) AdaptArtist = b; break;
@@ -718,6 +723,7 @@ namespace Amc
                         case "RadialThickness": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) RadialThickness = d; break;
                         case "RadialGap": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) RadialGap = d; break;
                         case "RadialGain": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) RadialGain = d; break;
+                        case "RadialMinLength": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) RadialMinLength = d; break;
                         case "RadialColor": RadialColor = v; break;
                         case "ArtTint": if (bool.TryParse(v, out b)) ArtTint = b; break;
                         case "ArtTintDark": ArtTintDark = v; break;
@@ -791,6 +797,7 @@ namespace Amc
             l.Add("RadialThickness=" + RadialThickness.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("RadialGap=" + RadialGap.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("RadialGain=" + RadialGain.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("RadialMinLength=" + RadialMinLength.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("RadialColor=" + RadialColor);
             l.Add("ArtTint=" + ArtTint);
             l.Add("ArtTintDark=" + ArtTintDark);
@@ -802,6 +809,7 @@ namespace Amc
             l.Add("BarsThickness=" + BarsThickness.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("BarsLength=" + BarsLength.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("BarsMaxHeight=" + BarsMaxHeight.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("BarsMinHeight=" + BarsMinHeight.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("BarsColor=" + BarsColor);
             l.Add("ArtistMaxChars=" + ArtistMaxChars);
             return l;
@@ -1117,6 +1125,8 @@ namespace Amc
             RadialThickness = Clamp(RadialThickness, 0.5, 6.0);
             RadialGap = Clamp(RadialGap, 0.0, 40.0);
             RadialGain = Clamp(RadialGain, 0.2, 3.0);
+            RadialMinLength = Clamp(RadialMinLength, 0.0, 10.0);
+            BarsMinHeight = Clamp(BarsMinHeight, 0.0, 10.0);
             ArtistMaxChars = (int)Clamp(ArtistMaxChars, 4, 40);
             BassGain = Clamp(BassGain, 0.1, 5.0);
             BassAttack = Clamp(BassAttack, 0.002, 0.060);

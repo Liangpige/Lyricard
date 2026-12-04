@@ -23,6 +23,7 @@ namespace Amc
         double _side = 96.0;
         double _gap = 6.0;
         double _length = 26.0;
+        double _minLength = 1.5;
         double _gain = 1.0;
         double _thick = 2.0;
         bool _on;
@@ -66,13 +67,14 @@ namespace Amc
         public Canvas Host { get { return _host; } }
 
         /// <summary>Pushes look values onto the pre-created lines. Never rebuilds the children.</summary>
-        public void Configure(bool on, bool followSpin, bool inside, double length, double thickness, double gap, double gain, string color)
+        public void Configure(bool on, bool followSpin, bool inside, double length, double thickness, double gap, double gain, double minLength, string color)
         {
             _followSpin = followSpin;
             _inside = inside;
             Panel.SetZIndex(_host, inside ? 10 : 0);
             _on = on;
             _length = Math.Max(0.0, Math.Min(80.0, length));
+            _minLength = Math.Max(0.0, Math.Min(10.0, minLength));
             _gap = Math.Max(0.0, Math.Min(40.0, gap));
             _gain = Math.Max(0.2, Math.Min(3.0, gain));
             _thick = Math.Max(0.5, Math.Min(6.0, thickness));
@@ -139,9 +141,11 @@ namespace Amc
                 double k = 1.0 - Math.Exp(-(target > _env[i] ? 30.0 : 9.0) * dt);
                 _env[i] += (target - _env[i]) * k;
 
+                double len = _length * _env[i];
+                if (len < _minLength) len = _minLength;
                 double r = _inside
-                    ? Math.Max(2.0, baseR - _length * _env[i])
-                    : baseR + _length * _env[i];
+                    ? Math.Max(2.0, baseR - len)
+                    : baseR + len;
                 double aL = -Math.PI / 2.0 - (i + 0.5) * span;
                 double aR = -Math.PI / 2.0 + (i + 0.5) * span;
                 SetLine(_lines[i], cx, cx, baseR, r, aL);

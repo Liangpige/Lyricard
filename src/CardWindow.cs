@@ -793,7 +793,8 @@ namespace Amc
                 cur += (target - cur) * k;
                 _barsEnv[i] = cur;
                 double bh = cur * h;
-                if (bh < 1.0) bh = 1.0;
+                double minH = Math.Min(h, Math.Max(0.0, _cfg.BarsMinHeight));
+                if (bh < minH) bh = minH;
                 _bars[i].Height = bh;
                 Canvas.SetTop(_bars[i], h - bh);
             }
@@ -1146,7 +1147,7 @@ namespace Amc
             {
                 _coverSpectrum.Resize(artSide);
                 _coverSpectrum.Configure(_cfg.RadialOn, _cfg.RadialFollowSpin, _cfg.RadialInside, _cfg.RadialLength,
-                    _cfg.RadialThickness, _cfg.RadialGap, _cfg.RadialGain, _cfg.RadialColor);
+                    _cfg.RadialThickness, _cfg.RadialGap, _cfg.RadialGain, _cfg.RadialMinLength, _cfg.RadialColor);
             }
 
             // Card size belongs to the template now (LayoutEngine), applied by Render/ApplyCardSize.

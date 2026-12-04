@@ -393,6 +393,11 @@ namespace Amc
                 _card.ApplyLook();
                 _cfg.Save();
             })));
+            box.Children.Add(Row(Strings.T("lbl.minHeight"), Stepper(_cfg.BarsMinHeight, 0, 10, 0.5, "0.0", delegate(double v)
+            {
+                _cfg.BarsMinHeight = v;
+                _cfg.Save();
+            })));
             box.Children.Add(Row(Strings.T("lbl.barsAttack"), Stepper(_cfg.BarsAttack, 0.05, 1.0, 0.05, "0.00", delegate(double v)
             {
                 _cfg.BarsAttack = v;
@@ -471,6 +476,8 @@ namespace Amc
             { _cfg.RadialFollowSpin = v; _card.ApplyLook(); _cfg.Save(); })));
             box.Children.Add(Row(Strings.T("lbl.radialLength"), Stepper(_cfg.RadialLength, 0, 80, 2, "0", delegate(double v)
             { _cfg.RadialLength = v; _card.ApplyLook(); _cfg.Save(); })));
+            box.Children.Add(Row(Strings.T("lbl.minHeight"), Stepper(_cfg.RadialMinLength, 0, 10, 0.5, "0.0", delegate(double v)
+            { _cfg.RadialMinLength = v; _card.ApplyLook(); _cfg.Save(); })));
             box.Children.Add(Row(Strings.T("lbl.radialThick"), Stepper(_cfg.RadialThickness, 0.5, 6, 0.5, "0.0", delegate(double v)
             { _cfg.RadialThickness = v; _card.ApplyLook(); _cfg.Save(); })));
             box.Children.Add(Row(Strings.T("lbl.radialGap"), Stepper(_cfg.RadialGap, 0, 40, 2, "0", delegate(double v)

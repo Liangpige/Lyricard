@@ -308,6 +308,7 @@ namespace Amc
             Both("lbl.radialThick", "线宽", "Thickness");
             Both("lbl.radialGap", "内间距", "Gap");
             Both("lbl.radialGain", "灵敏度", "Gain");
+            Both("lbl.minHeight", "最低高度", "Min height");
             Both("lbl.radialColor", "颜色", "Colour");
             Both("radial.hint", "32 段镜像成左右对称，绑在封面上：跟着封面一起移动、缩放、旋转。", "32 mirrored bands, bound to the cover: they follow its movement, scale and rotation.");
             Both("lbl.artshape", "封面样式", "Cover style");
