@@ -29,6 +29,7 @@ namespace Amc
         bool _on;
         bool _followSpin = true;
         bool _inside;
+        string _mode = "mirror";
         double _spin;
         readonly RotateTransform _rotate;
         long _last;
@@ -67,10 +68,12 @@ namespace Amc
         public Canvas Host { get { return _host; } }
 
         /// <summary>Pushes look values onto the pre-created lines. Never rebuilds the children.</summary>
-        public void Configure(bool on, bool followSpin, bool inside, double length, double thickness, double gap, double gain, double minLength, string color)
+        public void Configure(bool on, bool followSpin, bool inside, double length, double thickness, double gap, double gain, double minLength, string mode, string color)
         {
             _followSpin = followSpin;
             _inside = inside;
+            _mode = string.IsNullOrEmpty(mode) ? "mirror" : mode;
+            if (_mode != "bands64" && _mode != "center") _mode = "mirror";
             Panel.SetZIndex(_host, inside ? 10 : 0);
             _on = on;
             _length = Math.Max(0.0, Math.Min(80.0, length));
@@ -118,22 +121,21 @@ namespace Amc
 
             double cx = _side * 0.5;
             double baseR = _inside ? Math.Max(2.0, _side * 0.5 - _gap) : (_side * 0.5 + _gap);
-            double span = Math.PI / BandCount;      // half of the circle, split into 32 bands
 
-            // Read the FFT ourselves instead of reusing Bands(): Bands takes the loudest bin and
-            // then sqrts it, which flattens every band to a similar height. RMS per bin range keeps
-            // the natural differences, and the high bands get a tilt so they are not swallowed by
-            // the bass-heavy spectrum of most music.
+            // bands64: 64 independent bands around the full circle.
+            // mirror:  32 bands mirrored across the vertical centreline (the old look).
+            // center:  32 bands mirrored through the centre (opposite lines share a band).
+            int bands = _mode == "bands64" ? 64 : 32;
             double lo = 40.0, hi = 16000.0;
-            for (int i = 0; i < BandCount; i++)
+            for (int i = 0; i < bands; i++)
             {
-                double f0 = lo * Math.Pow(hi / lo, (double)i / BandCount);
-                double f1 = lo * Math.Pow(hi / lo, (double)(i + 1) / BandCount);
+                double f0 = lo * Math.Pow(hi / lo, (double)i / bands);
+                double f1 = lo * Math.Pow(hi / lo, (double)(i + 1) / bands);
                 bool ok = false;
                 double rms = playing ? AudioSpectrum.BandRms(f0, f1, out ok) : 0.0;
                 if (!ok) rms = 0.0;
 
-                double tilt = 1.0 + 1.8 * ((double)i / (BandCount - 1));
+                double tilt = 1.0 + 1.8 * ((double)i / (bands - 1));
                 double target = 0.0;
                 double v = rms * 14.0 * _gain * tilt;
                 if (v > 0.002) target = Math.Pow(Math.Min(1.0, v), 0.8);
@@ -143,13 +145,27 @@ namespace Amc
 
                 double len = _length * _env[i];
                 if (len < _minLength) len = _minLength;
-                double r = _inside
-                    ? Math.Max(2.0, baseR - len)
-                    : baseR + len;
-                double aL = -Math.PI / 2.0 - (i + 0.5) * span;
-                double aR = -Math.PI / 2.0 + (i + 0.5) * span;
-                SetLine(_lines[i], cx, cx, baseR, r, aL);
-                SetLine(_lines[BandCount + i], cx, cx, baseR, r, aR);
+                double r = _inside ? Math.Max(2.0, baseR - len) : baseR + len;
+
+                if (_mode == "bands64")
+                {
+                    double a = -Math.PI / 2.0 + i * (Math.PI * 2.0 / 64.0);
+                    SetLine(_lines[i], cx, cx, baseR, r, a);
+                }
+                else if (_mode == "center")
+                {
+                    double a = -Math.PI / 2.0 + i * (Math.PI * 2.0 / 64.0);
+                    SetLine(_lines[i], cx, cx, baseR, r, a);
+                    SetLine(_lines[32 + i], cx, cx, baseR, r, a + Math.PI);
+                }
+                else
+                {
+                    double span = Math.PI / 32.0;
+                    double aL = -Math.PI / 2.0 - (i + 0.5) * span;
+                    double aR = -Math.PI / 2.0 + (i + 0.5) * span;
+                    SetLine(_lines[i], cx, cx, baseR, r, aL);
+                    SetLine(_lines[32 + i], cx, cx, baseR, r, aR);
+                }
             }
         }
 

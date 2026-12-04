@@ -218,6 +218,7 @@ namespace Amc
         public double RadialGap = 6.0;
         public double RadialGain = 1.0;
         public double RadialMinLength = 1.5;   // silent-line length in DIP
+        public string RadialBandsMode = "mirror"; // bands64 | mirror | center
         public string RadialColor = "#FFC9CCD2";
 
         // Duotone: map luminance onto a dark->light ramp. Off by default; while it is on the
@@ -341,6 +342,7 @@ namespace Amc
             RadialGap = 6.0;
             RadialGain = 1.0;
             RadialMinLength = 1.5;
+            RadialBandsMode = "mirror";
             RadialColor = "#FFC9CCD2";
             ArtTint = false;
             ArtTintDark = "#3A0A0A";
@@ -724,6 +726,7 @@ namespace Amc
                         case "RadialGap": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) RadialGap = d; break;
                         case "RadialGain": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) RadialGain = d; break;
                         case "RadialMinLength": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) RadialMinLength = d; break;
+                        case "RadialBandsMode": RadialBandsMode = v; break;
                         case "RadialColor": RadialColor = v; break;
                         case "ArtTint": if (bool.TryParse(v, out b)) ArtTint = b; break;
                         case "ArtTintDark": ArtTintDark = v; break;
@@ -798,6 +801,7 @@ namespace Amc
             l.Add("RadialGap=" + RadialGap.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("RadialGain=" + RadialGain.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("RadialMinLength=" + RadialMinLength.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("RadialBandsMode=" + RadialBandsMode);
             l.Add("RadialColor=" + RadialColor);
             l.Add("ArtTint=" + ArtTint);
             l.Add("ArtTintDark=" + ArtTintDark);
@@ -1126,6 +1130,7 @@ namespace Amc
             RadialGap = Clamp(RadialGap, 0.0, 40.0);
             RadialGain = Clamp(RadialGain, 0.2, 3.0);
             RadialMinLength = Clamp(RadialMinLength, 0.0, 10.0);
+            if (RadialBandsMode != "bands64" && RadialBandsMode != "center") RadialBandsMode = "mirror";
             BarsMinHeight = Clamp(BarsMinHeight, 0.0, 10.0);
             ArtistMaxChars = (int)Clamp(ArtistMaxChars, 4, 40);
             BassGain = Clamp(BassGain, 0.1, 5.0);
@@ -1264,6 +1269,8 @@ namespace Amc
                 sb.AppendLine("RadialThickness=" + RadialThickness.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("RadialGap=" + RadialGap.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("RadialGain=" + RadialGain.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("RadialMinLength=" + RadialMinLength.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("RadialBandsMode=" + RadialBandsMode);
                 sb.AppendLine("RadialColor=" + (RadialColor ?? ""));
                 sb.AppendLine("ArtistMaxChars=" + ArtistMaxChars);
                 sb.AppendLine("PresetSeedRev=" + PresetSeedRevision.ToString(CultureInfo.InvariantCulture));

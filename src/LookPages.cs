@@ -472,6 +472,10 @@ namespace Amc
             box.Children.Add(Row(Strings.T("lbl.radialPlace"), Segmented(new string[] { Strings.T("radial.outside"), Strings.T("radial.inside") },
                 _cfg.RadialInside ? 1 : 0, delegate(int idx)
                 { _cfg.RadialInside = idx == 1; _card.ApplyLook(); _cfg.Save(); })));
+            int bandIdx = _cfg.RadialBandsMode == "bands64" ? 0 : (_cfg.RadialBandsMode == "center" ? 2 : 1);
+            box.Children.Add(Row(Strings.T("lbl.radialBands"), Segmented(new string[] { Strings.T("radial.b64"), Strings.T("radial.mirror"), Strings.T("radial.center") },
+                bandIdx, delegate(int idx)
+                { _cfg.RadialBandsMode = idx == 0 ? "bands64" : (idx == 2 ? "center" : "mirror"); _card.ApplyLook(); _cfg.Save(); })));
             box.Children.Add(Row(Strings.T("lbl.radialFollow"), Toggle(_cfg.RadialFollowSpin, delegate(bool v)
             { _cfg.RadialFollowSpin = v; _card.ApplyLook(); _cfg.Save(); })));
             box.Children.Add(Row(Strings.T("lbl.radialLength"), Stepper(_cfg.RadialLength, 0, 80, 2, "0", delegate(double v)

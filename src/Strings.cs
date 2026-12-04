@@ -301,6 +301,10 @@ namespace Amc
             Both("page.look.radial", "封面频谱", "Cover spectrum");
             Both("lbl.radialOn", "显示", "Show");
             Both("lbl.radialPlace", "位置", "Placement");
+        Both("lbl.radialBands", "条幅模式", "Band mode");
+        Both("radial.b64", "64 条幅", "64 bands");
+        Both("radial.mirror", "中线对称", "Mirror");
+        Both("radial.center", "中心对称", "Centred");
         Both("radial.outside", "圈外", "Outside");
         Both("radial.inside", "圈内", "Inside");
         Both("lbl.radialFollow", "跟随封面旋转", "Follow cover spin");
@@ -310,7 +314,7 @@ namespace Amc
             Both("lbl.radialGain", "灵敏度", "Gain");
             Both("lbl.minHeight", "最低高度", "Min height");
             Both("lbl.radialColor", "颜色", "Colour");
-            Both("radial.hint", "32 段镜像成左右对称，绑在封面上：跟着封面一起移动、缩放、旋转。", "32 mirrored bands, bound to the cover: they follow its movement, scale and rotation.");
+            Both("radial.hint", "64 条幅各自独立；中线对称是左右镜像；中心对称是隔 180° 成对。都绑在封面上，跟着封面移动、缩放、旋转。", "64 bands are independent; Mirror reflects across the centreline; Centred pairs opposite lines. All bound to the cover.");
             Both("lbl.artshape", "封面样式", "Cover style");
             Both("artshape.circle", "圆形", "Circle");
             Both("artshape.square", "方形", "Square");

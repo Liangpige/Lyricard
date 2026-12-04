@@ -323,9 +323,9 @@ sees it. 32 bands are mirrored left/right into 64 `Line` controls created once; 
 `AudioSpectrum.BandRms(f0, f1)` (one cached FFT per frame) instead of `Bands(32)`: `Bands` takes the
 loudest bin and square-roots it, which compresses every band to a similar height. The RMS path adds
 a high-frequency tilt `1 + 1.8·i/31`, a `0.002` gate and `target = pow(min(1, rms·14·Gain·tilt), 0.8)`;
-`env` is a per-band exponential envelope (`attack 30/s`, `release 9/s`). `RadialMinLength` (default 1.5 DIP) keeps a silent band visible as a short line; the bottom `MusicBars` uses `BarsMinHeight` (default 1 DIP) for the same reason. `Configure(on, …)` starts the
+`env` is a per-band exponential envelope (`attack 30/s`, `release 9/s`). `RadialBandsMode` = `bands64` (64 independent bands), `mirror` (32 bands mirrored across the vertical centreline, default) or `center` (32 bands mirrored through the centre; opposite lines share a band). `RadialMinLength` (default 1.5 DIP) keeps a silent band visible as a short line; the bottom `MusicBars` uses `BarsMinHeight` (default 1 DIP) for the same reason. `Configure(on, …)` starts the
 loopback capture when enabled, because the band spectrum can be off while the pendant is on. Style keys: `RadialOn`, `RadialInside`, `RadialFollowSpin`, `RadialLength`,
-`RadialThickness`, `RadialGap`, `RadialGain`, `RadialMinLength`, `RadialColor`; UI lives in the 封面 page's
+`RadialThickness`, `RadialGap`, `RadialGain`, `RadialMinLength`, `RadialBandsMode`, `RadialColor`; UI lives in the 封面 page's
 【封面频谱】 card. The host is `IsHitTestVisible=false`, `ClipToBounds=false`; with the 128 DIP
 window gutter, lengths up to ~90 DIP stay inside the window at 100 % scale.
 `RadialFollowSpin` (default true) copies the cover photo's own `_artRotate.Angle` (the 36 s/turn
