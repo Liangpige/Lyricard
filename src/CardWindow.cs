@@ -127,6 +127,7 @@ namespace Amc
         Rectangle _artSquareRing;
         public Tray TrayRef;
         Grid _artHost;
+        CoverSpectrum _coverSpectrum;
         ScaleTransform _artScale;
         RotateTransform _artRotate;
         bool _spinOn;
@@ -1141,6 +1142,12 @@ namespace Amc
             _artHost.Width = artSide;
             _artHost.Height = artSide;
             _artHost.InvalidateVisual();
+            if (_coverSpectrum != null)
+            {
+                _coverSpectrum.Resize(artSide);
+                _coverSpectrum.Configure(_cfg.RadialOn, _cfg.RadialLength, _cfg.RadialThickness,
+                    _cfg.RadialGap, _cfg.RadialGain, _cfg.RadialColor);
+            }
 
             // Card size belongs to the template now (LayoutEngine), applied by Render/ApplyCardSize.
             // This used to recompute the width here from the old column formula and then nudge Left
@@ -1339,6 +1346,8 @@ namespace Amc
                 RenderTransformOrigin = new Point(0.5, 0.5)
             };
             _artHost = artGrid;
+            _coverSpectrum = new CoverSpectrum();
+            artGrid.Children.Add(_coverSpectrum.Host);
             _artScale = new ScaleTransform(1, 1);
             _reactorCoverShift = new TranslateTransform(0, 0);
             _reactorCoverScale = new ScaleTransform(1, 1);
@@ -3224,6 +3233,7 @@ namespace Amc
                 _artRotate.Angle = _spinAngle;
             }
             StepBars(np.Playing);
+            if (_coverSpectrum != null) _coverSpectrum.Step(np.Playing);
 
             var artistOut = "";
             var albumOut = "";

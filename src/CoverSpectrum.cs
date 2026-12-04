@@ -1,0 +1,144 @@
+using System;
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
+
+namespace Amc
+{
+    /// <summary>
+    /// A radial spectrum that lives around the cover. It is not a layout module: the host is a
+    /// child of the cover's Grid, so the matrix's cover offsets/scales/rotations carry it along
+    /// for free. The 32 log bands are mirrored left/right, which keeps the ring symmetric.
+    /// </summary>
+    public sealed class CoverSpectrum
+    {
+        public const int BandCount = 32;
+
+        readonly Canvas _host;
+        readonly Line[] _lines;
+        readonly double[] _env;
+        readonly SolidColorBrush _brush;
+        double _side = 96.0;
+        double _gap = 6.0;
+        double _length = 26.0;
+        double _gain = 1.0;
+        double _thick = 2.0;
+        bool _on;
+        long _last;
+
+        public CoverSpectrum()
+        {
+            _host = new Canvas
+            {
+                IsHitTestVisible = false,
+                ClipToBounds = false,
+                Visibility = Visibility.Collapsed,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _lines = new Line[BandCount * 2];
+            _env = new double[BandCount];
+            _brush = new SolidColorBrush(Color.FromArgb(255, 201, 204, 210));
+            for (int i = 0; i < _lines.Length; i++)
+            {
+                Line ln = new Line
+                {
+                    Stroke = _brush,
+                    StrokeThickness = 2.0,
+                    StrokeStartLineCap = PenLineCap.Flat,
+                    StrokeEndLineCap = PenLineCap.Flat,
+                    IsHitTestVisible = false
+                };
+                _host.Children.Add(ln);
+                _lines[i] = ln;
+            }
+            _last = Stopwatch.GetTimestamp();
+        }
+
+        public Canvas Host { get { return _host; } }
+
+        /// <summary>Pushes look values onto the pre-created lines. Never rebuilds the children.</summary>
+        public void Configure(bool on, double length, double thickness, double gap, double gain, string color)
+        {
+            _on = on;
+            _length = Math.Max(0.0, Math.Min(80.0, length));
+            _gap = Math.Max(0.0, Math.Min(40.0, gap));
+            _gain = Math.Max(0.2, Math.Min(3.0, gain));
+            _thick = Math.Max(0.5, Math.Min(6.0, thickness));
+            for (int i = 0; i < _lines.Length; i++) _lines[i].StrokeThickness = _thick;
+            Color c = ParseColor(color);
+            if (_brush.Color != c) _brush.Color = c;
+            _host.Visibility = _on ? Visibility.Visible : Visibility.Collapsed;
+            if (!_on)
+            {
+                for (int i = 0; i < _lines.Length; i++)
+                {
+                    _lines[i].X2 = _lines[i].X1;
+                    _lines[i].Y2 = _lines[i].Y1;
+                }
+            }
+        }
+
+        public void Resize(double side)
+        {
+            _side = Math.Max(2.0, side);
+            _host.Width = _side;
+            _host.Height = _side;
+        }
+
+        /// <summary>One frame. Only Line coordinates change; nothing here touches the layout system.</summary>
+        public void Step(bool playing)
+        {
+            if (!_on) return;
+            float[] bands = playing ? AudioSpectrum.Bands(BandCount) : null;
+            long now = Stopwatch.GetTimestamp();
+            double dt = (now - _last) / (double)Stopwatch.Frequency;
+            _last = now;
+            if (dt <= 0.0 || dt > 0.2) dt = 1.0 / 60.0;
+
+            double cx = _side * 0.5;
+            double baseR = _side * 0.5 + _gap;
+            double span = Math.PI / BandCount;      // half of the circle, split into 32 bands
+
+            for (int i = 0; i < BandCount; i++)
+            {
+                double target = 0.0;
+                if (bands != null)
+                {
+                    double v = bands[i] * _gain;
+                    if (v > 0.0) target = Math.Pow(Math.Min(1.5, v), 0.62);
+                }
+                double k = 1.0 - Math.Exp(-(target > _env[i] ? 26.0 : 7.0) * dt);
+                _env[i] += (target - _env[i]) * k;
+
+                double r = baseR + _length * _env[i];
+                double aL = -Math.PI / 2.0 - (i + 0.5) * span;
+                double aR = -Math.PI / 2.0 + (i + 0.5) * span;
+                SetLine(_lines[i], cx, cx, baseR, r, aL);
+                SetLine(_lines[BandCount + i], cx, cx, baseR, r, aR);
+            }
+        }
+
+        static void SetLine(Line ln, double cx, double cy, double r0, double r1, double angle)
+        {
+            ln.X1 = cx + Math.Cos(angle) * r0;
+            ln.Y1 = cy + Math.Sin(angle) * r0;
+            ln.X2 = cx + Math.Cos(angle) * r1;
+            ln.Y2 = cy + Math.Sin(angle) * r1;
+        }
+
+        static Color ParseColor(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return Color.FromArgb(255, 201, 204, 210);
+            try
+            {
+                object o = ColorConverter.ConvertFromString(s);
+                if (o is Color) return (Color)o;
+            }
+            catch { }
+            return Color.FromArgb(255, 201, 204, 210);
+        }
+    }
+}

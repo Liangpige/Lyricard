@@ -209,6 +209,12 @@ namespace Amc
         public double ArtWarmth = 0.0;   // -1 cool .. +1 warm
         public double ArtHue = 0.0;      // -180 .. +180 degrees
         public double ArtVignette = 0.0; // 0 .. 0.8
+        public bool RadialOn = false;
+        public double RadialLength = 26.0;
+        public double RadialThickness = 2.0;
+        public double RadialGap = 6.0;
+        public double RadialGain = 1.0;
+        public string RadialColor = "#FFC9CCD2";
 
         // Duotone: map luminance onto a dark->light ramp. Off by default; while it is on the
         // saturation slider is disabled because the ramp already defines the hue.
@@ -323,6 +329,12 @@ namespace Amc
             ArtWarmth = 0.0;
             ArtHue = 0.0;
             ArtVignette = 0.0;
+            RadialOn = false;
+            RadialLength = 26.0;
+            RadialThickness = 2.0;
+            RadialGap = 6.0;
+            RadialGain = 1.0;
+            RadialColor = "#FFC9CCD2";
             ArtTint = false;
             ArtTintDark = "#3A0A0A";
             ArtTintLight = "#FFB4B4";
@@ -695,6 +707,12 @@ namespace Amc
                         case "ArtWarmth": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtWarmth = d; break;
                         case "ArtHue": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtHue = d; break;
                         case "ArtVignette": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtVignette = d; break;
+                        case "RadialOn": if (bool.TryParse(v, out b)) RadialOn = b; break;
+                        case "RadialLength": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) RadialLength = d; break;
+                        case "RadialThickness": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) RadialThickness = d; break;
+                        case "RadialGap": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) RadialGap = d; break;
+                        case "RadialGain": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) RadialGain = d; break;
+                        case "RadialColor": RadialColor = v; break;
                         case "ArtTint": if (bool.TryParse(v, out b)) ArtTint = b; break;
                         case "ArtTintDark": ArtTintDark = v; break;
                         case "ArtTintLight": ArtTintLight = v; break;
@@ -760,6 +778,12 @@ namespace Amc
             l.Add("ArtWarmth=" + ArtWarmth.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("ArtHue=" + ArtHue.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("ArtVignette=" + ArtVignette.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("RadialOn=" + RadialOn);
+            l.Add("RadialLength=" + RadialLength.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("RadialThickness=" + RadialThickness.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("RadialGap=" + RadialGap.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("RadialGain=" + RadialGain.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("RadialColor=" + RadialColor);
             l.Add("ArtTint=" + ArtTint);
             l.Add("ArtTintDark=" + ArtTintDark);
             l.Add("ArtTintLight=" + ArtTintLight);
@@ -1081,6 +1105,10 @@ namespace Amc
             BarThickness = Clamp(BarThickness, 2.0, 8.0);
             BarScale = Clamp(BarScale, 0.5, 3.0);
             ArtSize = Clamp(ArtSize, 56.0, 160.0);
+            RadialLength = Clamp(RadialLength, 0.0, 80.0);
+            RadialThickness = Clamp(RadialThickness, 0.5, 6.0);
+            RadialGap = Clamp(RadialGap, 0.0, 40.0);
+            RadialGain = Clamp(RadialGain, 0.2, 3.0);
             ArtistMaxChars = (int)Clamp(ArtistMaxChars, 4, 40);
             BassGain = Clamp(BassGain, 0.1, 5.0);
             BassAttack = Clamp(BassAttack, 0.002, 0.060);
@@ -1211,6 +1239,12 @@ namespace Amc
                 sb.AppendLine("BarColor=" + BarColor);
                 sb.AppendLine("BarFillColor=" + BarFillColor);
                 sb.AppendLine("ArtSize=" + ArtSize.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("RadialOn=" + RadialOn);
+                sb.AppendLine("RadialLength=" + RadialLength.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("RadialThickness=" + RadialThickness.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("RadialGap=" + RadialGap.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("RadialGain=" + RadialGain.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("RadialColor=" + (RadialColor ?? ""));
                 sb.AppendLine("ArtistMaxChars=" + ArtistMaxChars);
                 sb.AppendLine("PresetSeedRev=" + PresetSeedRevision.ToString(CultureInfo.InvariantCulture));
                 for (int i = 0; i < Presets.Count; i++)

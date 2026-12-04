@@ -459,6 +459,22 @@ namespace Amc
             { _cfg.ArtHue = v; _card.RefreshArt(); _cfg.Save(); })));
             box.Children.Add(Row(Strings.T("lbl.artVignette"), Stepper(_cfg.ArtVignette, 0, 0.8, 0.02, "0.00", delegate(double v)
             { _cfg.ArtVignette = v; _card.RefreshArt(); _cfg.Save(); })));
+
+            // ---- cover radial spectrum (a look feature of the cover, not a layout module) ----
+            box.Children.Add(Section(Strings.T("page.look.radial")));
+            box.Children.Add(Row(Strings.T("lbl.radialOn"), Toggle(_cfg.RadialOn, delegate(bool v)
+            { _cfg.RadialOn = v; _card.ApplyLook(); _cfg.Save(); RebuildAll(); })));
+            box.Children.Add(Row(Strings.T("lbl.radialLength"), Stepper(_cfg.RadialLength, 0, 80, 2, "0", delegate(double v)
+            { _cfg.RadialLength = v; _card.ApplyLook(); _cfg.Save(); })));
+            box.Children.Add(Row(Strings.T("lbl.radialThick"), Stepper(_cfg.RadialThickness, 0.5, 6, 0.5, "0.0", delegate(double v)
+            { _cfg.RadialThickness = v; _card.ApplyLook(); _cfg.Save(); })));
+            box.Children.Add(Row(Strings.T("lbl.radialGap"), Stepper(_cfg.RadialGap, 0, 40, 2, "0", delegate(double v)
+            { _cfg.RadialGap = v; _card.ApplyLook(); _cfg.Save(); })));
+            box.Children.Add(Row(Strings.T("lbl.radialGain"), Stepper(_cfg.RadialGain, 0.2, 3, 0.05, "0.00", delegate(double v)
+            { _cfg.RadialGain = v; _card.ApplyLook(); _cfg.Save(); })));
+            box.Children.Add(ColorRow(Strings.T("lbl.radialColor"), _cfg.RadialColor, delegate(string v)
+            { _cfg.RadialColor = v; _card.ApplyLook(); _cfg.Save(); }));
+            box.Children.Add(Hint(Strings.T("radial.hint")));
             // the cover glow was removed: the halo bled over the title and lyrics
         }
 

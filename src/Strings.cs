@@ -298,6 +298,14 @@ namespace Amc
             Both("lbl.artWarmth", "封面色温", "Cover warmth");
             Both("lbl.artHue", "封面色相", "Cover hue");
             Both("lbl.artVignette", "封面暗角", "Cover vignette");
+            Both("page.look.radial", "封面频谱", "Cover spectrum");
+            Both("lbl.radialOn", "显示", "Show");
+            Both("lbl.radialLength", "长度", "Length");
+            Both("lbl.radialThick", "线宽", "Thickness");
+            Both("lbl.radialGap", "内间距", "Gap");
+            Both("lbl.radialGain", "灵敏度", "Gain");
+            Both("lbl.radialColor", "颜色", "Colour");
+            Both("radial.hint", "32 段镜像成左右对称，绑在封面上：跟着封面一起移动、缩放、旋转。", "32 mirrored bands, bound to the cover: they follow its movement, scale and rotation.");
             Both("lbl.artshape", "封面样式", "Cover style");
             Both("artshape.circle", "圆形", "Circle");
             Both("artshape.square", "方形", "Square");
