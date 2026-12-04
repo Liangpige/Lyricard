@@ -47,7 +47,7 @@ namespace Amc
             _rotate = new RotateTransform(0.0, 48.0, 48.0);
             _host.RenderTransform = _rotate;
             _lines = new Line[BandCount * 2];
-            _env = new double[BandCount];
+            _env = new double[BandCount * 2];
             _brush = new SolidColorBrush(Color.FromArgb(255, 201, 204, 210));
             for (int i = 0; i < _lines.Length; i++)
             {
