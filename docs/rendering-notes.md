@@ -319,10 +319,12 @@ a regression on someone else's machine.
 ellipse, so cover offset / scale / rotation / origin carry it for free and the layout template never
 sees it. 32 bands are mirrored left/right into 64 `Line` controls created once; each frame only
 `X1/Y1/X2/Y2` change, never the visual tree. Base radius is `side/2 + gap`, outer radius
-`side/2 + gap + length*env`; angles `-π/2 ± (i+0.5)·π/32`. `env` is a per-band exponential
-envelope (`attack 26/s`, `release 7/s`), `target = pow(min(1.5, Band*Gain), 0.62)` from
-`AudioSpectrum.Bands(32)`. `Configure(on, …)` starts the loopback capture when enabled, because the
-band spectrum can be off while the pendant is on. Style keys: `RadialOn`, `RadialInside`, `RadialFollowSpin`, `RadialLength`,
+`side/2 + gap + length*env`; angles `-π/2 ± (i+0.5)·π/32`. Each band reads
+`AudioSpectrum.BandRms(f0, f1)` (one cached FFT per frame) instead of `Bands(32)`: `Bands` takes the
+loudest bin and square-roots it, which compresses every band to a similar height. The RMS path adds
+a high-frequency tilt `1 + 1.8·i/31`, a `0.002` gate and `target = pow(min(1, rms·14·Gain·tilt), 0.8)`;
+`env` is a per-band exponential envelope (`attack 30/s`, `release 9/s`). `Configure(on, …)` starts the
+loopback capture when enabled, because the band spectrum can be off while the pendant is on. Style keys: `RadialOn`, `RadialInside`, `RadialFollowSpin`, `RadialLength`,
 `RadialThickness`, `RadialGap`, `RadialGain`, `RadialColor`; UI lives in the 封面 page's
 【封面频谱】 card. The host is `IsHitTestVisible=false`, `ClipToBounds=false`; with the 128 DIP
 window gutter, lengths up to ~90 DIP stay inside the window at 100 % scale.

@@ -109,7 +109,6 @@ namespace Amc
                 _spin = spin;
                 _rotate.Angle = spin;
             }
-            float[] bands = playing ? AudioSpectrum.Bands(BandCount) : null;
             long now = Stopwatch.GetTimestamp();
             double dt = (now - _last) / (double)Stopwatch.Frequency;
             _last = now;
@@ -119,15 +118,25 @@ namespace Amc
             double baseR = _inside ? Math.Max(2.0, _side * 0.5 - _gap) : (_side * 0.5 + _gap);
             double span = Math.PI / BandCount;      // half of the circle, split into 32 bands
 
+            // Read the FFT ourselves instead of reusing Bands(): Bands takes the loudest bin and
+            // then sqrts it, which flattens every band to a similar height. RMS per bin range keeps
+            // the natural differences, and the high bands get a tilt so they are not swallowed by
+            // the bass-heavy spectrum of most music.
+            double lo = 40.0, hi = 16000.0;
             for (int i = 0; i < BandCount; i++)
             {
+                double f0 = lo * Math.Pow(hi / lo, (double)i / BandCount);
+                double f1 = lo * Math.Pow(hi / lo, (double)(i + 1) / BandCount);
+                bool ok = false;
+                double rms = playing ? AudioSpectrum.BandRms(f0, f1, out ok) : 0.0;
+                if (!ok) rms = 0.0;
+
+                double tilt = 1.0 + 1.8 * ((double)i / (BandCount - 1));
                 double target = 0.0;
-                if (bands != null)
-                {
-                    double v = bands[i] * _gain;
-                    if (v > 0.0) target = Math.Pow(Math.Min(1.5, v), 0.62);
-                }
-                double k = 1.0 - Math.Exp(-(target > _env[i] ? 26.0 : 7.0) * dt);
+                double v = rms * 14.0 * _gain * tilt;
+                if (v > 0.002) target = Math.Pow(Math.Min(1.0, v), 0.8);
+
+                double k = 1.0 - Math.Exp(-(target > _env[i] ? 30.0 : 9.0) * dt);
                 _env[i] += (target - _env[i]) * k;
 
                 double r = _inside
