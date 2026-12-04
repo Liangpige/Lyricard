@@ -27,6 +27,7 @@ namespace Amc
         double _thick = 2.0;
         bool _on;
         bool _followSpin = true;
+        bool _inside;
         double _spin;
         readonly RotateTransform _rotate;
         long _last;
@@ -65,9 +66,11 @@ namespace Amc
         public Canvas Host { get { return _host; } }
 
         /// <summary>Pushes look values onto the pre-created lines. Never rebuilds the children.</summary>
-        public void Configure(bool on, bool followSpin, double length, double thickness, double gap, double gain, string color)
+        public void Configure(bool on, bool followSpin, bool inside, double length, double thickness, double gap, double gain, string color)
         {
             _followSpin = followSpin;
+            _inside = inside;
+            Panel.SetZIndex(_host, inside ? 10 : 0);
             _on = on;
             _length = Math.Max(0.0, Math.Min(80.0, length));
             _gap = Math.Max(0.0, Math.Min(40.0, gap));
@@ -113,7 +116,7 @@ namespace Amc
             if (dt <= 0.0 || dt > 0.2) dt = 1.0 / 60.0;
 
             double cx = _side * 0.5;
-            double baseR = _side * 0.5 + _gap;
+            double baseR = _inside ? Math.Max(2.0, _side * 0.5 - _gap) : (_side * 0.5 + _gap);
             double span = Math.PI / BandCount;      // half of the circle, split into 32 bands
 
             for (int i = 0; i < BandCount; i++)
@@ -127,7 +130,9 @@ namespace Amc
                 double k = 1.0 - Math.Exp(-(target > _env[i] ? 26.0 : 7.0) * dt);
                 _env[i] += (target - _env[i]) * k;
 
-                double r = baseR + _length * _env[i];
+                double r = _inside
+                    ? Math.Max(2.0, baseR - _length * _env[i])
+                    : baseR + _length * _env[i];
                 double aL = -Math.PI / 2.0 - (i + 0.5) * span;
                 double aR = -Math.PI / 2.0 + (i + 0.5) * span;
                 SetLine(_lines[i], cx, cx, baseR, r, aL);

@@ -211,6 +211,7 @@ namespace Amc
         public double ArtVignette = 0.0; // 0 .. 0.8
         public bool RadialOn = false;
         public bool RadialFollowSpin = true;
+        public bool RadialInside = false;
         public double RadialLength = 26.0;
         public double RadialThickness = 2.0;
         public double RadialGap = 6.0;
@@ -332,6 +333,7 @@ namespace Amc
             ArtVignette = 0.0;
             RadialOn = false;
             RadialFollowSpin = true;
+            RadialInside = false;
             RadialLength = 26.0;
             RadialThickness = 2.0;
             RadialGap = 6.0;
@@ -711,6 +713,7 @@ namespace Amc
                         case "ArtVignette": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtVignette = d; break;
                         case "RadialOn": if (bool.TryParse(v, out b)) RadialOn = b; break;
                         case "RadialFollowSpin": if (bool.TryParse(v, out b)) RadialFollowSpin = b; break;
+                        case "RadialInside": if (bool.TryParse(v, out b)) RadialInside = b; break;
                         case "RadialLength": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) RadialLength = d; break;
                         case "RadialThickness": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) RadialThickness = d; break;
                         case "RadialGap": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) RadialGap = d; break;
@@ -783,6 +786,7 @@ namespace Amc
             l.Add("ArtVignette=" + ArtVignette.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("RadialOn=" + RadialOn);
             l.Add("RadialFollowSpin=" + RadialFollowSpin);
+            l.Add("RadialInside=" + RadialInside);
             l.Add("RadialLength=" + RadialLength.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("RadialThickness=" + RadialThickness.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("RadialGap=" + RadialGap.ToString("0.###", CultureInfo.InvariantCulture));
@@ -1245,6 +1249,7 @@ namespace Amc
                 sb.AppendLine("ArtSize=" + ArtSize.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("RadialOn=" + RadialOn);
                 sb.AppendLine("RadialFollowSpin=" + RadialFollowSpin);
+                sb.AppendLine("RadialInside=" + RadialInside);
                 sb.AppendLine("RadialLength=" + RadialLength.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("RadialThickness=" + RadialThickness.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("RadialGap=" + RadialGap.ToString("0.###", CultureInfo.InvariantCulture));

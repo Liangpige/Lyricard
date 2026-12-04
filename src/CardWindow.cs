@@ -1145,7 +1145,7 @@ namespace Amc
             if (_coverSpectrum != null)
             {
                 _coverSpectrum.Resize(artSide);
-                _coverSpectrum.Configure(_cfg.RadialOn, _cfg.RadialFollowSpin, _cfg.RadialLength,
+                _coverSpectrum.Configure(_cfg.RadialOn, _cfg.RadialFollowSpin, _cfg.RadialInside, _cfg.RadialLength,
                     _cfg.RadialThickness, _cfg.RadialGap, _cfg.RadialGain, _cfg.RadialColor);
             }
 

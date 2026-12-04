@@ -300,7 +300,10 @@ namespace Amc
             Both("lbl.artVignette", "封面暗角", "Cover vignette");
             Both("page.look.radial", "封面频谱", "Cover spectrum");
             Both("lbl.radialOn", "显示", "Show");
-            Both("lbl.radialFollow", "跟随封面旋转", "Follow cover spin");
+            Both("lbl.radialPlace", "位置", "Placement");
+        Both("radial.outside", "圈外", "Outside");
+        Both("radial.inside", "圈内", "Inside");
+        Both("lbl.radialFollow", "跟随封面旋转", "Follow cover spin");
             Both("lbl.radialLength", "长度", "Length");
             Both("lbl.radialThick", "线宽", "Thickness");
             Both("lbl.radialGap", "内间距", "Gap");

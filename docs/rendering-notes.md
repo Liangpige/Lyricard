@@ -322,7 +322,7 @@ sees it. 32 bands are mirrored left/right into 64 `Line` controls created once; 
 `side/2 + gap + length*env`; angles `-π/2 ± (i+0.5)·π/32`. `env` is a per-band exponential
 envelope (`attack 26/s`, `release 7/s`), `target = pow(min(1.5, Band*Gain), 0.62)` from
 `AudioSpectrum.Bands(32)`. `Configure(on, …)` starts the loopback capture when enabled, because the
-band spectrum can be off while the pendant is on. Style keys: `RadialOn`, `RadialFollowSpin`, `RadialLength`,
+band spectrum can be off while the pendant is on. Style keys: `RadialOn`, `RadialInside`, `RadialFollowSpin`, `RadialLength`,
 `RadialThickness`, `RadialGap`, `RadialGain`, `RadialColor`; UI lives in the 封面 page's
 【封面频谱】 card. The host is `IsHitTestVisible=false`, `ClipToBounds=false`; with the 128 DIP
 window gutter, lengths up to ~90 DIP stay inside the window at 100 % scale.
@@ -330,3 +330,7 @@ window gutter, lengths up to ~90 DIP stay inside the window at 100 % scale.
 ArtSpin) onto the pendant canvas each frame; reactor `cover/rotation` is already inherited from
 `_artHost`, so it must not be applied twice. Turn the switch off when the cover spins but the
 spectrum should stay axis-aligned.
+`RadialInside` (default false) switches the bars to the inside of the disc: base radius becomes
+`side/2 - gap`, outer radius `base - length*env` clamped to 2 DIP, and the canvas moves to z-index 10
+so the bars draw **above** the cover photo; outside mode keeps the canvas behind the cover and grows
+`side/2 + gap + length*env`.
