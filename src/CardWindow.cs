@@ -1145,8 +1145,8 @@ namespace Amc
             if (_coverSpectrum != null)
             {
                 _coverSpectrum.Resize(artSide);
-                _coverSpectrum.Configure(_cfg.RadialOn, _cfg.RadialLength, _cfg.RadialThickness,
-                    _cfg.RadialGap, _cfg.RadialGain, _cfg.RadialColor);
+                _coverSpectrum.Configure(_cfg.RadialOn, _cfg.RadialFollowSpin, _cfg.RadialLength,
+                    _cfg.RadialThickness, _cfg.RadialGap, _cfg.RadialGain, _cfg.RadialColor);
             }
 
             // Card size belongs to the template now (LayoutEngine), applied by Render/ApplyCardSize.
@@ -3233,7 +3233,7 @@ namespace Amc
                 _artRotate.Angle = _spinAngle;
             }
             StepBars(np.Playing);
-            if (_coverSpectrum != null) _coverSpectrum.Step(np.Playing);
+            if (_coverSpectrum != null) _coverSpectrum.Step(np.Playing, _artRotate.Angle);
 
             var artistOut = "";
             var albumOut = "";

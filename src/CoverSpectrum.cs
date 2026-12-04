@@ -26,6 +26,9 @@ namespace Amc
         double _gain = 1.0;
         double _thick = 2.0;
         bool _on;
+        bool _followSpin = true;
+        double _spin;
+        readonly RotateTransform _rotate;
         long _last;
 
         public CoverSpectrum()
@@ -38,6 +41,8 @@ namespace Amc
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             };
+            _rotate = new RotateTransform(0.0, 48.0, 48.0);
+            _host.RenderTransform = _rotate;
             _lines = new Line[BandCount * 2];
             _env = new double[BandCount];
             _brush = new SolidColorBrush(Color.FromArgb(255, 201, 204, 210));
@@ -60,8 +65,9 @@ namespace Amc
         public Canvas Host { get { return _host; } }
 
         /// <summary>Pushes look values onto the pre-created lines. Never rebuilds the children.</summary>
-        public void Configure(bool on, double length, double thickness, double gap, double gain, string color)
+        public void Configure(bool on, bool followSpin, double length, double thickness, double gap, double gain, string color)
         {
+            _followSpin = followSpin;
             _on = on;
             _length = Math.Max(0.0, Math.Min(80.0, length));
             _gap = Math.Max(0.0, Math.Min(40.0, gap));
@@ -86,12 +92,20 @@ namespace Amc
             _side = Math.Max(2.0, side);
             _host.Width = _side;
             _host.Height = _side;
+            _rotate.CenterX = _side * 0.5;
+            _rotate.CenterY = _side * 0.5;
         }
 
         /// <summary>One frame. Only Line coordinates change; nothing here touches the layout system.</summary>
-        public void Step(bool playing)
+        public void Step(bool playing, double coverSpin)
         {
             if (!_on) return;
+            double spin = _followSpin ? coverSpin : 0.0;
+            if (Math.Abs(spin - _spin) >= 0.05)
+            {
+                _spin = spin;
+                _rotate.Angle = spin;
+            }
             float[] bands = playing ? AudioSpectrum.Bands(BandCount) : null;
             long now = Stopwatch.GetTimestamp();
             double dt = (now - _last) / (double)Stopwatch.Frequency;

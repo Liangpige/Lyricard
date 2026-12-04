@@ -464,6 +464,8 @@ namespace Amc
             box.Children.Add(Section(Strings.T("page.look.radial")));
             box.Children.Add(Row(Strings.T("lbl.radialOn"), Toggle(_cfg.RadialOn, delegate(bool v)
             { _cfg.RadialOn = v; _card.ApplyLook(); _cfg.Save(); RebuildAll(); })));
+            box.Children.Add(Row(Strings.T("lbl.radialFollow"), Toggle(_cfg.RadialFollowSpin, delegate(bool v)
+            { _cfg.RadialFollowSpin = v; _card.ApplyLook(); _cfg.Save(); })));
             box.Children.Add(Row(Strings.T("lbl.radialLength"), Stepper(_cfg.RadialLength, 0, 80, 2, "0", delegate(double v)
             { _cfg.RadialLength = v; _card.ApplyLook(); _cfg.Save(); })));
             box.Children.Add(Row(Strings.T("lbl.radialThick"), Stepper(_cfg.RadialThickness, 0.5, 6, 0.5, "0.0", delegate(double v)
