@@ -5,7 +5,7 @@
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](#快速使用)
-[![Version](https://img.shields.io/badge/version-v0.5.0-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
+[![Version](https://img.shields.io/badge/version-v0.5.1-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-success.svg)](#自己编译)
 
 ![](docs/card.png)
@@ -48,6 +48,7 @@ v0.3 起，卡片的版式不再是写死的，而是**一份可编辑的模板*
 | 进度条 | 粗细、轨道色、填充色 |
 | 按钮 | 下方按钮颜色（空 = 白色） |
 | 封面 | **高斯模糊**、旋转（仅圆形）、饱和度、高光压制、亮度、对比度、色温、色相、暗角、双色调（暗部色 + 高光色 + 混合）、48 色调色板 |
+| 封面频谱 | 开关、圈内/圈外、64 条幅 / 中线对称 / 中心对称、方形封面六种贴边、双边对称、反向、跟随封面旋转、长度/最低高度/线宽/间距/灵敏度/颜色、明暗颜色变化（背景/封面/关） |
 | 律动条 | 条数、线条粗细、上升/回落速度、颜色 |
 | 背景明暗 | 歌名/艺人/歌词/进度条/按钮/频谱各自：跟随背景明暗 + 亮背景色 + 暗背景色（进度条另有轨道色）；开着时本页手选颜色变灰 |
 | 频谱渐变 | 频谱页：起点用「频谱颜色」、终点选尾色，按条从左到右插值；背景/封面自适应颜色也可作起点 |
@@ -178,7 +179,7 @@ Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询
 
 ```bash
 LYRICARD_INSTALL="/path/to/your/install" bash build.sh   # 编译 + 部署（不设变量只编译）
-bash build.sh dist       # 另外生成 dist/Lyricard-v0.5.0.zip（并复制到桌面、清掉桌面上其它版本的 zip）
+bash build.sh dist       # 另外生成 dist/Lyricard-v0.5.1.zip（并复制到桌面、清掉桌面上其它版本的 zip）
 bash build.sh desktop    # 同 dist
 ```
 
