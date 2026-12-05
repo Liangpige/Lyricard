@@ -419,6 +419,7 @@ namespace Amc
 
                     GlobalSystemMediaTransportControlsSession pick = null;
                     string pickSig = "";
+                    bool pickAdvancing = false;
                     var bound = BoundMatch;
                     if (bound != null)
                     {
@@ -441,6 +442,7 @@ namespace Amc
                         string bestId = "";
                         bool bestPlaying = false;
                         bool bestSolid = false;
+                        bool bestAdvancing = false;
                         GlobalSystemMediaTransportControlsSession second = null;
                         int secondScore = int.MinValue;
 
@@ -476,6 +478,7 @@ namespace Amc
                                 bestSig = sig;
                                 bestPlaying = playing;
                                 bestSolid = solid;
+                                bestAdvancing = advancing;
                                 bestId = cand.SourceAppUserModelId ?? "";
                             }
                             else if (score > secondScore)
@@ -521,6 +524,7 @@ namespace Amc
 
                         pick = best;
                         pickSig = bestSig;
+                        pickAdvancing = bestAdvancing;
                         _pickScore = bestScore;
                         _altSess = (second != null && !ReferenceEquals(second, best)) ? second : null;
                     }
@@ -600,7 +604,17 @@ namespace Amc
                     // window is closed, so the card used to stay on screen with the last song. If the
                     // owning process is gone and nothing is audible for ~1s, treat it as "no session"
                     // so the card disappears together with the player.
-                    if (IsGhost(pick))
+                    bool ghost = IsGhost(pick);
+                    if (ghost && pickAdvancing)
+                    {
+                        // A session whose position is moving is alive no matter what process
+                        // enumeration says. Low-integrity builds of Lyricard cannot see packaged
+                        // apps (Apple Music), and a transient enumeration failure used to drop a
+                        // perfectly live session every 300 ms, leaving the idle card with a play
+                        // icon over running music.
+                        ghost = false;
+                    }
+                    if (ghost)
                     {
                         LyricsService.Log("smtc ghost dropped aumid=" + (pick.SourceAppUserModelId ?? "?"));
                         if (Current.Has) Current = new Snapshot();

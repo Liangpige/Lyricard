@@ -1148,7 +1148,11 @@ namespace Amc
             {
                 foreach (Btn b in _buttons)
                 {
-                    FillGlyph(b.Glyph, b.Kind);
+                    // Recolour must not reset the transport glyph to its factory kind: the play
+                    // button's kind is "play", but while music is playing it shows "pause", and
+                    // wiping it here made the card fall back to a triangle after every colour or
+                    // backdrop pass.
+                    FillGlyph(b.Glyph, b == _btnPlay && _playingShown ? "pause" : b.Kind);
                     b.Glow.Background = GlyphTint(31);
                     b.Ring.BorderBrush = GlyphTint(140);
                 }
@@ -1729,8 +1733,8 @@ namespace Amc
 
         void SetPlayIcon(bool playing, bool animate)
         {
-            _playingShown = playing;
             if (_btnPlay == null) return;
+            _playingShown = playing;
             FillGlyph(_btnPlay.Glyph, playing ? "pause" : "play");
             if (animate) PopIn(_btnPlay.IconScale);
         }
