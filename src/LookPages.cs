@@ -302,11 +302,15 @@ namespace Amc
                 if (fe == null) { left--; continue; }
                 double h = fe.ActualHeight;
                 if (h <= 0) h = fe.DesiredSize.Height;
+                Thickness m = fe.Margin;
                 fe.ClipToBounds = true;
                 var a = new DoubleAnimation(h, 0.0, TimeSpan.FromMilliseconds(ms));
                 a.EasingFunction = UiMotion.InOut;
                 a.Completed += delegate { left--; if (left == 0 && done != null) done(); };
                 fe.BeginAnimation(FrameworkElement.HeightProperty, a);
+                var ma = new ThicknessAnimation(m, new Thickness(m.Left, 0, m.Right, 0), TimeSpan.FromMilliseconds(ms));
+                ma.EasingFunction = UiMotion.InOut;
+                fe.BeginAnimation(FrameworkElement.MarginProperty, ma);
                 UiMotion.Opacity(fe, 0.0, ms);
             }
         }
@@ -321,18 +325,21 @@ namespace Amc
                 double h = fe.ActualHeight;
                 if (h <= 0) h = fe.DesiredSize.Height;
                 if (h <= 0) continue;
+                Thickness m = fe.Margin;
                 fe.ClipToBounds = true;
                 fe.Height = 0.0;
+                fe.Margin = new Thickness(m.Left, 0, m.Right, 0);
                 fe.Opacity = 0.0;
-                int delay = i * 12;
                 var a = new DoubleAnimation(0.0, h, TimeSpan.FromMilliseconds(ms));
-                a.BeginTime = TimeSpan.FromMilliseconds(delay);
                 a.EasingFunction = UiMotion.Out;
                 FrameworkElement target = fe;
+                Thickness full = m;
                 a.Completed += delegate { target.BeginAnimation(FrameworkElement.HeightProperty, null); target.Height = double.NaN; target.ClipToBounds = false; };
                 fe.BeginAnimation(FrameworkElement.HeightProperty, a);
+                var ma = new ThicknessAnimation(new Thickness(m.Left, 0, m.Right, 0), full, TimeSpan.FromMilliseconds(ms));
+                ma.EasingFunction = UiMotion.Out;
+                fe.BeginAnimation(FrameworkElement.MarginProperty, ma);
                 var o = new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(ms));
-                o.BeginTime = TimeSpan.FromMilliseconds(delay);
                 o.EasingFunction = UiMotion.Out;
                 fe.BeginAnimation(UIElement.OpacityProperty, o);
             }
@@ -345,7 +352,7 @@ namespace Amc
             {
                 FrameworkElement fe = rows[i];
                 if (fe == null) continue;
-                UiMotion.Opacity(fe, dim ? 0.38 : 1.0, 140);
+                UiMotion.Opacity(fe, dim ? 0.38 : 1.0, 160);
                 fe.IsHitTestVisible = !dim;
             }
         }
@@ -569,7 +576,7 @@ namespace Amc
                 }
                 else
                 {
-                    AnimateRowsOut(radialRows, 150, delegate
+                    AnimateRowsOut(radialRows, 220, delegate
                     {
                         _cfg.RadialOn = false; _card.ApplyLook(); _cfg.Save(); RebuildAll();
                     });
@@ -637,7 +644,7 @@ namespace Amc
             {
                 _radialRevealNext = false;
                 List<FrameworkElement> reveal = radialRows;
-                UiMotion.Defer(30, delegate { AnimateRowsIn(reveal, 170); });
+                UiMotion.Defer(30, delegate { AnimateRowsIn(reveal, 240); });
             }
             // the cover glow was removed: the halo bled over the title and lyrics
         }
