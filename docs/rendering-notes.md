@@ -338,7 +338,7 @@ so the bars draw **above** the cover photo; outside mode keeps the canvas behind
 `side/2 + gap + length*env`.
 
 
-封面频谱总开关关闭时，除「显示」外的所有设置行会先做 220 ms 高度+外边距+透明度收拢再重建；打开时先重建，再同步做 240 ms 高度+外边距+淡入。所有行共用同一条时间线，不再错峰，避免逐行收缩造成的抽动。明暗相关的置灰也改成 160 ms 渐变。封面频谱的「明暗颜色变化」只作用于封面频谱：`RadialAdaptMode=cover` 用 `AverageLuma(shown)`（64×64 抽样，0.56/0.46 回差）在 `RadialLight`/`RadialDark` 之间切换，`backdrop` 沿用背景判别，`off` 用 `RadialColor` 手选色。原有的底部频谱保持原样（`AdaptBars` + 亮/暗背景颜色），不受这个设置影响。
+封面频谱总开关只动**整张卡的高度**：关闭时 220 ms 把卡片从当前高度收到只剩开关、再收起行；打开时 240 ms 从卡片原高度长回去。行本身不做高度动画，所以不会逐行重排、发抖；动画结束会清掉 Height/Clip，回到自然布局。明暗相关的置灰仍是 160 ms 透明度渐变。封面频谱的「明暗颜色变化」只作用于封面频谱：`RadialAdaptMode=cover` 用 `AverageLuma(shown)`（64×64 抽样，0.56/0.46 回差）在 `RadialLight`/`RadialDark` 之间切换，`backdrop` 沿用背景判别，`off` 用 `RadialColor` 手选色。原有的底部频谱保持原样（`AdaptBars` + 亮/暗背景颜色），不受这个设置影响。
 
 所有「明暗颜色变化」都遵守同一条交互规则：开关打开时手选颜色行置灰，开关关闭时下方的亮/暗颜色行置灰（`AdaptSection` 的 `adaptive` 参数与 `ToneRow` 的 `adaptive` 参数负责登记、`DimRows` 负责置灰）。
 

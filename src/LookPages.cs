@@ -292,57 +292,60 @@ namespace Amc
         /// Grey out the colours the backdrop switch has taken over: they are still stored (turning the
         /// switch off brings them back), but editing them would look like it did something.
         /// </summary>
-        static void AnimateRowsOut(List<FrameworkElement> rows, int ms, Action done)
+        static Border CardOf(DependencyObject node)
         {
-            if (rows == null || rows.Count == 0) { if (done != null) done(); return; }
-            int left = rows.Count;
-            for (int i = 0; i < rows.Count; i++)
+            while (node != null)
             {
-                FrameworkElement fe = rows[i];
-                if (fe == null) { left--; continue; }
-                double h = fe.ActualHeight;
-                if (h <= 0) h = fe.DesiredSize.Height;
-                Thickness m = fe.Margin;
-                fe.ClipToBounds = true;
-                var a = new DoubleAnimation(h, 0.0, TimeSpan.FromMilliseconds(ms));
-                a.EasingFunction = UiMotion.InOut;
-                a.Completed += delegate { left--; if (left == 0 && done != null) done(); };
-                fe.BeginAnimation(FrameworkElement.HeightProperty, a);
-                var ma = new ThicknessAnimation(m, new Thickness(m.Left, 0, m.Right, 0), TimeSpan.FromMilliseconds(ms));
-                ma.EasingFunction = UiMotion.InOut;
-                fe.BeginAnimation(FrameworkElement.MarginProperty, ma);
-                UiMotion.Opacity(fe, 0.0, ms);
+                Border b = node as Border;
+                if (b != null && b.Child is StackPanel) return b;
+                node = VisualTreeHelper.GetParent(node);
             }
+            return null;
         }
 
-        static void AnimateRowsIn(List<FrameworkElement> rows, int ms)
+        static FrameworkElement UnitOf(FrameworkElement row, FrameworkElement keep)
         {
-            if (rows == null) return;
-            for (int i = 0; i < rows.Count; i++)
+            if (row == null) return null;
+            DependencyObject p = VisualTreeHelper.GetParent(row);
+            Grid g = p as Grid;
+            if (g != null && g.ColumnDefinitions.Count == 2 && (keep == null || !g.Children.Contains(keep))) return g;
+            return row;
+        }
+
+        void AnimateCardShrink(Border card, List<FrameworkElement> rows, int ms, Action done)
+        {
+            if (card == null || rows == null) { if (done != null) done(); return; }
+            double from = card.ActualHeight;
+            for (int i = 0; i < rows.Count; i++) if (rows[i] != null) rows[i].Visibility = Visibility.Collapsed;
+            card.UpdateLayout();
+            double to = card.ActualHeight;
+            for (int i = 0; i < rows.Count; i++) if (rows[i] != null) rows[i].Visibility = Visibility.Visible;
+            card.UpdateLayout();
+            if (from <= 0 || to <= 0 || to >= from) { if (done != null) done(); return; }
+            card.ClipToBounds = true;
+            var a = new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(ms));
+            a.EasingFunction = UiMotion.InOut;
+            a.Completed += delegate { if (done != null) done(); };
+            card.BeginAnimation(FrameworkElement.HeightProperty, a);
+        }
+
+        static void AnimateCardGrow(Border card, double from, int ms)
+        {
+            if (card == null || from <= 0) return;
+            double to = card.ActualHeight;
+            if (to <= from) return;
+            card.ClipToBounds = true;
+            card.Height = from;
+            var a = new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(ms));
+            a.EasingFunction = UiMotion.Out;
+            FrameworkElement target = card;
+            a.Completed += delegate
             {
-                FrameworkElement fe = rows[i];
-                if (fe == null) continue;
-                double h = fe.ActualHeight;
-                if (h <= 0) h = fe.DesiredSize.Height;
-                if (h <= 0) continue;
-                Thickness m = fe.Margin;
-                fe.ClipToBounds = true;
-                fe.Height = 0.0;
-                fe.Margin = new Thickness(m.Left, 0, m.Right, 0);
-                fe.Opacity = 0.0;
-                var a = new DoubleAnimation(0.0, h, TimeSpan.FromMilliseconds(ms));
-                a.EasingFunction = UiMotion.Out;
-                FrameworkElement target = fe;
-                Thickness full = m;
-                a.Completed += delegate { target.BeginAnimation(FrameworkElement.HeightProperty, null); target.Height = double.NaN; target.ClipToBounds = false; };
-                fe.BeginAnimation(FrameworkElement.HeightProperty, a);
-                var ma = new ThicknessAnimation(new Thickness(m.Left, 0, m.Right, 0), full, TimeSpan.FromMilliseconds(ms));
-                ma.EasingFunction = UiMotion.Out;
-                fe.BeginAnimation(FrameworkElement.MarginProperty, ma);
-                var o = new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(ms));
-                o.EasingFunction = UiMotion.Out;
-                fe.BeginAnimation(UIElement.OpacityProperty, o);
-            }
+                target.BeginAnimation(FrameworkElement.HeightProperty, null);
+                target.Height = double.NaN;
+                target.ClipToBounds = false;
+            };
+            card.BeginAnimation(FrameworkElement.HeightProperty, a);
         }
 
         static void DimRows(FrameworkElement[] rows, bool dim)
@@ -357,7 +360,6 @@ namespace Amc
             }
         }
 
-        bool _radialRevealNext;
 
         FrameworkElement[] AdaptPairRows(string lightLabel, string light, Action<string> setLight, string darkLabel, string dark, Action<string> setDark)
         {
@@ -567,23 +569,36 @@ namespace Amc
             // ---- cover radial spectrum (a look feature of the cover, not a layout module) ----
             box.Children.Add(Section(Strings.T("page.look.radial")));
             var radialRows = new List<FrameworkElement>();
-            box.Children.Add(Row(Strings.T("lbl.radialOn"), Toggle(_cfg.RadialOn, delegate(bool v)
+            FrameworkElement radialToggleRow = null;
+            radialToggleRow = Row(Strings.T("lbl.radialOn"), Toggle(_cfg.RadialOn, delegate(bool v)
             {
+                Border card = CardOf(radialToggleRow);
+                _cfg.RadialOn = v; _card.ApplyLook(); _cfg.Save();
+                List<FrameworkElement> units = new List<FrameworkElement>();
+                for (int i = 0; i < radialRows.Count; i++) units.Add(UnitOf(radialRows[i], radialToggleRow));
                 if (v)
                 {
-                    _cfg.RadialOn = true; _card.ApplyLook(); _cfg.Save();
-                    _radialRevealNext = true; RebuildAll();
+                    double from = card != null ? card.ActualHeight : -1;
+                    for (int i = 0; i < units.Count; i++) if (units[i] != null) units[i].Visibility = Visibility.Visible;
+                    if (card != null) card.UpdateLayout();
+                    AnimateCardGrow(card, from, 240);
                 }
                 else
                 {
-                    AnimateRowsOut(radialRows, 220, delegate
+                    AnimateCardShrink(card, units, 220, delegate
                     {
-                        _cfg.RadialOn = false; _card.ApplyLook(); _cfg.Save(); RebuildAll();
+                        for (int i = 0; i < units.Count; i++) if (units[i] != null) units[i].Visibility = Visibility.Collapsed;
+                        if (card != null)
+                        {
+                            card.BeginAnimation(FrameworkElement.HeightProperty, null);
+                            card.Height = double.NaN;
+                            card.ClipToBounds = false;
+                        }
                     });
                 }
-            })));
+            }));
+            box.Children.Add(radialToggleRow);
             int radialStart = box.Children.Count;
-            if (_cfg.RadialOn)
             {
             box.Children.Add(Row(Strings.T("lbl.radialPlace"), Segmented(new string[] { Strings.T("radial.outside"), Strings.T("radial.inside") },
                 _cfg.RadialInside ? 1 : 0, delegate(int idx)
@@ -640,11 +655,18 @@ namespace Amc
             box.Children.Add(Hint(Strings.T(square ? "radial.squareHint" : "radial.hint")));
             }
             for (int ri = radialStart; ri < box.Children.Count; ri++) radialRows.Add((FrameworkElement)box.Children[ri]);
-            if (_cfg.RadialOn && _radialRevealNext)
+            if (!_cfg.RadialOn)
             {
-                _radialRevealNext = false;
-                List<FrameworkElement> reveal = radialRows;
-                UiMotion.Defer(30, delegate { AnimateRowsIn(reveal, 240); });
+                List<FrameworkElement> hidden = new List<FrameworkElement>();
+                for (int ri = 0; ri < radialRows.Count; ri++) hidden.Add(radialRows[ri]);
+                UiMotion.Defer(20, delegate
+                {
+                    for (int ri = 0; ri < hidden.Count; ri++)
+                    {
+                        FrameworkElement u = UnitOf(hidden[ri], radialToggleRow);
+                        if (u != null) u.Visibility = Visibility.Collapsed;
+                    }
+                });
             }
             // the cover glow was removed: the halo bled over the title and lyrics
         }
