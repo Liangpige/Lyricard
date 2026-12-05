@@ -321,6 +321,25 @@ namespace Amc
             return fallback;
         }
 
+        // Solid colour unless the module has a gradient: the start is always the resolved module
+        // colour (manual or adaptive), so turning the backdrop switch on recolours the gradient
+        // without losing the chosen end colour.
+        Brush TextBrush(bool follow, string light, string dark, string handPicked, Color fallback,
+                        bool gradient, string endHex, double angle)
+        {
+            Color start = Adapt(follow, light, dark, handPicked, fallback);
+            if (!gradient) return new SolidColorBrush(start);
+            Color end = start;
+            Color picked;
+            if (ParseHex(endHex, out picked)) end = picked;
+            var br = new LinearGradientBrush(start, end, angle);
+            br.MappingMode = BrushMappingMode.RelativeToBoundingBox;
+            double rad = angle * Math.PI / 180.0;
+            br.StartPoint = new Point(0.5 - 0.5 * Math.Cos(rad), 0.5 - 0.5 * Math.Sin(rad));
+            br.EndPoint = new Point(0.5 + 0.5 * Math.Cos(rad), 0.5 + 0.5 * Math.Sin(rad));
+            return br;
+        }
+
         Brush BarTrackBrush()
         {
             if (_cfg.AdaptBar)
@@ -1136,14 +1155,17 @@ namespace Amc
             // circle <-> square, instead of only the next BuildUi noticing the new value
             ApplyArtShape();
 
-            _runTitle.Foreground = new SolidColorBrush(Adapt(_cfg.AdaptTitle, _cfg.TitleLight, _cfg.TitleDark, _cfg.TitleColor, White(0.97).Color));
+            _runTitle.Foreground = TextBrush(_cfg.AdaptTitle, _cfg.TitleLight, _cfg.TitleDark, _cfg.TitleColor, White(0.97).Color,
+                _cfg.TitleGradient, _cfg.TitleGradientColor, _cfg.TitleGradientAngle);
             // The artist lives in one of two places: a run on the title line while the two share a
             // row, or its own TextBlock once it carries coordinates. Painting only the run is why the
             // colour picker did nothing with "same line" switched off.
-            Brush artistBrush = new SolidColorBrush(Adapt(_cfg.AdaptArtist, _cfg.ArtistLight, _cfg.ArtistDark, _cfg.ArtistColor, White(0.62).Color));
+            Brush artistBrush = TextBrush(_cfg.AdaptArtist, _cfg.ArtistLight, _cfg.ArtistDark, _cfg.ArtistColor, White(0.62).Color,
+                _cfg.ArtistGradient, _cfg.ArtistGradientColor, _cfg.ArtistGradientAngle);
             _runArtist.Foreground = artistBrush;
             if (_artist != null) _artist.Foreground = artistBrush;
-            _lyric.Foreground = new SolidColorBrush(Adapt(_cfg.AdaptLyric, _cfg.LyricLight, _cfg.LyricDark, _cfg.LyricColor, White(0.95).Color));
+            _lyric.Foreground = TextBrush(_cfg.AdaptLyric, _cfg.LyricLight, _cfg.LyricDark, _cfg.LyricColor, White(0.95).Color,
+                _cfg.LyricGradient, _cfg.LyricGradientColor, _cfg.LyricGradientAngle);
 
             double thick = _cfg.BarThickness;
             _barTrack.Height = thick;

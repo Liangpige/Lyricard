@@ -194,6 +194,17 @@ namespace Amc
         public string TitleFont = "";
         public string ArtistFont = "";
         public string LyricFont = "";
+        // Text gradients: start = the module's colour above, end = these keys, angle in degrees
+        // (0 = left→right, 90 = top→bottom). Off by default so old configs look unchanged.
+        public bool TitleGradient;
+        public string TitleGradientColor = "";
+        public double TitleGradientAngle;
+        public bool ArtistGradient;
+        public string ArtistGradientColor = "";
+        public double ArtistGradientAngle;
+        public bool LyricGradient;
+        public string LyricGradientColor = "";
+        public double LyricGradientAngle;
         public string TitleColor = "";
         public string ArtistColor = "";
         public string LyricColor = "";
@@ -344,6 +355,9 @@ namespace Amc
             TitleFont = "";
             ArtistFont = "";
             LyricFont = "";
+            TitleGradient = false; TitleGradientColor = ""; TitleGradientAngle = 0;
+            ArtistGradient = false; ArtistGradientColor = ""; ArtistGradientAngle = 0;
+            LyricGradient = false; LyricGradientColor = ""; LyricGradientAngle = 0;
             TitleColor = "";
             ArtistColor = "";
             LyricColor = "";
@@ -707,6 +721,15 @@ namespace Amc
                         case "TitleFont": TitleFont = v ?? ""; break;
                         case "ArtistFont": ArtistFont = v ?? ""; break;
                         case "LyricFont": LyricFont = v ?? ""; break;
+                        case "TitleGradient": if (bool.TryParse(v, out b)) TitleGradient = b; break;
+                        case "ArtistGradient": if (bool.TryParse(v, out b)) ArtistGradient = b; break;
+                        case "LyricGradient": if (bool.TryParse(v, out b)) LyricGradient = b; break;
+                        case "TitleGradientColor": TitleGradientColor = v ?? ""; break;
+                        case "ArtistGradientColor": ArtistGradientColor = v ?? ""; break;
+                        case "LyricGradientColor": LyricGradientColor = v ?? ""; break;
+                        case "TitleGradientAngle": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) TitleGradientAngle = d; break;
+                        case "ArtistGradientAngle": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtistGradientAngle = d; break;
+                        case "LyricGradientAngle": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) LyricGradientAngle = d; break;
                         case "ArtistScale": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtistScale = d; break;
                         case "LyricScale": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) LyricScale = d; break;
                         case "TitleColor": TitleColor = v; break;
@@ -830,6 +853,15 @@ namespace Amc
             l.Add("TitleFont=" + TitleFont);
             l.Add("ArtistFont=" + ArtistFont);
             l.Add("LyricFont=" + LyricFont);
+            l.Add("TitleGradient=" + (TitleGradient ? "True" : "False"));
+            l.Add("ArtistGradient=" + (ArtistGradient ? "True" : "False"));
+            l.Add("LyricGradient=" + (LyricGradient ? "True" : "False"));
+            l.Add("TitleGradientColor=" + TitleGradientColor);
+            l.Add("ArtistGradientColor=" + ArtistGradientColor);
+            l.Add("LyricGradientColor=" + LyricGradientColor);
+            l.Add("TitleGradientAngle=" + TitleGradientAngle.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("ArtistGradientAngle=" + ArtistGradientAngle.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("LyricGradientAngle=" + LyricGradientAngle.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("TitleColor=" + TitleColor);
             l.Add("ArtistColor=" + ArtistColor);
             l.Add("LyricColor=" + LyricColor);
@@ -1178,6 +1210,12 @@ namespace Amc
             TitleWeight = ClampWeight(TitleWeight);
             ArtistWeight = ClampWeight(ArtistWeight);
             LyricWeight = ClampWeight(LyricWeight);
+            if (TitleFont != null && TitleFont.Length > 128) TitleFont = TitleFont.Substring(0, 128);
+            if (ArtistFont != null && ArtistFont.Length > 128) ArtistFont = ArtistFont.Substring(0, 128);
+            if (LyricFont != null && LyricFont.Length > 128) LyricFont = LyricFont.Substring(0, 128);
+            TitleGradientAngle = Clamp(TitleGradientAngle, 0.0, 360.0);
+            ArtistGradientAngle = Clamp(ArtistGradientAngle, 0.0, 360.0);
+            LyricGradientAngle = Clamp(LyricGradientAngle, 0.0, 360.0);
             BarThickness = Clamp(BarThickness, 2.0, 8.0);
             BarScale = Clamp(BarScale, 0.5, 3.0);
             ArtSize = Clamp(ArtSize, 56.0, 160.0);
@@ -1313,6 +1351,15 @@ namespace Amc
                 sb.AppendLine("TitleFont=" + TitleFont);
                 sb.AppendLine("ArtistFont=" + ArtistFont);
                 sb.AppendLine("LyricFont=" + LyricFont);
+                sb.AppendLine("TitleGradient=" + (TitleGradient ? "True" : "False"));
+                sb.AppendLine("ArtistGradient=" + (ArtistGradient ? "True" : "False"));
+                sb.AppendLine("LyricGradient=" + (LyricGradient ? "True" : "False"));
+                sb.AppendLine("TitleGradientColor=" + TitleGradientColor);
+                sb.AppendLine("ArtistGradientColor=" + ArtistGradientColor);
+                sb.AppendLine("LyricGradientColor=" + LyricGradientColor);
+                sb.AppendLine("TitleGradientAngle=" + TitleGradientAngle.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("ArtistGradientAngle=" + ArtistGradientAngle.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("LyricGradientAngle=" + LyricGradientAngle.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("TitleColor=" + TitleColor);
                 sb.AppendLine("ArtistColor=" + ArtistColor);
                 sb.AppendLine("LyricColor=" + LyricColor);

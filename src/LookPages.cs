@@ -268,6 +268,9 @@ namespace Amc
             FrameworkElement titleColorRow = ColorRow(Strings.T("lbl.titleColor"), _cfg.TitleColor, delegate(string v)
             { _cfg.TitleColor = v; _card.ApplyLook(); _cfg.Save(); });
             box.Children.Add(titleColorRow);
+            GradientBlock(box, _cfg.TitleGradient, delegate(bool v) { _cfg.TitleGradient = v; },
+                _cfg.TitleGradientColor, delegate(string v) { _cfg.TitleGradientColor = v; },
+                _cfg.TitleGradientAngle, delegate(double v) { _cfg.TitleGradientAngle = v; });
             // Same line or two lines: the switch rewrites the template, so it belongs with the
             // title row rather than with the instant colours.
             box.Children.Add(Row(Strings.T("lbl.sameLine"), Toggle(SameLine(), delegate(bool on)
@@ -290,6 +293,27 @@ namespace Amc
         // Six pages share one block: a switch plus the light/dark pairs for that module. The
         // hand-picked colour of the page stays untouched and comes back the moment the switch is
         // turned off, so the two ways of colouring a module can be compared without losing either.
+        /// <summary>Gradient switch plus its end colour and angle. The start colour is always the
+        /// module colour above, so it keeps following the adaptive palette when that is on.</summary>
+        void GradientBlock(StackPanel box, bool on, Action<bool> setOn, string color, Action<string> setColor,
+                           double angle, Action<double> setAngle)
+        {
+            box.Children.Add(Row(Strings.T("lbl.gradient"), Toggle(on, delegate(bool v)
+            {
+                if (v && string.IsNullOrEmpty(color)) setColor("#FF8FB3FF");
+                setOn(v);
+                _card.ApplyLook();
+                _cfg.Save();
+                RebuildAll();
+            })));
+            if (!on) return;
+            box.Children.Add(ColorRow(Strings.T("lbl.gradientEnd"), color, delegate(string v)
+            { setColor(v); _card.ApplyLook(); _cfg.Save(); }));
+            box.Children.Add(Row(Strings.T("lbl.gradientAngle"), Stepper(angle, 0, 360, 15, "0",
+                delegate(double v) { setAngle(v); _card.ApplyLook(); _cfg.Save(); })));
+            box.Children.Add(Hint(Strings.T("gradient.hint")));
+        }
+
         void AdaptSection(StackPanel box, bool follow, Action<bool> setFollow, FrameworkElement[] adaptive, params FrameworkElement[] dependents)
         {
             box.Children.Add(Section(Strings.T("lbl.adapt")));
@@ -444,6 +468,9 @@ namespace Amc
             FrameworkElement artistColorRow = ColorRow(Strings.T("lbl.artistColor"), _cfg.ArtistColor, delegate(string v)
             { _cfg.ArtistColor = v; _card.ApplyLook(); _cfg.Save(); });
             box.Children.Add(artistColorRow);
+            GradientBlock(box, _cfg.ArtistGradient, delegate(bool v) { _cfg.ArtistGradient = v; },
+                _cfg.ArtistGradientColor, delegate(string v) { _cfg.ArtistGradientColor = v; },
+                _cfg.ArtistGradientAngle, delegate(double v) { _cfg.ArtistGradientAngle = v; });
             FrameworkElement[] artistAdapt = AdaptPairRows(Strings.T("lbl.adaptLight"), _cfg.ArtistLight, delegate(string v) { _cfg.ArtistLight = v; },
                 Strings.T("lbl.adaptDark"), _cfg.ArtistDark, delegate(string v) { _cfg.ArtistDark = v; });
             AdaptSection(box, _cfg.AdaptArtist, delegate(bool on) { _cfg.AdaptArtist = on; }, artistAdapt, artistColorRow);
@@ -463,6 +490,9 @@ namespace Amc
             FrameworkElement lyricColorRow = ColorRow(Strings.T("lbl.lyricColor"), _cfg.LyricColor, delegate(string v)
             { _cfg.LyricColor = v; _card.ApplyLook(); _cfg.Save(); });
             box.Children.Add(lyricColorRow);
+            GradientBlock(box, _cfg.LyricGradient, delegate(bool v) { _cfg.LyricGradient = v; },
+                _cfg.LyricGradientColor, delegate(string v) { _cfg.LyricGradientColor = v; },
+                _cfg.LyricGradientAngle, delegate(double v) { _cfg.LyricGradientAngle = v; });
             FrameworkElement[] lyricAdapt = AdaptPairRows(Strings.T("lbl.adaptLight"), _cfg.LyricLight, delegate(string v) { _cfg.LyricLight = v; },
                 Strings.T("lbl.adaptDark"), _cfg.LyricDark, delegate(string v) { _cfg.LyricDark = v; });
             AdaptSection(box, _cfg.AdaptLyric, delegate(bool on) { _cfg.AdaptLyric = on; }, lyricAdapt, lyricColorRow);

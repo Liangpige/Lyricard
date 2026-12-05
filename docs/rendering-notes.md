@@ -352,3 +352,7 @@ so the bars draw **above** the cover photo; outside mode keeps the canvas behind
 Text fitting uses the selected face: `FitToBox(text, boxW, size, weight, family)` and `MeasureW(..., family)` build their `Typeface` from it, and the memoisation key includes the weight and family. Reusing the window's `FontFamily` for measurement would truncate long titles against the wrong metrics.
 
 The picker (`src/FontLibraryWindow.cs`) lists `Fonts.SystemFontFamilies`, renders each row in its own face, filters by localised or canonical name, offers a "default" row, and drags by its header only. It returns the canonical name so configs stay portable.
+
+## Text gradient (2026-12-05)
+
+Each text module has `TitleGradient/ArtistGradient/LyricGradient` (bool), `…GradientColor` (end colour) and `…GradientAngle` (0–360). When off, the normal adaptive/manual colour is used. When on, the start colour is still the page's resolved text colour (so "跟随背景明暗" keeps working), the end colour comes from the picker, and the brush is a `LinearGradientBrush` with `MappingMode=RelativeToBoundingBox`: `StartPoint=(0.5-0.5cos,0.5-0.5sin)`, `EndPoint=(0.5+0.5cos,0.5+0.5sin)`, i.e. 0° left→right, 90° top→bottom. Entered via the 文字渐变 block under each colour row; turning it on seeds an empty end colour with `#FF8FB3FF`. Do not animate these brushes; WPF gradients are frozen per TextBlock.

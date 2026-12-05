@@ -468,6 +468,11 @@ namespace Amc
             Both("font.empty", "没有匹配的字体", "No matching fonts");
             Both("font.hint", "选择系统已安装的字体；默认字体跟随系统。歌词与歌名可以分别设置。",
                  "Pick an installed font; the default follows the system. Title and lyrics can differ.");
+            Both("lbl.gradient", "文字渐变", "Text gradient");
+            Both("lbl.gradientEnd", "渐变尾色", "Gradient end");
+            Both("lbl.gradientAngle", "渐变角度", "Gradient angle");
+            Both("gradient.hint", "起点是本页选的文字颜色；角度 0° 从左到右，90° 从上到下。",
+                 "The start is this page's text colour; 0° runs left→right, 90° top→bottom.");
             Both("lbl.titleColor", "歌名颜色", "Title colour");
             Both("lbl.artistSize", "作者字号", "Artist size");
             Both("lbl.artistWeight", "作者粗细", "Artist weight");
