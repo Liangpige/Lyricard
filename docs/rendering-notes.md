@@ -341,3 +341,5 @@ so the bars draw **above** the cover photo; outside mode keeps the canvas behind
 封面频谱的「明暗颜色变化」只作用于封面频谱：`RadialAdaptMode=cover` 用 `AverageLuma(shown)`（64×64 抽样，0.56/0.46 回差）在 `RadialLight`/`RadialDark` 之间切换，`backdrop` 沿用背景判别，`off` 用 `RadialColor` 手选色。原有的底部频谱保持原样（`AdaptBars` + 亮/暗背景颜色），不受这个设置影响。
 
 所有「明暗颜色变化」都遵守同一条交互规则：开关打开时手选颜色行置灰，开关关闭时下方的亮/暗颜色行置灰（`AdaptSection` 的 `adaptive` 参数与 `ToneRow` 的 `adaptive` 参数负责登记、`DimRows` 负责置灰）。
+
+方形封面时封面频谱切换成「条幅样式」：`RadialEdgeStyle=top|bottom|topbottom|left|right|leftright`，32 个频段沿所选边（或两条边各 32 段）排布，`圈外` 朝外、`圈内` 朝里，不再绕圆心；`跟随封面旋转` 在方形下自动置灰且不生效，`条幅模式` 行只在圆形时出现。这条由 `CardWindow.IsRoundArt` 驱动，画板改封面样式会立即重配频谱。

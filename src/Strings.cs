@@ -302,6 +302,14 @@ namespace Amc
             Both("lbl.radialOn", "显示", "Show");
             Both("lbl.radialPlace", "位置", "Placement");
         Both("lbl.radialBands", "条幅模式", "Band mode");
+        Both("lbl.radialEdge", "条幅样式", "Bar style");
+        Both("radial.edge.top", "上", "Top");
+        Both("radial.edge.bottom", "下", "Bottom");
+        Both("radial.edge.topbottom", "上+下", "Top+bottom");
+        Both("radial.edge.left", "左", "Left");
+        Both("radial.edge.right", "右", "Right");
+        Both("radial.edge.leftright", "左+右", "Left+right");
+        Both("radial.squareHint", "方形封面：条幅沿所选的一条或两条边排列，跟随封面旋转不适用。", "Square cover: bars grow from the selected edge(s); follow-spin does not apply.");
         Both("radial.b64", "64 条幅", "64 bands");
         Both("radial.mirror", "中线对称", "Mirror");
         Both("radial.center", "中心对称", "Centred");

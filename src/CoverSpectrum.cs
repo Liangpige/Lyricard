@@ -29,6 +29,8 @@ namespace Amc
         bool _on;
         bool _followSpin = true;
         bool _inside;
+        bool _square;
+        string _edge = "top";
         string _mode = "mirror";
         double _spin;
         readonly RotateTransform _rotate;
@@ -75,10 +77,13 @@ namespace Amc
         }
 
         /// <summary>Pushes look values onto the pre-created lines. Never rebuilds the children.</summary>
-        public void Configure(bool on, bool followSpin, bool inside, double length, double thickness, double gap, double gain, double minLength, string mode, string color)
+        public void Configure(bool on, bool followSpin, bool inside, double length, double thickness, double gap, double gain, double minLength, string mode, bool square, string edgeStyle, string color)
         {
             _followSpin = followSpin;
             _inside = inside;
+            _square = square;
+            _edge = string.IsNullOrEmpty(edgeStyle) ? "top" : edgeStyle;
+            if (_edge != "bottom" && _edge != "topbottom" && _edge != "left" && _edge != "right" && _edge != "leftright") _edge = "top";
             _mode = string.IsNullOrEmpty(mode) ? "mirror" : mode;
             if (_mode != "bands64" && _mode != "center") _mode = "mirror";
             Panel.SetZIndex(_host, inside ? 10 : 0);
@@ -124,6 +129,13 @@ namespace Amc
             double dt = (now - _last) / (double)Stopwatch.Frequency;
             _last = now;
             if (dt <= 0.0 || dt > 0.2) dt = 1.0 / 60.0;
+
+            if (_square)
+            {
+                _rotate.Angle = 0.0;
+                StepSquare(dt, playing);
+                return;
+            }
 
             double cx = _side * 0.5;
             double baseR = _inside ? Math.Max(2.0, _side * 0.5 - _gap) : (_side * 0.5 + _gap);
@@ -171,6 +183,78 @@ namespace Amc
                     double aR = -Math.PI / 2.0 + (i + 0.5) * span;
                     SetLine(_lines[i], cx, cx, baseR, r, aL);
                     SetLine(_lines[32 + i], cx, cx, baseR, r, aR);
+                }
+            }
+        }
+
+        /// <summary>Square sleeve: bars grow out of one or two edges, no ring and no rotation.</summary>
+        void StepSquare(double dt, bool playing)
+        {
+            bool top = _edge == "top" || _edge == "topbottom";
+            bool bottom = _edge == "bottom" || _edge == "topbottom";
+            bool left = _edge == "left" || _edge == "leftright";
+            bool right = _edge == "right" || _edge == "leftright";
+            int slot = 0;
+            if (top) { DrawSquareEdge(0, slot, dt, playing); slot++; }
+            if (bottom) { DrawSquareEdge(1, slot, dt, playing); slot++; }
+            if (left) { DrawSquareEdge(2, slot, dt, playing); slot++; }
+            if (right) { DrawSquareEdge(3, slot, dt, playing); slot++; }
+            for (int j = slot * BandCount; j < _lines.Length; j++)
+            {
+                _lines[j].X2 = _lines[j].X1;
+                _lines[j].Y2 = _lines[j].Y1;
+            }
+        }
+
+        void DrawSquareEdge(int edge, int slot, double dt, bool playing)
+        {
+            const int bands = BandCount;
+            double edgeLen = _side;
+            for (int i = 0; i < bands; i++)
+            {
+                double f0 = 40.0 * Math.Pow(16000.0 / 40.0, (double)i / bands);
+                double f1 = 40.0 * Math.Pow(16000.0 / 40.0, (double)(i + 1) / bands);
+                bool ok = false;
+                double rms = playing ? AudioSpectrum.BandRms(f0, f1, out ok) : 0.0;
+                if (!ok) rms = 0.0;
+
+                double tilt = 1.0 + 1.8 * ((double)i / (bands - 1));
+                double target = 0.0;
+                double v = rms * 14.0 * _gain * tilt;
+                if (v > 0.002) target = Math.Pow(Math.Min(1.0, v), 0.8);
+
+                int ei = slot * bands + i;
+                double k = 1.0 - Math.Exp(-(target > _env[ei] ? 30.0 : 9.0) * dt);
+                _env[ei] += (target - _env[ei]) * k;
+
+                double len = _length * _env[ei];
+                if (len < _minLength) len = _minLength;
+
+                double p = (i + 0.5) * edgeLen / bands;
+                Line ln = _lines[ei];
+                if (edge == 0)
+                {
+                    double y0 = _inside ? _gap : -_gap;
+                    double y1 = _inside ? y0 + len : y0 - len;
+                    ln.X1 = p; ln.Y1 = y0; ln.X2 = p; ln.Y2 = y1;
+                }
+                else if (edge == 1)
+                {
+                    double y0 = _inside ? _side - _gap : _side + _gap;
+                    double y1 = _inside ? y0 - len : y0 + len;
+                    ln.X1 = p; ln.Y1 = y0; ln.X2 = p; ln.Y2 = y1;
+                }
+                else if (edge == 2)
+                {
+                    double x0 = _inside ? _gap : -_gap;
+                    double x1 = _inside ? x0 + len : x0 - len;
+                    ln.X1 = x0; ln.Y1 = p; ln.X2 = x1; ln.Y2 = p;
+                }
+                else
+                {
+                    double x0 = _inside ? _side - _gap : _side + _gap;
+                    double x1 = _inside ? x0 - len : x0 + len;
+                    ln.X1 = x0; ln.Y1 = p; ln.X2 = x1; ln.Y2 = p;
                 }
             }
         }

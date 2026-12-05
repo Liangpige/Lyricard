@@ -515,12 +515,30 @@ namespace Amc
             box.Children.Add(Row(Strings.T("lbl.radialPlace"), Segmented(new string[] { Strings.T("radial.outside"), Strings.T("radial.inside") },
                 _cfg.RadialInside ? 1 : 0, delegate(int idx)
                 { _cfg.RadialInside = idx == 1; _card.ApplyLook(); _cfg.Save(); })));
-            int bandIdx = _cfg.RadialBandsMode == "bands64" ? 0 : (_cfg.RadialBandsMode == "center" ? 2 : 1);
-            box.Children.Add(Row(Strings.T("lbl.radialBands"), Segmented(new string[] { Strings.T("radial.b64"), Strings.T("radial.mirror"), Strings.T("radial.center") },
-                bandIdx, delegate(int idx)
-                { _cfg.RadialBandsMode = idx == 0 ? "bands64" : (idx == 2 ? "center" : "mirror"); _card.ApplyLook(); _cfg.Save(); })));
-            box.Children.Add(Row(Strings.T("lbl.radialFollow"), Toggle(_cfg.RadialFollowSpin, delegate(bool v)
-            { _cfg.RadialFollowSpin = v; _card.ApplyLook(); _cfg.Save(); })));
+            bool square = !_card.IsRoundArt;
+            if (!square)
+            {
+                int bandIdx = _cfg.RadialBandsMode == "bands64" ? 0 : (_cfg.RadialBandsMode == "center" ? 2 : 1);
+                box.Children.Add(Row(Strings.T("lbl.radialBands"), Segmented(new string[] { Strings.T("radial.b64"), Strings.T("radial.mirror"), Strings.T("radial.center") },
+                    bandIdx, delegate(int idx)
+                    { _cfg.RadialBandsMode = idx == 0 ? "bands64" : (idx == 2 ? "center" : "mirror"); _card.ApplyLook(); _cfg.Save(); })));
+            }
+            else
+            {
+                int edgeIdx = _cfg.RadialEdgeStyle == "bottom" ? 1 : (_cfg.RadialEdgeStyle == "topbottom" ? 2 : (_cfg.RadialEdgeStyle == "left" ? 3 : (_cfg.RadialEdgeStyle == "right" ? 4 : (_cfg.RadialEdgeStyle == "leftright" ? 5 : 0))));
+                FrameworkElement edgeRow = Row(Strings.T("lbl.radialEdge"), Segmented(new string[] { Strings.T("radial.edge.top"), Strings.T("radial.edge.bottom"), Strings.T("radial.edge.topbottom"), Strings.T("radial.edge.left"), Strings.T("radial.edge.right"), Strings.T("radial.edge.leftright") },
+                    edgeIdx, delegate(int idx)
+                    {
+                        _cfg.RadialEdgeStyle = idx == 1 ? "bottom" : (idx == 2 ? "topbottom" : (idx == 3 ? "left" : (idx == 4 ? "right" : (idx == 5 ? "leftright" : "top"))));
+                        _card.ApplyLook(); _cfg.Save();
+                    }));
+                edgeRow.Tag = null;
+                box.Children.Add(edgeRow);
+            }
+            FrameworkElement followRow = Row(Strings.T("lbl.radialFollow"), Toggle(_cfg.RadialFollowSpin, delegate(bool v)
+            { _cfg.RadialFollowSpin = v; _card.ApplyLook(); _cfg.Save(); }));
+            if (square) { followRow.Opacity = 0.38; followRow.IsHitTestVisible = false; }
+            box.Children.Add(followRow);
             box.Children.Add(Row(Strings.T("lbl.radialLength"), Stepper(_cfg.RadialLength, 0, 80, 2, "0", delegate(double v)
             { _cfg.RadialLength = v; _card.ApplyLook(); _cfg.Save(); })));
             box.Children.Add(Row(Strings.T("lbl.minHeight"), Stepper(_cfg.RadialMinLength, 0, 10, 0.5, "0.0", delegate(double v)
@@ -538,7 +556,7 @@ namespace Amc
             FrameworkElement radialDarkRow = ColorRow(Strings.T("lbl.toneDark"), _cfg.RadialDark, delegate(string v) { _cfg.RadialDark = v; _card.ApplyLook(); _cfg.Save(); });
             ToneRow(box, _cfg.RadialAdaptMode, delegate(string m) { _cfg.RadialAdaptMode = m; },
                 new FrameworkElement[] { radialLightRow, radialDarkRow }, radialColorRow);
-            box.Children.Add(Hint(Strings.T("radial.hint")));
+            box.Children.Add(Hint(Strings.T(square ? "radial.squareHint" : "radial.hint")));
             // the cover glow was removed: the halo bled over the title and lyrics
         }
 

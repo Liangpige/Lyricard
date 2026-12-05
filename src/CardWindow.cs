@@ -1167,8 +1167,9 @@ namespace Amc
             if (_coverSpectrum != null)
             {
                 _coverSpectrum.Resize(artSide);
-                _coverSpectrum.Configure(_cfg.RadialOn, _cfg.RadialFollowSpin, _cfg.RadialInside, _cfg.RadialLength,
-                    _cfg.RadialThickness, _cfg.RadialGap, _cfg.RadialGain, _cfg.RadialMinLength, _cfg.RadialBandsMode, ResolveRadialColour());
+                _coverSpectrum.Configure(_cfg.RadialOn, _cfg.RadialFollowSpin && IsRoundArt, _cfg.RadialInside, _cfg.RadialLength,
+                    _cfg.RadialThickness, _cfg.RadialGap, _cfg.RadialGain, _cfg.RadialMinLength, _cfg.RadialBandsMode,
+                    !IsRoundArt, _cfg.RadialEdgeStyle, ResolveRadialColour());
             }
 
             // Card size belongs to the template now (LayoutEngine), applied by Render/ApplyCardSize.
@@ -2457,6 +2458,7 @@ namespace Amc
             _cfg.ArtShape = string.Equals(shape, "square", StringComparison.OrdinalIgnoreCase) ? "square" : "circle";
             _cfg.Save();
             ApplyArtShape();
+            ApplyLook();
         }
 
         public void SetArtSpin(bool on)
