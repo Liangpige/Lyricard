@@ -258,23 +258,25 @@ namespace Amc
                 _card.RefreshArtistLine();
                 RebuildAll();
             })));
-            AdaptSection(box, _cfg.AdaptTitle, delegate(bool on) { _cfg.AdaptTitle = on; }, titleColorRow);
-            AdaptPair(box, Strings.T("lbl.adaptLight"), _cfg.TitleLight, delegate(string v) { _cfg.TitleLight = v; },
+            FrameworkElement[] titleAdapt = AdaptPairRows(Strings.T("lbl.adaptLight"), _cfg.TitleLight, delegate(string v) { _cfg.TitleLight = v; },
                 Strings.T("lbl.adaptDark"), _cfg.TitleDark, delegate(string v) { _cfg.TitleDark = v; });
+            AdaptSection(box, _cfg.AdaptTitle, delegate(bool on) { _cfg.AdaptTitle = on; }, titleAdapt, titleColorRow);
         }
 
         // ---- colours that follow the backdrop ---------------------------------------------
         // Six pages share one block: a switch plus the light/dark pairs for that module. The
         // hand-picked colour of the page stays untouched and comes back the moment the switch is
         // turned off, so the two ways of colouring a module can be compared without losing either.
-        void AdaptSection(StackPanel box, bool follow, Action<bool> setFollow, params FrameworkElement[] dependents)
+        void AdaptSection(StackPanel box, bool follow, Action<bool> setFollow, FrameworkElement[] adaptive, params FrameworkElement[] dependents)
         {
             box.Children.Add(Section(Strings.T("lbl.adapt")));
             DimRows(dependents, follow);   // the hand-picked rows are inert while the switch is on
+            DimRows(adaptive, !follow);    // the adaptive colours are inert while the switch is off
             FrameworkElement row = Row(Strings.T("lbl.adaptFollow"), Toggle(follow, delegate(bool on)
             {
                 setFollow(on);
                 DimRows(dependents, on);
+                DimRows(adaptive, !on);
                 Backdrop.Reset();          // decide again from scratch (the old verdict may be stale)
                 _cfg.Save();
                 _card.ApplyLook();
@@ -282,6 +284,7 @@ namespace Amc
             }));
             row.Tag = null;                // a lone switch: full width, so the colours pair on the next line
             box.Children.Add(row);
+            for (int i = 0; adaptive != null && i < adaptive.Length; i++) box.Children.Add(adaptive[i]);
         }
 
         /// <summary>
@@ -300,12 +303,13 @@ namespace Amc
             }
         }
 
-        void AdaptPair(StackPanel box, string lightLabel, string light, Action<string> setLight, string darkLabel, string dark, Action<string> setDark)
+        FrameworkElement[] AdaptPairRows(string lightLabel, string light, Action<string> setLight, string darkLabel, string dark, Action<string> setDark)
         {
-            box.Children.Add(ColorRow(lightLabel, light, delegate(string v)
-            { setLight(v); _cfg.Save(); _card.ApplyLook(); }));
-            box.Children.Add(ColorRow(darkLabel, dark, delegate(string v)
-            { setDark(v); _cfg.Save(); _card.ApplyLook(); }));
+            return new FrameworkElement[]
+            {
+                ColorRow(lightLabel, light, delegate(string v) { setLight(v); _cfg.Save(); _card.ApplyLook(); }),
+                ColorRow(darkLabel, dark, delegate(string v) { setDark(v); _cfg.Save(); _card.ApplyLook(); })
+            };
         }
 
         static int ToneIndex(string mode)
@@ -321,9 +325,10 @@ namespace Amc
         }
 
         /// <summary>One 3-way rule (backdrop / cover / off) for the spectrum colours.</summary>
-        void ToneRow(StackPanel box, string mode, Action<string> set, params FrameworkElement[] manual)
+        void ToneRow(StackPanel box, string mode, Action<string> set, FrameworkElement[] adaptive, params FrameworkElement[] manual)
         {
             DimRows(manual, mode != "off");
+            DimRows(adaptive, mode == "off");
             FrameworkElement row = Row(Strings.T("lbl.toneMode"), Segmented(new string[]
             {
                 Strings.T("tone.backdrop"), Strings.T("tone.cover"), Strings.T("tone.off")
@@ -332,6 +337,7 @@ namespace Amc
                 string m = ToneMode(idx);
                 set(m);
                 DimRows(manual, m != "off");
+                DimRows(adaptive, m == "off");
                 Backdrop.Reset();
                 _cfg.Save();
                 _card.ApplyLook();
@@ -340,6 +346,7 @@ namespace Amc
             row.Tag = null;
             box.Children.Add(row);
             box.Children.Add(Hint(Strings.T("tone.hint")));
+            for (int i = 0; adaptive != null && i < adaptive.Length; i++) box.Children.Add(adaptive[i]);
         }
 
         /// <summary>艺人: size, alignment and colour (its length cap is a template size).</summary>
@@ -356,9 +363,9 @@ namespace Amc
             FrameworkElement artistColorRow = ColorRow(Strings.T("lbl.artistColor"), _cfg.ArtistColor, delegate(string v)
             { _cfg.ArtistColor = v; _card.ApplyLook(); _cfg.Save(); });
             box.Children.Add(artistColorRow);
-            AdaptSection(box, _cfg.AdaptArtist, delegate(bool on) { _cfg.AdaptArtist = on; }, artistColorRow);
-            AdaptPair(box, Strings.T("lbl.adaptLight"), _cfg.ArtistLight, delegate(string v) { _cfg.ArtistLight = v; },
+            FrameworkElement[] artistAdapt = AdaptPairRows(Strings.T("lbl.adaptLight"), _cfg.ArtistLight, delegate(string v) { _cfg.ArtistLight = v; },
                 Strings.T("lbl.adaptDark"), _cfg.ArtistDark, delegate(string v) { _cfg.ArtistDark = v; });
+            AdaptSection(box, _cfg.AdaptArtist, delegate(bool on) { _cfg.AdaptArtist = on; }, artistAdapt, artistColorRow);
         }
 
         /// <summary>歌词: size, alignment and colour.</summary>
@@ -374,9 +381,9 @@ namespace Amc
             FrameworkElement lyricColorRow = ColorRow(Strings.T("lbl.lyricColor"), _cfg.LyricColor, delegate(string v)
             { _cfg.LyricColor = v; _card.ApplyLook(); _cfg.Save(); });
             box.Children.Add(lyricColorRow);
-            AdaptSection(box, _cfg.AdaptLyric, delegate(bool on) { _cfg.AdaptLyric = on; }, lyricColorRow);
-            AdaptPair(box, Strings.T("lbl.adaptLight"), _cfg.LyricLight, delegate(string v) { _cfg.LyricLight = v; },
+            FrameworkElement[] lyricAdapt = AdaptPairRows(Strings.T("lbl.adaptLight"), _cfg.LyricLight, delegate(string v) { _cfg.LyricLight = v; },
                 Strings.T("lbl.adaptDark"), _cfg.LyricDark, delegate(string v) { _cfg.LyricDark = v; });
+            AdaptSection(box, _cfg.AdaptLyric, delegate(bool on) { _cfg.AdaptLyric = on; }, lyricAdapt, lyricColorRow);
         }
 
         /// <summary>进度条: thickness, track and fill (its length is a template size).</summary>
@@ -391,11 +398,13 @@ namespace Amc
             FrameworkElement barFillRow = ColorRow(Strings.T("lbl.barFill"), _cfg.BarFillColor, delegate(string v)
             { _cfg.BarFillColor = v; _card.ApplyLook(); _cfg.Save(); });
             box.Children.Add(barFillRow);
-            AdaptSection(box, _cfg.AdaptBar, delegate(bool on) { _cfg.AdaptBar = on; }, barColorRow, barFillRow);
-            AdaptPair(box, Strings.T("lbl.adaptFillLight"), _cfg.BarFillLight, delegate(string v) { _cfg.BarFillLight = v; },
+            FrameworkElement[] barFillAdapt = AdaptPairRows(Strings.T("lbl.adaptFillLight"), _cfg.BarFillLight, delegate(string v) { _cfg.BarFillLight = v; },
                 Strings.T("lbl.adaptFillDark"), _cfg.BarFillDark, delegate(string v) { _cfg.BarFillDark = v; });
-            AdaptPair(box, Strings.T("lbl.adaptTrackLight"), _cfg.BarTrackLight, delegate(string v) { _cfg.BarTrackLight = v; },
+            FrameworkElement[] barTrackAdapt = AdaptPairRows(Strings.T("lbl.adaptTrackLight"), _cfg.BarTrackLight, delegate(string v) { _cfg.BarTrackLight = v; },
                 Strings.T("lbl.adaptTrackDark"), _cfg.BarTrackDark, delegate(string v) { _cfg.BarTrackDark = v; });
+            FrameworkElement[] barAdapt = new FrameworkElement[4];
+            barFillAdapt.CopyTo(barAdapt, 0); barTrackAdapt.CopyTo(barAdapt, 2);
+            AdaptSection(box, _cfg.AdaptBar, delegate(bool on) { _cfg.AdaptBar = on; }, barAdapt, barColorRow, barFillRow);
             box.Children.Add(Hint(Strings.T("lbl.adaptTrackHint")));
         }
 
@@ -406,9 +415,9 @@ namespace Amc
             FrameworkElement controlsColorRow = ColorRow(Strings.T("lbl.controlsColor"), _cfg.ControlsColor, delegate(string v)
             { _cfg.ControlsColor = v; _card.ApplyLook(); _cfg.Save(); });
             box.Children.Add(controlsColorRow);
-            AdaptSection(box, _cfg.AdaptBtn, delegate(bool on) { _cfg.AdaptBtn = on; }, controlsColorRow);
-            AdaptPair(box, Strings.T("lbl.adaptLight"), _cfg.ControlsLight, delegate(string v) { _cfg.ControlsLight = v; },
+            FrameworkElement[] btnAdapt = AdaptPairRows(Strings.T("lbl.adaptLight"), _cfg.ControlsLight, delegate(string v) { _cfg.ControlsLight = v; },
                 Strings.T("lbl.adaptDark"), _cfg.ControlsDark, delegate(string v) { _cfg.ControlsDark = v; });
+            AdaptSection(box, _cfg.AdaptBtn, delegate(bool on) { _cfg.AdaptBtn = on; }, btnAdapt, controlsColorRow);
         }
 
         /// <summary>频谱: bar count, stroke, attack/release and colour (length/height are on 画板).</summary>
@@ -449,9 +458,9 @@ namespace Amc
                 _cfg.Save();
             });
             box.Children.Add(barsColorRow);
-            AdaptSection(box, _cfg.AdaptBars, delegate(bool on) { _cfg.AdaptBars = on; }, barsColorRow);
-            AdaptPair(box, Strings.T("lbl.adaptLight"), _cfg.BarsLight, delegate(string v) { _cfg.BarsLight = v; },
+            FrameworkElement[] barsAdapt = AdaptPairRows(Strings.T("lbl.adaptLight"), _cfg.BarsLight, delegate(string v) { _cfg.BarsLight = v; },
                 Strings.T("lbl.adaptDark"), _cfg.BarsDark, delegate(string v) { _cfg.BarsDark = v; });
+            AdaptSection(box, _cfg.AdaptBars, delegate(bool on) { _cfg.AdaptBars = on; }, barsAdapt, barsColorRow);
         }
 
         /// <summary>封面: shape, spin, and the whole grading chain (size is a template size).</summary>
@@ -525,9 +534,10 @@ namespace Amc
             FrameworkElement radialColorRow = ColorRow(Strings.T("lbl.radialColor"), _cfg.RadialColor, delegate(string v)
             { _cfg.RadialColor = v; _card.ApplyLook(); _cfg.Save(); });
             box.Children.Add(radialColorRow);
-            ToneRow(box, _cfg.RadialAdaptMode, delegate(string m) { _cfg.RadialAdaptMode = m; }, radialColorRow);
-            box.Children.Add(ColorRow(Strings.T("lbl.toneLight"), _cfg.RadialLight, delegate(string v) { _cfg.RadialLight = v; _card.ApplyLook(); _cfg.Save(); }));
-            box.Children.Add(ColorRow(Strings.T("lbl.toneDark"), _cfg.RadialDark, delegate(string v) { _cfg.RadialDark = v; _card.ApplyLook(); _cfg.Save(); }));
+            FrameworkElement radialLightRow = ColorRow(Strings.T("lbl.toneLight"), _cfg.RadialLight, delegate(string v) { _cfg.RadialLight = v; _card.ApplyLook(); _cfg.Save(); });
+            FrameworkElement radialDarkRow = ColorRow(Strings.T("lbl.toneDark"), _cfg.RadialDark, delegate(string v) { _cfg.RadialDark = v; _card.ApplyLook(); _cfg.Save(); });
+            ToneRow(box, _cfg.RadialAdaptMode, delegate(string m) { _cfg.RadialAdaptMode = m; },
+                new FrameworkElement[] { radialLightRow, radialDarkRow }, radialColorRow);
             box.Children.Add(Hint(Strings.T("radial.hint")));
             // the cover glow was removed: the halo bled over the title and lyrics
         }
