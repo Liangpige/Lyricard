@@ -21,6 +21,8 @@ namespace Amc
         readonly double[] _env;
         readonly SolidColorBrush _brush;
         double _side = 96.0;
+        double _hostSide = 96.0;
+        double _margin = 0.0;
         double _gap = 6.0;
         double _length = 26.0;
         double _minLength = 1.5;
@@ -93,6 +95,7 @@ namespace Amc
             _gap = Math.Max(0.0, Math.Min(40.0, gap));
             _gain = Math.Max(0.2, Math.Min(3.0, gain));
             _thick = Math.Max(0.5, Math.Min(6.0, thickness));
+            ApplyHostSize();
             for (int i = 0; i < _lines.Length; i++) _lines[i].StrokeThickness = _thick;
             SetColor(color);
             _host.Visibility = _on ? Visibility.Visible : Visibility.Collapsed;
@@ -109,10 +112,18 @@ namespace Amc
         public void Resize(double side)
         {
             _side = Math.Max(2.0, side);
-            _host.Width = _side;
-            _host.Height = _side;
-            _rotate.CenterX = _side * 0.5;
-            _rotate.CenterY = _side * 0.5;
+            ApplyHostSize();
+        }
+
+        /// <summary>The host is larger than the sleeve so bars can live outside it without being clipped.</summary>
+        void ApplyHostSize()
+        {
+            _margin = Math.Max(4.0, _gap + _length + 4.0);
+            _hostSide = _side + _margin * 2.0;
+            _host.Width = _hostSide;
+            _host.Height = _hostSide;
+            _rotate.CenterX = _hostSide * 0.5;
+            _rotate.CenterY = _hostSide * 0.5;
         }
 
         /// <summary>One frame. Only Line coordinates change; nothing here touches the layout system.</summary>
@@ -137,7 +148,7 @@ namespace Amc
                 return;
             }
 
-            double cx = _side * 0.5;
+            double cx = _hostSide * 0.5;
             double baseR = _inside ? Math.Max(2.0, _side * 0.5 - _gap) : (_side * 0.5 + _gap);
 
             // bands64: 64 independent bands around the full circle.
@@ -210,6 +221,7 @@ namespace Amc
         {
             const int bands = BandCount;
             double edgeLen = _side;
+            double origin = _margin;
             for (int i = 0; i < bands; i++)
             {
                 double f0 = 40.0 * Math.Pow(16000.0 / 40.0, (double)i / bands);
@@ -230,29 +242,29 @@ namespace Amc
                 double len = _length * _env[ei];
                 if (len < _minLength) len = _minLength;
 
-                double p = (i + 0.5) * edgeLen / bands;
+                double p = origin + (i + 0.5) * edgeLen / bands;
                 Line ln = _lines[ei];
                 if (edge == 0)
                 {
-                    double y0 = _inside ? _gap : -_gap;
+                    double y0 = _inside ? origin + _gap : origin - _gap;
                     double y1 = _inside ? y0 + len : y0 - len;
                     ln.X1 = p; ln.Y1 = y0; ln.X2 = p; ln.Y2 = y1;
                 }
                 else if (edge == 1)
                 {
-                    double y0 = _inside ? _side - _gap : _side + _gap;
+                    double y0 = _inside ? origin + _side - _gap : origin + _side + _gap;
                     double y1 = _inside ? y0 - len : y0 + len;
                     ln.X1 = p; ln.Y1 = y0; ln.X2 = p; ln.Y2 = y1;
                 }
                 else if (edge == 2)
                 {
-                    double x0 = _inside ? _gap : -_gap;
+                    double x0 = _inside ? origin + _gap : origin - _gap;
                     double x1 = _inside ? x0 + len : x0 - len;
                     ln.X1 = x0; ln.Y1 = p; ln.X2 = x1; ln.Y2 = p;
                 }
                 else
                 {
-                    double x0 = _inside ? _side - _gap : _side + _gap;
+                    double x0 = _inside ? origin + _side - _gap : origin + _side + _gap;
                     double x1 = _inside ? x0 - len : x0 + len;
                     ln.X1 = x0; ln.Y1 = p; ln.X2 = x1; ln.Y2 = p;
                 }
