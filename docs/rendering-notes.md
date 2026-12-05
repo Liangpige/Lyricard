@@ -356,3 +356,14 @@ The picker (`src/FontLibraryWindow.cs`) lists `Fonts.SystemFontFamilies`, render
 ## Text gradient (2026-12-05)
 
 Each text module has `TitleGradient/ArtistGradient/LyricGradient` (bool), `…GradientColor` (end colour) and `…GradientAngle` (0–360). When off, the normal adaptive/manual colour is used. When on, the start colour is still the page's resolved text colour (so "跟随背景明暗" keeps working), the end colour comes from the picker, and the brush is a `LinearGradientBrush` with `MappingMode=RelativeToBoundingBox`: `StartPoint=(0.5-0.5cos,0.5-0.5sin)`, `EndPoint=(0.5+0.5cos,0.5+0.5sin)`, i.e. 0° left→right, 90° top→bottom. Entered via the 文字渐变 block under each colour row; turning it on seeds an empty end colour with `#FF8FB3FF`. Do not animate these brushes; WPF gradients are frozen per TextBlock.
+
+
+## Progress bar styles (2026-12-05)
+
+`ProgressBar.cs` centralises the geometry so the live bar and the board preview agree.
+`ProgressBarStyle` is `line|pill|glow|segment`; `ProgressBarRadius` (0–20) only applies to
+line/segment, pill and glow force half the thickness. Segment mode snaps the fill to whole
+8 px blocks (`FillWidth`), so it changes in visible steps instead of sub-pixel widths; glow
+adds a `DropShadowEffect` (blur 12, depth 0) in the fill colour and is cleared for every
+other style. The card writes `CornerRadius`, the effect and the snapped width in `ApplyLook`
+and `RefreshBarProgress`; no extra visual tree is created.

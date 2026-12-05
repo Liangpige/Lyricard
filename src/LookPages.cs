@@ -498,10 +498,40 @@ namespace Amc
             AdaptSection(box, _cfg.AdaptLyric, delegate(bool on) { _cfg.AdaptLyric = on; }, lyricAdapt, lyricColorRow);
         }
 
+        int BarStyleIndex()
+        {
+            string style = ProgressBar.Normalize(_cfg.ProgressBarStyle);
+            if (style == ProgressBar.Pill) return 1;
+            if (style == ProgressBar.GlowStyle) return 2;
+            if (style == ProgressBar.Segment) return 3;
+            return 0;
+        }
+
+        string BarStyleAt(int i)
+        {
+            if (i == 1) return ProgressBar.Pill;
+            if (i == 2) return ProgressBar.GlowStyle;
+            if (i == 3) return ProgressBar.Segment;
+            return ProgressBar.Line;
+        }
+
         /// <summary>进度条: thickness, track and fill (its length is a template size).</summary>
         void BarStop(StackPanel box)
         {
             box.Children.Add(Section(Strings.T("sec.bar")));
+            box.Children.Add(Row(Strings.T("lbl.progressStyle"), Segmented(
+                new string[] { Strings.T("bar.style.line"), Strings.T("bar.style.pill"), Strings.T("bar.style.glow"), Strings.T("bar.style.segment") },
+                BarStyleIndex(),
+                delegate(int i)
+                {
+                    _cfg.ProgressBarStyle = BarStyleAt(i);
+                    _card.ApplyLook();
+                    _cfg.Save();
+                    RebuildAll();
+                })));
+            if (_cfg.ProgressBarStyle == ProgressBar.Line || _cfg.ProgressBarStyle == ProgressBar.Segment)
+                box.Children.Add(Row(Strings.T("lbl.barRadius"), Stepper(_cfg.ProgressBarRadius, 0, 20, 1, "0", delegate(double v)
+                { _cfg.ProgressBarRadius = v; _card.ApplyLook(); _cfg.Save(); })));
             box.Children.Add(Row(Strings.T("lbl.barThickness"), Stepper(_cfg.BarThickness, 2, 8, 0.5, "0.0", delegate(double v)
             { _cfg.BarThickness = v; _card.ApplyLook(); _cfg.Save(); })));
             FrameworkElement barColorRow = ColorRow(Strings.T("lbl.barColor"), _cfg.BarColor, delegate(string v)

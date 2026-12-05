@@ -503,6 +503,12 @@ namespace Amc
 
             Both("lbl.barLength", "进度条长度", "Bar length");
             Both("lbl.barScale", "长度", "Length");
+            Both("lbl.progressStyle", "进度条样式", "Progress style");
+            Both("bar.style.line", "细线", "Line");
+            Both("bar.style.pill", "胶囊", "Pill");
+            Both("bar.style.glow", "发光", "Glow");
+            Both("bar.style.segment", "分段", "Segments");
+            Both("lbl.barRadius", "圆角", "Corner radius");
             Both("lbl.barThickness", "粗细", "Thickness");
             Both("lbl.barColor", "轨道颜色", "Track colour");
             Both("lbl.barFill", "填充颜色", "Fill colour");

@@ -1170,10 +1170,12 @@ namespace Amc
             double thick = _cfg.BarThickness;
             _barTrack.Height = thick;
             _barFill.Height = thick;
-            _barTrack.CornerRadius = new CornerRadius(thick / 2.0);
-            _barFill.CornerRadius = new CornerRadius(thick / 2.0);
+            double barRadius = ProgressBar.Radius(_cfg.ProgressBarStyle, thick, _cfg.ProgressBarRadius);
+            _barTrack.CornerRadius = new CornerRadius(barRadius);
+            _barFill.CornerRadius = new CornerRadius(barRadius);
             _barTrack.Background = BarTrackBrush();
             _barFill.Background = BarFillBrush();
+            _barFill.Effect = ProgressBar.Glow(_cfg.ProgressBarStyle, _barFill.Background);
 
             if (_buttons != null)
             {
@@ -3661,7 +3663,7 @@ namespace Amc
             // over the whole card (TextBlocks included, which rebuild their FormattedText). At
             // 30 fps that was most of the card's CPU. One pixel of progress is invisible, so only
             // touch the width when the pixel actually changes.
-            double targetW = Math.Max(0, Math.Round(_barTrack.ActualWidth * frac));
+            double targetW = ProgressBar.FillWidth(_barTrack.ActualWidth, frac, _cfg.ProgressBarStyle);
             if (Math.Abs(_barFill.Width - targetW) >= 1.0) _barFill.Width = targetW;
             // A zero-width rounded Border still paints a 1px nub on the left; without a length
             // the bar is decoration only, so keep the fill out of the picture entirely.
