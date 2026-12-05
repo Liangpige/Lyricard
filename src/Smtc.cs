@@ -438,6 +438,7 @@ namespace Amc
                         GlobalSystemMediaTransportControlsSession best = null;
                         int bestScore = int.MinValue;
                         string bestSig = "";
+                        string bestId = "";
                         bool bestPlaying = false;
                         bool bestSolid = false;
                         GlobalSystemMediaTransportControlsSession second = null;
@@ -475,6 +476,7 @@ namespace Amc
                                 bestSig = sig;
                                 bestPlaying = playing;
                                 bestSolid = solid;
+                                bestId = cand.SourceAppUserModelId ?? "";
                             }
                             else if (score > secondScore)
                             {
@@ -497,7 +499,10 @@ namespace Amc
                             // Require a loaded track (timeline + position) as well: a shell that
                             // merely answers "Playing" would otherwise win the promotion and then
                             // sit at position zero forever - the same freeze, one session over.
-                            bool promote = !curPlaying && bestPlaying && bestSolid;
+                            bool bestAudible = bestPlaying && SessionAudible(bestId);
+                            bool promote = !curPlaying && bestPlaying && (bestSolid || bestAudible);
+                            if (promote && !bestSolid)
+                                LyricsService.Log("smtc promote audible aumid=" + bestId + " score=" + bestScore);
                             if (!curAdvancing && (promote || bestScore >= curScore + 3))
                             {
                                 if (bestSig == _challengerSig) _challengerPolls++;
@@ -564,11 +569,32 @@ namespace Amc
 
                     if (pick == null)
                     {
+                        // Windows occasionally hands back an empty session list after sleep/resume
+                        // or a player restart even though audio is still coming out. The manager
+                        // object itself goes stale, so retrying GetSessions() forever finds nothing.
+                        // After ~5 s of empty polls with sound on the machine, drop the manager and
+                        // ask for a fresh one.
+                        if (sessions.Count == 0)
+                        {
+                            _emptyPolls++;
+                            if (_emptyPolls >= 15)
+                            {
+                                _emptyPolls = 0;
+                                var none = new System.Collections.Generic.HashSet<string>();
+                                if (AudioPeak.AudiblePlayerWithoutSession(none) != null)
+                                {
+                                    _mgr = null;
+                                    LyricsService.Log("smtc manager reset after empty polls");
+                                }
+                            }
+                        }
+                        else _emptyPolls = 0;
                         if (Current.Has) Current = new Snapshot();
                         _sess = null;
                         Thread.Sleep(300);
                         continue;
                     }
+                    _emptyPolls = 0;
 
                     // Ghost session: NetEase (and a few others) leave an SMTC entry behind after the
                     // window is closed, so the card used to stay on screen with the last song. If the
@@ -717,6 +743,7 @@ namespace Amc
         }
 
         int _failPolls;
+        int _emptyPolls;
         int _ghostPolls;
         // Last values that did read cleanly, so one flaky call out of three does not cost the
         // whole snapshot: some players (NetEase in particular) answer property and timeline
