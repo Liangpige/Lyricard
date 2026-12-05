@@ -16,6 +16,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using System.Collections.Generic;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace Amc
 {
@@ -291,6 +292,52 @@ namespace Amc
         /// Grey out the colours the backdrop switch has taken over: they are still stored (turning the
         /// switch off brings them back), but editing them would look like it did something.
         /// </summary>
+        static void AnimateRowsOut(List<FrameworkElement> rows, int ms, Action done)
+        {
+            if (rows == null || rows.Count == 0) { if (done != null) done(); return; }
+            int left = rows.Count;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                FrameworkElement fe = rows[i];
+                if (fe == null) { left--; continue; }
+                double h = fe.ActualHeight;
+                if (h <= 0) h = fe.DesiredSize.Height;
+                fe.ClipToBounds = true;
+                var a = new DoubleAnimation(h, 0.0, TimeSpan.FromMilliseconds(ms));
+                a.EasingFunction = UiMotion.InOut;
+                a.Completed += delegate { left--; if (left == 0 && done != null) done(); };
+                fe.BeginAnimation(FrameworkElement.HeightProperty, a);
+                UiMotion.Opacity(fe, 0.0, ms);
+            }
+        }
+
+        static void AnimateRowsIn(List<FrameworkElement> rows, int ms)
+        {
+            if (rows == null) return;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                FrameworkElement fe = rows[i];
+                if (fe == null) continue;
+                double h = fe.ActualHeight;
+                if (h <= 0) h = fe.DesiredSize.Height;
+                if (h <= 0) continue;
+                fe.ClipToBounds = true;
+                fe.Height = 0.0;
+                fe.Opacity = 0.0;
+                int delay = i * 12;
+                var a = new DoubleAnimation(0.0, h, TimeSpan.FromMilliseconds(ms));
+                a.BeginTime = TimeSpan.FromMilliseconds(delay);
+                a.EasingFunction = UiMotion.Out;
+                FrameworkElement target = fe;
+                a.Completed += delegate { target.BeginAnimation(FrameworkElement.HeightProperty, null); target.Height = double.NaN; target.ClipToBounds = false; };
+                fe.BeginAnimation(FrameworkElement.HeightProperty, a);
+                var o = new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(ms));
+                o.BeginTime = TimeSpan.FromMilliseconds(delay);
+                o.EasingFunction = UiMotion.Out;
+                fe.BeginAnimation(UIElement.OpacityProperty, o);
+            }
+        }
+
         static void DimRows(FrameworkElement[] rows, bool dim)
         {
             if (rows == null) return;
@@ -298,10 +345,12 @@ namespace Amc
             {
                 FrameworkElement fe = rows[i];
                 if (fe == null) continue;
-                fe.Opacity = dim ? 0.38 : 1.0;
+                UiMotion.Opacity(fe, dim ? 0.38 : 1.0, 140);
                 fe.IsHitTestVisible = !dim;
             }
         }
+
+        bool _radialRevealNext;
 
         FrameworkElement[] AdaptPairRows(string lightLabel, string light, Action<string> setLight, string darkLabel, string dark, Action<string> setDark)
         {
@@ -510,8 +559,23 @@ namespace Amc
 
             // ---- cover radial spectrum (a look feature of the cover, not a layout module) ----
             box.Children.Add(Section(Strings.T("page.look.radial")));
+            var radialRows = new List<FrameworkElement>();
             box.Children.Add(Row(Strings.T("lbl.radialOn"), Toggle(_cfg.RadialOn, delegate(bool v)
-            { _cfg.RadialOn = v; _card.ApplyLook(); _cfg.Save(); RebuildAll(); })));
+            {
+                if (v)
+                {
+                    _cfg.RadialOn = true; _card.ApplyLook(); _cfg.Save();
+                    _radialRevealNext = true; RebuildAll();
+                }
+                else
+                {
+                    AnimateRowsOut(radialRows, 150, delegate
+                    {
+                        _cfg.RadialOn = false; _card.ApplyLook(); _cfg.Save(); RebuildAll();
+                    });
+                }
+            })));
+            int radialStart = box.Children.Count;
             if (_cfg.RadialOn)
             {
             box.Children.Add(Row(Strings.T("lbl.radialPlace"), Segmented(new string[] { Strings.T("radial.outside"), Strings.T("radial.inside") },
@@ -567,6 +631,13 @@ namespace Amc
             ToneRow(box, _cfg.RadialAdaptMode, delegate(string m) { _cfg.RadialAdaptMode = m; },
                 new FrameworkElement[] { radialLightRow, radialDarkRow }, radialColorRow);
             box.Children.Add(Hint(Strings.T(square ? "radial.squareHint" : "radial.hint")));
+            }
+            for (int ri = radialStart; ri < box.Children.Count; ri++) radialRows.Add((FrameworkElement)box.Children[ri]);
+            if (_cfg.RadialOn && _radialRevealNext)
+            {
+                _radialRevealNext = false;
+                List<FrameworkElement> reveal = radialRows;
+                UiMotion.Defer(30, delegate { AnimateRowsIn(reveal, 170); });
             }
             // the cover glow was removed: the halo bled over the title and lyrics
         }
