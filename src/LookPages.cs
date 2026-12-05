@@ -512,6 +512,8 @@ namespace Amc
             box.Children.Add(Section(Strings.T("page.look.radial")));
             box.Children.Add(Row(Strings.T("lbl.radialOn"), Toggle(_cfg.RadialOn, delegate(bool v)
             { _cfg.RadialOn = v; _card.ApplyLook(); _cfg.Save(); RebuildAll(); })));
+            if (_cfg.RadialOn)
+            {
             box.Children.Add(Row(Strings.T("lbl.radialPlace"), Segmented(new string[] { Strings.T("radial.outside"), Strings.T("radial.inside") },
                 _cfg.RadialInside ? 1 : 0, delegate(int idx)
                 { _cfg.RadialInside = idx == 1; _card.ApplyLook(); _cfg.Save(); })));
@@ -565,6 +567,7 @@ namespace Amc
             ToneRow(box, _cfg.RadialAdaptMode, delegate(string m) { _cfg.RadialAdaptMode = m; },
                 new FrameworkElement[] { radialLightRow, radialDarkRow }, radialColorRow);
             box.Children.Add(Hint(Strings.T(square ? "radial.squareHint" : "radial.hint")));
+            }
             // the cover glow was removed: the halo bled over the title and lyrics
         }
 

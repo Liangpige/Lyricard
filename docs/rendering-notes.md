@@ -338,7 +338,7 @@ so the bars draw **above** the cover photo; outside mode keeps the canvas behind
 `side/2 + gap + length*env`.
 
 
-封面频谱的「明暗颜色变化」只作用于封面频谱：`RadialAdaptMode=cover` 用 `AverageLuma(shown)`（64×64 抽样，0.56/0.46 回差）在 `RadialLight`/`RadialDark` 之间切换，`backdrop` 沿用背景判别，`off` 用 `RadialColor` 手选色。原有的底部频谱保持原样（`AdaptBars` + 亮/暗背景颜色），不受这个设置影响。
+封面频谱总开关关闭时，除「显示」外的所有设置行都会隐藏，重新打开才出现。封面频谱的「明暗颜色变化」只作用于封面频谱：`RadialAdaptMode=cover` 用 `AverageLuma(shown)`（64×64 抽样，0.56/0.46 回差）在 `RadialLight`/`RadialDark` 之间切换，`backdrop` 沿用背景判别，`off` 用 `RadialColor` 手选色。原有的底部频谱保持原样（`AdaptBars` + 亮/暗背景颜色），不受这个设置影响。
 
 所有「明暗颜色变化」都遵守同一条交互规则：开关打开时手选颜色行置灰，开关关闭时下方的亮/暗颜色行置灰（`AdaptSection` 的 `adaptive` 参数与 `ToneRow` 的 `adaptive` 参数负责登记、`DimRows` 负责置灰）。
 
