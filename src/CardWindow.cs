@@ -1169,7 +1169,7 @@ namespace Amc
                 _coverSpectrum.Resize(artSide);
                 _coverSpectrum.Configure(_cfg.RadialOn, _cfg.RadialFollowSpin && IsRoundArt, _cfg.RadialInside, _cfg.RadialLength,
                     _cfg.RadialThickness, _cfg.RadialGap, _cfg.RadialGain, _cfg.RadialMinLength, _cfg.RadialBandsMode,
-                    !IsRoundArt, _cfg.RadialEdgeStyle, ResolveRadialColour());
+                    !IsRoundArt, _cfg.RadialEdgeStyle, _cfg.RadialDualSymmetry, ResolveRadialColour());
             }
 
             // Card size belongs to the template now (LayoutEngine), applied by Render/ApplyCardSize.

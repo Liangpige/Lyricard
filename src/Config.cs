@@ -228,6 +228,7 @@ namespace Amc
         public double RadialMinLength = 1.5;   // silent-line length in DIP
         public string RadialBandsMode = "mirror"; // bands64 | mirror | center
         public string RadialEdgeStyle = "top";    // top | bottom | topbottom | left | right | leftright
+        public string RadialDualSymmetry = "mirror"; // mirror | center (dual-edge styles only)
         public string RadialColor = "#FFC9CCD2";
         public string RadialAdaptMode = "off";     // backdrop | cover | off
         public string RadialLight = "#FFFFFFFF";
@@ -357,6 +358,7 @@ namespace Amc
             RadialMinLength = 1.5;
             RadialBandsMode = "mirror";
             RadialEdgeStyle = "top";
+            RadialDualSymmetry = "mirror";
             RadialColor = "#FFC9CCD2";
             RadialAdaptMode = "off";
             RadialLight = "#FFFFFFFF";
@@ -753,6 +755,7 @@ namespace Amc
                         case "RadialMinLength": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) RadialMinLength = d; break;
                         case "RadialBandsMode": RadialBandsMode = v; break;
                         case "RadialEdgeStyle": RadialEdgeStyle = v; break;
+                        case "RadialDualSymmetry": RadialDualSymmetry = v; break;
                         case "RadialColor": RadialColor = v; break;
                         case "RadialAdaptMode": RadialAdaptMode = v; break;
                         case "RadialLight": RadialLight = v; break;
@@ -833,6 +836,7 @@ namespace Amc
             l.Add("RadialMinLength=" + RadialMinLength.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("RadialBandsMode=" + RadialBandsMode);
             l.Add("RadialEdgeStyle=" + RadialEdgeStyle);
+            l.Add("RadialDualSymmetry=" + RadialDualSymmetry);
             l.Add("RadialColor=" + RadialColor);
             l.Add("RadialAdaptMode=" + RadialAdaptMode);
             l.Add("RadialLight=" + RadialLight);
@@ -1167,6 +1171,7 @@ namespace Amc
             if (RadialBandsMode != "bands64" && RadialBandsMode != "center") RadialBandsMode = "mirror";
             if (RadialEdgeStyle != "bottom" && RadialEdgeStyle != "topbottom" && RadialEdgeStyle != "left"
                 && RadialEdgeStyle != "right" && RadialEdgeStyle != "leftright") RadialEdgeStyle = "top";
+            if (RadialDualSymmetry != "center") RadialDualSymmetry = "mirror";
             BarsMinHeight = Clamp(BarsMinHeight, 0.0, 10.0);
             if (BarsAdaptMode != "backdrop" && BarsAdaptMode != "cover") BarsAdaptMode = "off";
             AdaptBars = BarsAdaptMode != "off";
@@ -1312,6 +1317,7 @@ namespace Amc
                 sb.AppendLine("RadialMinLength=" + RadialMinLength.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("RadialBandsMode=" + RadialBandsMode);
                 sb.AppendLine("RadialEdgeStyle=" + RadialEdgeStyle);
+                sb.AppendLine("RadialDualSymmetry=" + RadialDualSymmetry);
                 sb.AppendLine("RadialColor=" + (RadialColor ?? ""));
                 sb.AppendLine("RadialAdaptMode=" + RadialAdaptMode);
                 sb.AppendLine("RadialLight=" + (RadialLight ?? ""));

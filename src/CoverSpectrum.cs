@@ -33,6 +33,7 @@ namespace Amc
         bool _inside;
         bool _square;
         string _edge = "top";
+        string _dualSym = "mirror";
         string _mode = "mirror";
         double _spin;
         readonly RotateTransform _rotate;
@@ -79,13 +80,14 @@ namespace Amc
         }
 
         /// <summary>Pushes look values onto the pre-created lines. Never rebuilds the children.</summary>
-        public void Configure(bool on, bool followSpin, bool inside, double length, double thickness, double gap, double gain, double minLength, string mode, bool square, string edgeStyle, string color)
+        public void Configure(bool on, bool followSpin, bool inside, double length, double thickness, double gap, double gain, double minLength, string mode, bool square, string edgeStyle, string dualSym, string color)
         {
             _followSpin = followSpin;
             _inside = inside;
             _square = square;
             _edge = string.IsNullOrEmpty(edgeStyle) ? "top" : edgeStyle;
             if (_edge != "bottom" && _edge != "topbottom" && _edge != "left" && _edge != "right" && _edge != "leftright") _edge = "top";
+            _dualSym = dualSym == "center" ? "center" : "mirror";
             _mode = string.IsNullOrEmpty(mode) ? "mirror" : mode;
             if (_mode != "bands64" && _mode != "center") _mode = "mirror";
             Panel.SetZIndex(_host, inside ? 10 : 0);
@@ -242,7 +244,8 @@ namespace Amc
                 double len = _length * _env[ei];
                 if (len < _minLength) len = _minLength;
 
-                double p = origin + (i + 0.5) * edgeLen / bands;
+                int pi = (slot == 1 && _dualSym == "center") ? (bands - 1 - i) : i;
+                double p = origin + (pi + 0.5) * edgeLen / bands;
                 Line ln = _lines[ei];
                 if (edge == 0)
                 {

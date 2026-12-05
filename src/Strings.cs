@@ -309,6 +309,9 @@ namespace Amc
         Both("radial.edge.left", "左", "Left");
         Both("radial.edge.right", "右", "Right");
         Both("radial.edge.leftright", "左+右", "Left+right");
+        Both("lbl.radialDual", "双频谱对称", "Dual symmetry");
+        Both("radial.dual.mirror", "中线对称", "Mirror");
+        Both("radial.dual.center", "中心对称", "Centred");
         Both("radial.squareHint", "方形封面：条幅沿所选的一条或两条边排列，跟随封面旋转不适用。", "Square cover: bars grow from the selected edge(s); follow-spin does not apply.");
         Both("radial.b64", "64 条幅", "64 bands");
         Both("radial.mirror", "中线对称", "Mirror");

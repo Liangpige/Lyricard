@@ -530,15 +530,21 @@ namespace Amc
                     edgeIdx, delegate(int idx)
                     {
                         _cfg.RadialEdgeStyle = idx == 1 ? "bottom" : (idx == 2 ? "topbottom" : (idx == 3 ? "left" : (idx == 4 ? "right" : (idx == 5 ? "leftright" : "top"))));
-                        _card.ApplyLook(); _cfg.Save();
+                        _card.ApplyLook(); _cfg.Save(); RebuildAll();
                     }));
                 edgeRow.Tag = null;
                 box.Children.Add(edgeRow);
+                if (_cfg.RadialEdgeStyle == "topbottom" || _cfg.RadialEdgeStyle == "leftright")
+                {
+                    int symIdx = _cfg.RadialDualSymmetry == "center" ? 1 : 0;
+                    box.Children.Add(Row(Strings.T("lbl.radialDual"), Segmented(new string[] { Strings.T("radial.dual.mirror"), Strings.T("radial.dual.center") },
+                        symIdx, delegate(int idx)
+                        { _cfg.RadialDualSymmetry = idx == 1 ? "center" : "mirror"; _card.ApplyLook(); _cfg.Save(); })));
+                }
             }
             FrameworkElement followRow = Row(Strings.T("lbl.radialFollow"), Toggle(_cfg.RadialFollowSpin, delegate(bool v)
             { _cfg.RadialFollowSpin = v; _card.ApplyLook(); _cfg.Save(); }));
-            if (square) { followRow.Opacity = 0.38; followRow.IsHitTestVisible = false; }
-            box.Children.Add(followRow);
+            if (!square) box.Children.Add(followRow);
             box.Children.Add(Row(Strings.T("lbl.radialLength"), Stepper(_cfg.RadialLength, 0, 80, 2, "0", delegate(double v)
             { _cfg.RadialLength = v; _card.ApplyLook(); _cfg.Save(); })));
             box.Children.Add(Row(Strings.T("lbl.minHeight"), Stepper(_cfg.RadialMinLength, 0, 10, 0.5, "0.0", delegate(double v)
