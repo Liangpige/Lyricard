@@ -309,6 +309,7 @@ namespace Amc
         Both("radial.edge.left", "左", "Left");
         Both("radial.edge.right", "右", "Right");
         Both("radial.edge.leftright", "左+右", "Left+right");
+        Both("lbl.radialReverse", "反向", "Reverse");
         Both("lbl.radialDual", "双频谱对称", "Dual symmetry");
         Both("radial.dual.mirror", "中线对称", "Mirror");
         Both("radial.dual.center", "中心对称", "Centred");

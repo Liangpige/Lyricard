@@ -34,6 +34,7 @@ namespace Amc
         bool _square;
         string _edge = "top";
         string _dualSym = "mirror";
+        bool _reverse;
         string _mode = "mirror";
         double _spin;
         readonly RotateTransform _rotate;
@@ -80,7 +81,7 @@ namespace Amc
         }
 
         /// <summary>Pushes look values onto the pre-created lines. Never rebuilds the children.</summary>
-        public void Configure(bool on, bool followSpin, bool inside, double length, double thickness, double gap, double gain, double minLength, string mode, bool square, string edgeStyle, string dualSym, string color)
+        public void Configure(bool on, bool followSpin, bool inside, double length, double thickness, double gap, double gain, double minLength, string mode, bool square, string edgeStyle, string dualSym, bool reverse, string color)
         {
             _followSpin = followSpin;
             _inside = inside;
@@ -88,6 +89,7 @@ namespace Amc
             _edge = string.IsNullOrEmpty(edgeStyle) ? "top" : edgeStyle;
             if (_edge != "bottom" && _edge != "topbottom" && _edge != "left" && _edge != "right" && _edge != "leftright") _edge = "top";
             _dualSym = dualSym == "center" ? "center" : "mirror";
+            _reverse = reverse;
             _mode = string.IsNullOrEmpty(mode) ? "mirror" : mode;
             if (_mode != "bands64" && _mode != "center") _mode = "mirror";
             Panel.SetZIndex(_host, inside ? 10 : 0);
@@ -178,22 +180,23 @@ namespace Amc
                 if (len < _minLength) len = _minLength;
                 double r = _inside ? Math.Max(2.0, baseR - len) : baseR + len;
 
+                int pi = _reverse ? (bands - 1 - i) : i;
                 if (_mode == "bands64")
                 {
-                    double a = -Math.PI / 2.0 + i * (Math.PI * 2.0 / 64.0);
+                    double a = -Math.PI / 2.0 + pi * (Math.PI * 2.0 / 64.0);
                     SetLine(_lines[i], cx, cx, baseR, r, a);
                 }
                 else if (_mode == "center")
                 {
-                    double a = -Math.PI / 2.0 + i * (Math.PI * 2.0 / 64.0);
+                    double a = -Math.PI / 2.0 + pi * (Math.PI * 2.0 / 64.0);
                     SetLine(_lines[i], cx, cx, baseR, r, a);
                     SetLine(_lines[32 + i], cx, cx, baseR, r, a + Math.PI);
                 }
                 else
                 {
                     double span = Math.PI / 32.0;
-                    double aL = -Math.PI / 2.0 - (i + 0.5) * span;
-                    double aR = -Math.PI / 2.0 + (i + 0.5) * span;
+                    double aL = -Math.PI / 2.0 - (pi + 0.5) * span;
+                    double aR = -Math.PI / 2.0 + (pi + 0.5) * span;
                     SetLine(_lines[i], cx, cx, baseR, r, aL);
                     SetLine(_lines[32 + i], cx, cx, baseR, r, aR);
                 }
@@ -244,7 +247,8 @@ namespace Amc
                 double len = _length * _env[ei];
                 if (len < _minLength) len = _minLength;
 
-                int pi = (slot == 1 && _dualSym == "center") ? (bands - 1 - i) : i;
+                int pi = _reverse ? (bands - 1 - i) : i;
+                if (slot == 1 && _dualSym == "center") pi = bands - 1 - pi;
                 double p = origin + (pi + 0.5) * edgeLen / bands;
                 Line ln = _lines[ei];
                 if (edge == 0)

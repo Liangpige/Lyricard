@@ -229,6 +229,7 @@ namespace Amc
         public string RadialBandsMode = "mirror"; // bands64 | mirror | center
         public string RadialEdgeStyle = "top";    // top | bottom | topbottom | left | right | leftright
         public string RadialDualSymmetry = "mirror"; // mirror | center (dual-edge styles only)
+        public bool RadialReverse = false;
         public string RadialColor = "#FFC9CCD2";
         public string RadialAdaptMode = "off";     // backdrop | cover | off
         public string RadialLight = "#FFFFFFFF";
@@ -359,6 +360,7 @@ namespace Amc
             RadialBandsMode = "mirror";
             RadialEdgeStyle = "top";
             RadialDualSymmetry = "mirror";
+            RadialReverse = false;
             RadialColor = "#FFC9CCD2";
             RadialAdaptMode = "off";
             RadialLight = "#FFFFFFFF";
@@ -756,6 +758,7 @@ namespace Amc
                         case "RadialBandsMode": RadialBandsMode = v; break;
                         case "RadialEdgeStyle": RadialEdgeStyle = v; break;
                         case "RadialDualSymmetry": RadialDualSymmetry = v; break;
+                        case "RadialReverse": if (bool.TryParse(v, out b)) RadialReverse = b; break;
                         case "RadialColor": RadialColor = v; break;
                         case "RadialAdaptMode": RadialAdaptMode = v; break;
                         case "RadialLight": RadialLight = v; break;
@@ -837,6 +840,7 @@ namespace Amc
             l.Add("RadialBandsMode=" + RadialBandsMode);
             l.Add("RadialEdgeStyle=" + RadialEdgeStyle);
             l.Add("RadialDualSymmetry=" + RadialDualSymmetry);
+            l.Add("RadialReverse=" + (RadialReverse ? "True" : "False"));
             l.Add("RadialColor=" + RadialColor);
             l.Add("RadialAdaptMode=" + RadialAdaptMode);
             l.Add("RadialLight=" + RadialLight);
@@ -1318,6 +1322,7 @@ namespace Amc
                 sb.AppendLine("RadialBandsMode=" + RadialBandsMode);
                 sb.AppendLine("RadialEdgeStyle=" + RadialEdgeStyle);
                 sb.AppendLine("RadialDualSymmetry=" + RadialDualSymmetry);
+                sb.AppendLine("RadialReverse=" + (RadialReverse ? "True" : "False"));
                 sb.AppendLine("RadialColor=" + (RadialColor ?? ""));
                 sb.AppendLine("RadialAdaptMode=" + RadialAdaptMode);
                 sb.AppendLine("RadialLight=" + (RadialLight ?? ""));

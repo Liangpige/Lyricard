@@ -515,6 +515,8 @@ namespace Amc
             box.Children.Add(Row(Strings.T("lbl.radialPlace"), Segmented(new string[] { Strings.T("radial.outside"), Strings.T("radial.inside") },
                 _cfg.RadialInside ? 1 : 0, delegate(int idx)
                 { _cfg.RadialInside = idx == 1; _card.ApplyLook(); _cfg.Save(); })));
+            box.Children.Add(Row(Strings.T("lbl.radialReverse"), Toggle(_cfg.RadialReverse, delegate(bool v)
+            { _cfg.RadialReverse = v; _card.ApplyLook(); _cfg.Save(); })));
             bool square = !_card.IsRoundArt;
             if (!square)
             {
