@@ -114,6 +114,7 @@ namespace Amc
         TextBlock _title;
         Run _runTitle;
         Run _runArtist;
+        FontFamily _defaultFont;
         TextBlock _lyric;
         Grid _barRow;
         Border _barTrack;
@@ -251,6 +252,7 @@ namespace Amc
             Title = Strings.T("app.title") + " " + Strings.T("app.version");
 
             BuildUi();
+            _defaultFont = _title.FontFamily;
             ApplyLook();
 
             SourceInitialized += OnSourceInitialized;
@@ -1119,6 +1121,13 @@ namespace Amc
             _runArtist.FontWeight = WeightOf(_cfg.ArtistWeight);
             if (_artist != null) _artist.FontWeight = WeightOf(_cfg.ArtistWeight);
             _lyric.FontWeight = WeightOf(_cfg.LyricWeight);
+            // Family is a look choice too. Keep the runs and the blocks in step so the inline
+            // artist does not inherit the title face while the standalone one uses its own.
+            _title.FontFamily = FontFor(_cfg.TitleFont);
+            _runTitle.FontFamily = _title.FontFamily;
+            _runArtist.FontFamily = FontFor(_cfg.ArtistFont);
+            if (_artist != null) _artist.FontFamily = _runArtist.FontFamily;
+            _lyric.FontFamily = FontFor(_cfg.LyricFont);
             // alignment + breathing room are layout, they do not follow from FontSize,
             // so re-apply them here (forgetting this is what made the indent slider dead)
             ApplyAlign();
@@ -2946,21 +2955,22 @@ namespace Amc
             }
         }
 
-        string FitToBox(string text, double boxW, double fontSize, FontWeight weight)
+        string FitToBox(string text, double boxW, double fontSize, FontWeight weight, FontFamily family)
         {
             if (string.IsNullOrEmpty(text)) return "";
             if (boxW <= 2.0 || fontSize <= 0.0) return text;
             string key = fontSize.ToString("F2", CultureInfo.InvariantCulture) + "|"
-                       + boxW.ToString("F0", CultureInfo.InvariantCulture) + "|" + text;
+                       + boxW.ToString("F0", CultureInfo.InvariantCulture) + "|" + weight.ToOpenTypeWeight() + "|"
+                       + (family.Source ?? "") + "|" + text;
             string hit;
             if (_fitCache.TryGetValue(key, out hit)) return hit;
-            string fitted = FitToBoxSlow(text, boxW, fontSize, weight);
+            string fitted = FitToBoxSlow(text, boxW, fontSize, weight, family);
             if (_fitCache.Count > 24) _fitCache.Clear();
             _fitCache[key] = fitted;
             return fitted;
         }
 
-        string FitToBoxSlow(string text, double boxW, double fontSize, FontWeight weight)
+        string FitToBoxSlow(string text, double boxW, double fontSize, FontWeight weight, FontFamily family)
         {
             double pw = 1.0;
             try
@@ -2969,7 +2979,7 @@ namespace Amc
                 if (src != null && src.CompositionTarget != null) pw = src.CompositionTarget.TransformToDevice.M11;
             }
             catch { }
-            Typeface tf = new Typeface(FontFamily, FontStyles.Normal, weight, FontStretches.Normal);
+            Typeface tf = new Typeface(family, FontStyles.Normal, weight, FontStretches.Normal);
             Func<string, double> w = t => new FormattedText(t, CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight, tf, fontSize, Brushes.White, pw).WidthIncludingTrailingWhitespace;
             if (w(text) <= boxW) return text;
@@ -3021,11 +3031,27 @@ namespace Amc
 
         double MeasureW(string text, double size, FontWeight weight, double pw)
         {
+            return MeasureW(text, size, weight, pw, _title.FontFamily);
+        }
+
+        double MeasureW(string text, double size, FontWeight weight, double pw, FontFamily family)
+        {
             if (string.IsNullOrEmpty(text)) return 0;
             var ft = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-                                       new Typeface(_title.FontFamily, FontStyles.Normal, weight, FontStretches.Normal),
+                                       new Typeface(family, FontStyles.Normal, weight, FontStretches.Normal),
                                        size, Brushes.White, pw);
             return ft.WidthIncludingTrailingWhitespace;
+        }
+
+        FontFamily FontFor(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return _defaultFont;
+            try
+            {
+                var f = new FontFamily(name.Trim());
+                return f;
+            }
+            catch { return _defaultFont; }
         }
 
         void Tick(object sender, EventArgs e)
@@ -3268,7 +3294,7 @@ namespace Amc
             TextUtil.SplitArtistAlbum(np.Artist, out artistOut, out albumOut);
 
             string ttl = string.IsNullOrEmpty(np.Title) ? "Apple Music" : np.Title;
-            string art = FitToBox(CapChars(artistOut, ModuleKind.Artist), _boxArtistW, _artist.FontSize, WeightOf(_cfg.ArtistWeight));
+            string art = FitToBox(CapChars(artistOut, ModuleKind.Artist), _boxArtistW, _artist.FontSize, WeightOf(_cfg.ArtistWeight), _runArtist.FontFamily);
             double titleBoxW = _boxTitleW;
             if (Model != null && Model.TitleArtistInline && art.Length > 0)
             {
@@ -3281,10 +3307,10 @@ namespace Amc
                     if (src2 != null && src2.CompositionTarget != null) pw2 = src2.CompositionTarget.TransformToDevice.M11;
                 }
                 catch { }
-                double artW = MeasureW("   " + art, _artist.FontSize, WeightOf(_cfg.ArtistWeight), pw2);
+                double artW = MeasureW("   " + art, _artist.FontSize, WeightOf(_cfg.ArtistWeight), pw2, _runArtist.FontFamily);
                 titleBoxW = Math.Max(24.0, _boxTitleW - artW);
             }
-            string titleShown = FitToBox(CapChars(ttl, ModuleKind.Title), titleBoxW, _title.FontSize, WeightOf(_cfg.TitleWeight));
+            string titleShown = FitToBox(CapChars(ttl, ModuleKind.Title), titleBoxW, _title.FontSize, WeightOf(_cfg.TitleWeight), _title.FontFamily);
             // Assigning .Text invalidates measure/arrange even when the string is identical, and
             // this runs 30 times a second, so only write when something really changed.
             if (_runTitle.Text != titleShown) _runTitle.Text = titleShown;

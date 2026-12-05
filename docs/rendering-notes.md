@@ -343,3 +343,12 @@ so the bars draw **above** the cover photo; outside mode keeps the canvas behind
 所有「明暗颜色变化」都遵守同一条交互规则：开关打开时手选颜色行置灰，开关关闭时下方的亮/暗颜色行置灰（`AdaptSection` 的 `adaptive` 参数与 `ToneRow` 的 `adaptive` 参数负责登记、`DimRows` 负责置灰）。
 
 方形封面时封面频谱切换成「条幅样式」：`RadialEdgeStyle=top|bottom|topbottom|left|right|leftright`，32 个频段沿所选边（或两条边各 32 段）排布；双边样式多一个 `RadialReverse=True/False` 把频段位置整体反向（低音/高音左右或上下对调，圆形和方形都生效）；`RadialDualSymmetry=mirror|center`（中线对称：两条边同一位置用同一频段；中心对称：第二条边按 `31-i` 反向排布，绕卡片中心点对称）。方形下「跟随封面旋转」整行隐藏，`圈外` 朝外、`圈内` 朝里，不再绕圆心；`跟随封面旋转` 在方形下自动置灰且不生效，`条幅模式` 行只在圆形时出现。这条由 `CardWindow.IsRoundArt` 驱动，画板改封面样式会立即重配频谱。
+
+
+## Font families (2026-12-05)
+
+`Config.TitleFont` / `ArtistFont` / `LyricFont` hold canonical `FontFamily.Source` names; an empty string means the card's built-in face, so old configs are unchanged. `CardWindow.ApplyLook` sets the family on `_title`, `_runTitle`, `_runArtist`, `_artist` and `_lyric` — the inline artist run and the standalone artist block must agree, otherwise "same line" and "own module" render different faces.
+
+Text fitting uses the selected face: `FitToBox(text, boxW, size, weight, family)` and `MeasureW(..., family)` build their `Typeface` from it, and the memoisation key includes the weight and family. Reusing the window's `FontFamily` for measurement would truncate long titles against the wrong metrics.
+
+The picker (`src/FontLibraryWindow.cs`) lists `Fonts.SystemFontFamilies`, renders each row in its own face, filters by localised or canonical name, offers a "default" row, and drags by its header only. It returns the canonical name so configs stay portable.

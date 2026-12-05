@@ -189,6 +189,11 @@ namespace Amc
         public int TitleWeight = 600;
         public int ArtistWeight = 400;
         public int LyricWeight = 400;
+        // Font family per text module. Empty means "the card's built-in face"; the picker stores
+        // the canonical family name (not the localised display name) so configs stay portable.
+        public string TitleFont = "";
+        public string ArtistFont = "";
+        public string LyricFont = "";
         public string TitleColor = "";
         public string ArtistColor = "";
         public string LyricColor = "";
@@ -336,6 +341,9 @@ namespace Amc
             TitleWeight = 600;
             ArtistWeight = 400;
             LyricWeight = 400;
+            TitleFont = "";
+            ArtistFont = "";
+            LyricFont = "";
             TitleColor = "";
             ArtistColor = "";
             LyricColor = "";
@@ -696,6 +704,9 @@ namespace Amc
                         case "TitleWeight": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) TitleWeight = n; break;
                         case "ArtistWeight": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) ArtistWeight = n; break;
                         case "LyricWeight": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) LyricWeight = n; break;
+                        case "TitleFont": TitleFont = v ?? ""; break;
+                        case "ArtistFont": ArtistFont = v ?? ""; break;
+                        case "LyricFont": LyricFont = v ?? ""; break;
                         case "ArtistScale": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtistScale = d; break;
                         case "LyricScale": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) LyricScale = d; break;
                         case "TitleColor": TitleColor = v; break;
@@ -816,6 +827,9 @@ namespace Amc
             l.Add("TitleWeight=" + TitleWeight.ToString(CultureInfo.InvariantCulture));
             l.Add("ArtistWeight=" + ArtistWeight.ToString(CultureInfo.InvariantCulture));
             l.Add("LyricWeight=" + LyricWeight.ToString(CultureInfo.InvariantCulture));
+            l.Add("TitleFont=" + TitleFont);
+            l.Add("ArtistFont=" + ArtistFont);
+            l.Add("LyricFont=" + LyricFont);
             l.Add("TitleColor=" + TitleColor);
             l.Add("ArtistColor=" + ArtistColor);
             l.Add("LyricColor=" + LyricColor);
@@ -1296,6 +1310,9 @@ namespace Amc
                 sb.AppendLine("TitleWeight=" + TitleWeight.ToString(CultureInfo.InvariantCulture));
                 sb.AppendLine("ArtistWeight=" + ArtistWeight.ToString(CultureInfo.InvariantCulture));
                 sb.AppendLine("LyricWeight=" + LyricWeight.ToString(CultureInfo.InvariantCulture));
+                sb.AppendLine("TitleFont=" + TitleFont);
+                sb.AppendLine("ArtistFont=" + ArtistFont);
+                sb.AppendLine("LyricFont=" + LyricFont);
                 sb.AppendLine("TitleColor=" + TitleColor);
                 sb.AppendLine("ArtistColor=" + ArtistColor);
                 sb.AppendLine("LyricColor=" + LyricColor);

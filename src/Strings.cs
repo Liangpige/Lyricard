@@ -459,6 +459,15 @@ namespace Amc
 
             Both("lbl.titleSize", "歌名字号", "Title size");
             Both("lbl.titleWeight", "歌名粗细", "Title weight");
+            Both("lbl.titleFont", "歌名字体", "Title font");
+            Both("lbl.artistFont", "作者字体", "Artist font");
+            Both("lbl.lyricFont", "歌词字体", "Lyrics font");
+            Both("font.title", "选择字体", "Choose a font");
+            Both("font.default", "默认字体", "Default font");
+            Both("font.search", "搜索字体", "Search fonts");
+            Both("font.empty", "没有匹配的字体", "No matching fonts");
+            Both("font.hint", "选择系统已安装的字体；默认字体跟随系统。歌词与歌名可以分别设置。",
+                 "Pick an installed font; the default follows the system. Title and lyrics can differ.");
             Both("lbl.titleColor", "歌名颜色", "Title colour");
             Both("lbl.artistSize", "作者字号", "Artist size");
             Both("lbl.artistWeight", "作者粗细", "Artist weight");

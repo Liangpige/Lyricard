@@ -222,6 +222,27 @@ namespace Amc
             return row;
         }
 
+        /// <summary>A compact font chooser: the pill shows the current face and opens the system
+        /// font library. The row itself is full width so a long Chinese family name never squeezes
+        /// the alignment pills beside it.</summary>
+        UIElement FontRow(string label, string current, Action<string> set)
+        {
+            Border b = Pill(FontLibraryWindow.DisplayName(current), delegate
+            {
+                FontLibraryWindow.Open(current, delegate(string fam)
+                {
+                    set(fam ?? "");
+                    _card.ApplyLook();
+                    _cfg.Save();
+                    RebuildAll();
+                });
+            }, false);
+            b.MinWidth = 150;
+            FrameworkElement row = Row(label, b);
+            row.Tag = null;
+            return row;
+        }
+
         UIElement WeightSegmented(int current, Action<int> pick)
         {
             return Segmented(new string[]
@@ -238,6 +259,7 @@ namespace Amc
             { _cfg.TitleScale = v; _card.ApplyLook(); _cfg.Save(); })));
             box.Children.Add(WeightRow(Strings.T("lbl.titleWeight"), _cfg.TitleWeight, delegate(int w)
             { _cfg.TitleWeight = w; _card.ApplyLook(); _cfg.Save(); }));
+            box.Children.Add(FontRow(Strings.T("lbl.titleFont"), _cfg.TitleFont, delegate(string v) { _cfg.TitleFont = v; }));
 
             // Alignment lives on the module (layout.ini), not on the appearance settings: the box is
             // the text box, so "left/centre/right" is how the text sits inside it.
@@ -415,6 +437,7 @@ namespace Amc
             { _cfg.ArtistScale = v; _card.ApplyLook(); _cfg.Save(); })));
             box.Children.Add(WeightRow(Strings.T("lbl.artistWeight"), _cfg.ArtistWeight, delegate(int w)
             { _cfg.ArtistWeight = w; _card.ApplyLook(); _cfg.Save(); }));
+            box.Children.Add(FontRow(Strings.T("lbl.artistFont"), _cfg.ArtistFont, delegate(string v) { _cfg.ArtistFont = v; }));
             box.Children.Add(Row(Strings.T("lbl.alignArtist"), Segmented(new string[] { Strings.T("align.left"), Strings.T("align.center"), Strings.T("align.right") },
                 AlignIndex(ModuleKind.Artist), delegate(int idx) { SetModuleAlign(ModuleKind.Artist, idx); })));
             // the artist length cap now lives on the module itself (MaxChars in layout.ini)
@@ -434,6 +457,7 @@ namespace Amc
             { _cfg.LyricScale = v; _card.ApplyLook(); _cfg.Save(); })));
             box.Children.Add(WeightRow(Strings.T("lbl.lyricWeight"), _cfg.LyricWeight, delegate(int w)
             { _cfg.LyricWeight = w; _card.ApplyLook(); _cfg.Save(); }));
+            box.Children.Add(FontRow(Strings.T("lbl.lyricFont"), _cfg.LyricFont, delegate(string v) { _cfg.LyricFont = v; }));
             box.Children.Add(Row(Strings.T("lbl.alignLyrics"), Segmented(new string[] { Strings.T("align.left"), Strings.T("align.center"), Strings.T("align.right") },
                 AlignIndex(ModuleKind.Lyrics), delegate(int idx) { SetModuleAlign(ModuleKind.Lyrics, idx); })));
             FrameworkElement lyricColorRow = ColorRow(Strings.T("lbl.lyricColor"), _cfg.LyricColor, delegate(string v)
