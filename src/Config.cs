@@ -994,6 +994,12 @@ namespace Amc
         public void ApplyLookPreset(LookPreset pres)
         {
             if (pres == null || pres.Data == null) return;
+            // Start from the documented defaults so a preset saved before a new appearance key
+            // existed still describes the whole look. Without this, applying an old preset left
+            // whatever font/gradient/bar-style happened to be selected, so presets were not
+            // reproducible across versions. Position and the motion matrix are not touched by
+            // ResetLookDefaults.
+            ResetLookDefaults();
             foreach (string pair in pres.Data.Split(';'))
             {
                 int eq = pair.IndexOf('=');
