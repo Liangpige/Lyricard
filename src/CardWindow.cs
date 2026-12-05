@@ -708,6 +708,19 @@ namespace Amc
             return c;
         }
 
+        /// <summary>Colour of one bar: the base colour, or a left-to-right blend when gradient is on.</summary>
+        Color ResolveBarColour(int index, int count)
+        {
+            Color a = ResolveBarsColour();
+            Color b;
+            if (!_cfg.BarsGradient || count < 2 || !ParseHex(_cfg.BarsColor2, out b)) return a;
+            double t = (double)index / (count - 1);
+            return Color.FromRgb(
+                (byte)Math.Round(a.R + (b.R - a.R) * t),
+                (byte)Math.Round(a.G + (b.G - a.G) * t),
+                (byte)Math.Round(a.B + (b.B - a.B) * t));
+        }
+
         /// <summary>Changes whenever the colour the bars are painted with changes.</summary>
         string BarsColourKey()
         {
@@ -716,7 +729,7 @@ namespace Amc
             string state = "";
             if (_cfg.BarsAdaptMode == "cover") state = _artBright ? "|cover-light" : "|cover-dark";
             else if (_cfg.BarsAdaptMode == "backdrop") state = _bgBright ? "|light" : "|dark";
-            return (_cfg.BarsColor ?? "") + "|" + _cfg.BarsAdaptMode + state;
+            return (_cfg.BarsColor ?? "") + "|" + (_cfg.BarsGradient ? "grad:" + (_cfg.BarsColor2 ?? "") : "solid") + "|" + _cfg.BarsAdaptMode + state;
         }
 
         /// <summary>Sizes and rebuilds the bar row from the template rect.</summary>
@@ -755,7 +768,7 @@ namespace Amc
                 // colour edits, so the row kept its old colour until the app was restarted.
                 if (ckey != _barsColorKey)
                 {
-                    for (int i = 0; i < _bars.Length; i++) _bars[i].Fill = new SolidColorBrush(c);
+                    for (int i = 0; i < _bars.Length; i++) _bars[i].Fill = new SolidColorBrush(ResolveBarColour(i, _bars.Length));
                     _barsColorKey = ckey;
                     LyricsService.Log("bars recolour " + ckey + " -> #" + c.A.ToString("X2") + c.R.ToString("X2") + c.G.ToString("X2") + c.B.ToString("X2"));
                 }
@@ -774,7 +787,7 @@ namespace Amc
             if (gap < 0.5) gap = 0.5;
             for (int i = 0; i < n; i++)
             {
-                Rectangle q = new Rectangle { Width = bw, Height = 1.0, Fill = new SolidColorBrush(c), RadiusX = bw * 0.35, RadiusY = bw * 0.35 };
+                Rectangle q = new Rectangle { Width = bw, Height = 1.0, Fill = new SolidColorBrush(ResolveBarColour(i, n)), RadiusX = bw * 0.35, RadiusY = bw * 0.35 };
                 Canvas.SetLeft(q, i * (bw + gap));
                 Canvas.SetTop(q, r.H - 1.0);
                 _barsHost.Children.Add(q);
@@ -797,7 +810,7 @@ namespace Amc
             if (ckeyNow != _barsColorKey)
             {
                 Color cNow = ResolveBarsColour();
-                for (int i = 0; i < _bars.Length; i++) _bars[i].Fill = new SolidColorBrush(cNow);
+                for (int i = 0; i < _bars.Length; i++) _bars[i].Fill = new SolidColorBrush(ResolveBarColour(i, _bars.Length));
                 _barsColorKey = ckeyNow;
                 LyricsService.Log("bars retint " + ckeyNow + " -> #" + cNow.A.ToString("X2") + cNow.R.ToString("X2") + cNow.G.ToString("X2") + cNow.B.ToString("X2"));
             }

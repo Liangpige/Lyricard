@@ -600,6 +600,21 @@ namespace Amc
                 _cfg.Save();
             });
             box.Children.Add(barsColorRow);
+            box.Children.Add(Row(Strings.T("lbl.barsGradient"), Toggle(_cfg.BarsGradient, delegate(bool v)
+            {
+                _cfg.BarsGradient = v;
+                if (v && string.IsNullOrEmpty(_cfg.BarsColor2)) _cfg.BarsColor2 = "#FF8FB3FF";
+                _card.ApplyLook();
+                _cfg.Save();
+                RebuildAll();
+            })));
+            if (_cfg.BarsGradient)
+                box.Children.Add(ColorRow(Strings.T("lbl.barsEnd"), _cfg.BarsColor2, delegate(string v)
+                {
+                    _cfg.BarsColor2 = v;
+                    _card.ApplyLook();
+                    _cfg.Save();
+                }));
             FrameworkElement[] barsAdapt = AdaptPairRows(Strings.T("lbl.adaptLight"), _cfg.BarsLight, delegate(string v) { _cfg.BarsLight = v; },
                 Strings.T("lbl.adaptDark"), _cfg.BarsDark, delegate(string v) { _cfg.BarsDark = v; });
             AdaptSection(box, _cfg.AdaptBars, delegate(bool on) { _cfg.AdaptBars = on; }, barsAdapt, barsColorRow);

@@ -83,6 +83,8 @@ namespace Amc
             Both("lbl.barsThickness", "线条粗细", "Bar thickness");
             Both("lbl.barsAttack", "上升速度", "Attack");
             Both("lbl.barsRelease", "回落速度", "Release");
+            Both("lbl.barsGradient", "频谱渐变", "Spectrum gradient");
+            Both("lbl.barsEnd", "渐变尾色", "Gradient end");
             Both("lbl.barsColor", "频谱颜色", "Spectrum colour");
             Both("firstrun.title", "关于这个软件", "About this software");
             Both("firstrun.text",

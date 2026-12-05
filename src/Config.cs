@@ -209,6 +209,8 @@ namespace Amc
         public string ArtistColor = "";
         public string LyricColor = "";
         public double BarThickness = 3.0;
+        public bool BarsGradient = false;
+        public string BarsColor2 = "";
         public string ProgressBarStyle = "line";   // line | pill | glow | segment
         public double ProgressBarRadius = 0.0;     // only used by line/segment
 
@@ -364,6 +366,8 @@ namespace Amc
             ArtistColor = "";
             LyricColor = "";
             BarThickness = 3.0;
+            BarsGradient = false;
+            BarsColor2 = "";
             ProgressBarStyle = "line";
             ProgressBarRadius = 0.0;
             BarScale = 1.0;
@@ -776,6 +780,8 @@ namespace Amc
                         case "BarsLight": BarsLight = v; break;
                         case "BarsDark": BarsDark = v; break;
                 case "BarThickness": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BarThickness = d; break;
+                case "BarsGradient": if (bool.TryParse(v, out b)) BarsGradient = b; break;
+                case "BarsColor2": BarsColor2 = v; break;
                 case "ProgressBarStyle": ProgressBarStyle = ProgressBar.Normalize(v); break;
                 case "ProgressBarRadius": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ProgressBarRadius = d; break;
                         case "BarScale": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BarScale = d; break;
@@ -872,6 +878,8 @@ namespace Amc
             l.Add("ArtistColor=" + ArtistColor);
             l.Add("LyricColor=" + LyricColor);
             l.Add("BarThickness=" + BarThickness.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("BarsGradient=" + (BarsGradient ? "True" : "False"));
+            l.Add("BarsColor2=" + (BarsColor2 ?? ""));
             l.Add("ProgressBarStyle=" + ProgressBar.Normalize(ProgressBarStyle));
             l.Add("ProgressBarRadius=" + ProgressBarRadius.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("BarScale=" + BarScale.ToString("0.###", CultureInfo.InvariantCulture));
@@ -1374,6 +1382,8 @@ namespace Amc
                 sb.AppendLine("ArtistColor=" + ArtistColor);
                 sb.AppendLine("LyricColor=" + LyricColor);
                 sb.AppendLine("BarThickness=" + BarThickness.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("BarsGradient=" + (BarsGradient ? "True" : "False"));
+                sb.AppendLine("BarsColor2=" + (BarsColor2 ?? ""));
                 sb.AppendLine("ProgressBarStyle=" + ProgressBar.Normalize(ProgressBarStyle));
                 sb.AppendLine("ProgressBarRadius=" + ProgressBarRadius.ToString("0.###", CultureInfo.InvariantCulture));
             sb.AppendLine("BarsCount=" + BarsCount.ToString(CultureInfo.InvariantCulture));

@@ -367,3 +367,10 @@ line/segment, pill and glow force half the thickness. Segment mode snaps the fil
 adds a `DropShadowEffect` (blur 12, depth 0) in the fill colour and is cleared for every
 other style. The card writes `CornerRadius`, the effect and the snapped width in `ApplyLook`
 and `RefreshBarProgress`; no extra visual tree is created.
+
+## Spectrum gradient（2026-12-05）
+
+- 配置：`BarsGradient`（默认 False）、`BarsColor2`（尾色，空串=关闭时不生效）。
+- 渲染：`CardWindow.ResolveBarColour(i,n)` 按 `i/(n-1)` 在 `ResolveBarsColour()` 与 `BarsColor2` 之间插值，逐条 `Rectangle.Fill`；`BarsColourKey()` 含 `grad:<尾色>`/`solid`，所以改尾色会重建而不是等下一帧。
+- UI：频谱页「频谱渐变」开关，打开时补尾色行；起点仍是该页的「频谱颜色」（含背景/封面自适应）。
+- 不是一根 LinearGradientBrush 铺满整行：跨条逐色插值在 WPF 里更稳，也不会因为每根条自己的坐标空间而采样错位。
