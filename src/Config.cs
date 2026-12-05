@@ -130,6 +130,9 @@ namespace Amc
         public bool AdaptBar = false;      // progress fill and track together
         public bool AdaptBtn = false;
         public bool AdaptBars = false;
+        // "backdrop", "cover" or "off": which source the light/dark spectrum pair follows.
+        // AdaptBars is kept in sync (true whenever the mode is not off) so old builds still work.
+        public string BarsAdaptMode = "";
 
         public string TitleLight = "#FF1B1B1F";
         public string TitleDark = "#FFFFFFFF";
@@ -149,7 +152,12 @@ namespace Amc
         /// <summary>True while at least one module follows the backdrop (the sampler is skipped otherwise).</summary>
         public bool AnyAdaptive
         {
-            get { return AdaptTitle || AdaptArtist || AdaptLyric || AdaptBar || AdaptBtn || AdaptBars; }
+            get
+            {
+                return AdaptTitle || AdaptArtist || AdaptLyric || AdaptBar || AdaptBtn
+                    || (AdaptBars && BarsAdaptMode == "backdrop")
+                    || (RadialOn && RadialAdaptMode == "backdrop");
+            }
         }
 
         /// <summary>
@@ -220,6 +228,9 @@ namespace Amc
         public double RadialMinLength = 1.5;   // silent-line length in DIP
         public string RadialBandsMode = "mirror"; // bands64 | mirror | center
         public string RadialColor = "#FFC9CCD2";
+        public string RadialAdaptMode = "off";     // backdrop | cover | off
+        public string RadialLight = "#FFFFFFFF";
+        public string RadialDark = "#FF1B1B1F";
 
         // Duotone: map luminance onto a dark->light ramp. Off by default; while it is on the
         // saturation slider is disabled because the ramp already defines the hue.
@@ -304,6 +315,7 @@ namespace Amc
             AdaptBar = false;
             AdaptBtn = false;
             AdaptBars = false;
+            BarsAdaptMode = "off";
             TitleLight = "#FF1B1B1F"; TitleDark = "#FFFFFFFF";
             ArtistLight = "#FF1B1B1F"; ArtistDark = "#FFFFFFFF";
             LyricLight = "#FF1B1B1F"; LyricDark = "#FFFFFFFF";
@@ -344,6 +356,9 @@ namespace Amc
             RadialMinLength = 1.5;
             RadialBandsMode = "mirror";
             RadialColor = "#FFC9CCD2";
+            RadialAdaptMode = "off";
+            RadialLight = "#FFFFFFFF";
+            RadialDark = "#FF1B1B1F";
             ArtTint = false;
             ArtTintDark = "#3A0A0A";
             ArtTintLight = "#FFB4B4";
@@ -693,7 +708,15 @@ namespace Amc
                         case "AdaptLyric": if (bool.TryParse(v, out b)) AdaptLyric = b; break;
                         case "AdaptBar": if (bool.TryParse(v, out b)) AdaptBar = b; break;
                         case "AdaptBtn": if (bool.TryParse(v, out b)) AdaptBtn = b; break;
-                        case "AdaptBars": if (bool.TryParse(v, out b)) AdaptBars = b; break;
+                        case "AdaptBars":
+                            if (bool.TryParse(v, out b)) AdaptBars = b;
+                            if (string.IsNullOrEmpty(BarsAdaptMode)) BarsAdaptMode = b ? "backdrop" : "off";
+                            break;
+                        case "BarsAdaptMode":
+                            BarsAdaptMode = v;
+                            if (BarsAdaptMode != "backdrop" && BarsAdaptMode != "cover") BarsAdaptMode = "off";
+                            AdaptBars = BarsAdaptMode != "off";
+                            break;
                         case "TitleLight": TitleLight = v; break;
                         case "TitleDark": TitleDark = v; break;
                         case "ArtistLight": ArtistLight = v; break;
@@ -728,6 +751,9 @@ namespace Amc
                         case "RadialMinLength": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) RadialMinLength = d; break;
                         case "RadialBandsMode": RadialBandsMode = v; break;
                         case "RadialColor": RadialColor = v; break;
+                        case "RadialAdaptMode": RadialAdaptMode = v; break;
+                        case "RadialLight": RadialLight = v; break;
+                        case "RadialDark": RadialDark = v; break;
                         case "ArtTint": if (bool.TryParse(v, out b)) ArtTint = b; break;
                         case "ArtTintDark": ArtTintDark = v; break;
                         case "ArtTintLight": ArtTintLight = v; break;
@@ -760,6 +786,7 @@ namespace Amc
             l.Add("AdaptBar=" + AdaptBar);
             l.Add("AdaptBtn=" + AdaptBtn);
             l.Add("AdaptBars=" + AdaptBars);
+            l.Add("BarsAdaptMode=" + BarsAdaptMode);
             l.Add("TitleLight=" + TitleLight);
             l.Add("TitleDark=" + TitleDark);
             l.Add("ArtistLight=" + ArtistLight);
@@ -803,6 +830,9 @@ namespace Amc
             l.Add("RadialMinLength=" + RadialMinLength.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("RadialBandsMode=" + RadialBandsMode);
             l.Add("RadialColor=" + RadialColor);
+            l.Add("RadialAdaptMode=" + RadialAdaptMode);
+            l.Add("RadialLight=" + RadialLight);
+            l.Add("RadialDark=" + RadialDark);
             l.Add("ArtTint=" + ArtTint);
             l.Add("ArtTintDark=" + ArtTintDark);
             l.Add("ArtTintLight=" + ArtTintLight);
@@ -1132,6 +1162,9 @@ namespace Amc
             RadialMinLength = Clamp(RadialMinLength, 0.0, 10.0);
             if (RadialBandsMode != "bands64" && RadialBandsMode != "center") RadialBandsMode = "mirror";
             BarsMinHeight = Clamp(BarsMinHeight, 0.0, 10.0);
+            if (BarsAdaptMode != "backdrop" && BarsAdaptMode != "cover") BarsAdaptMode = "off";
+            AdaptBars = BarsAdaptMode != "off";
+            if (RadialAdaptMode != "backdrop" && RadialAdaptMode != "cover") RadialAdaptMode = "off";
             ArtistMaxChars = (int)Clamp(ArtistMaxChars, 4, 40);
             BassGain = Clamp(BassGain, 0.1, 5.0);
             BassAttack = Clamp(BassAttack, 0.002, 0.060);
@@ -1222,6 +1255,7 @@ namespace Amc
                 sb.AppendLine("AdaptBar=" + AdaptBar);
                 sb.AppendLine("AdaptBtn=" + AdaptBtn);
                 sb.AppendLine("AdaptBars=" + AdaptBars);
+                sb.AppendLine("BarsAdaptMode=" + BarsAdaptMode);
                 sb.AppendLine("TitleLight=" + TitleLight);
                 sb.AppendLine("TitleDark=" + TitleDark);
                 sb.AppendLine("ArtistLight=" + ArtistLight);
@@ -1272,6 +1306,9 @@ namespace Amc
                 sb.AppendLine("RadialMinLength=" + RadialMinLength.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("RadialBandsMode=" + RadialBandsMode);
                 sb.AppendLine("RadialColor=" + (RadialColor ?? ""));
+                sb.AppendLine("RadialAdaptMode=" + RadialAdaptMode);
+                sb.AppendLine("RadialLight=" + (RadialLight ?? ""));
+                sb.AppendLine("RadialDark=" + (RadialDark ?? ""));
                 sb.AppendLine("ArtistMaxChars=" + ArtistMaxChars);
                 sb.AppendLine("PresetSeedRev=" + PresetSeedRevision.ToString(CultureInfo.InvariantCulture));
                 for (int i = 0; i < Presets.Count; i++)

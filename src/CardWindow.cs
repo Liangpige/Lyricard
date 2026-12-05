@@ -202,6 +202,7 @@ namespace Amc
         // this is what a shape switch puts back, and what the safety net below restores if the
         // fill ever ends up empty.
         Brush _artBrush;
+        bool _artBright;
         DateTime _artFillRetryAt = DateTime.MinValue;
         bool _artPending;
         DateTime _artPendingAt;
@@ -658,11 +659,28 @@ namespace Amc
                 _cfg.Scale, _cfg.ClearBg, parts));
         }
 
+        /// <summary>Hex the radial spectrum should use for the current light/dark rule.</summary>
+        string ResolveRadialColour()
+        {
+            string mode = _cfg.RadialAdaptMode;
+            if (mode == "backdrop" || mode == "cover")
+            {
+                bool bright = mode == "cover" ? _artBright : _bgBright;
+                return bright ? _cfg.RadialLight : _cfg.RadialDark;
+            }
+            return _cfg.RadialColor;
+        }
+
         /// <summary>What the bars should be painted with right now (per-row colour wins).</summary>
         Color ResolveBarsColour()
         {
             Color c = Colors.White, tmp;
-            if (_cfg.AdaptBars) return ParseHex(_bgBright ? _cfg.BarsLight : _cfg.BarsDark, out tmp) ? tmp : Colors.White;
+            string mode = _cfg.BarsAdaptMode;
+            if (mode == "backdrop" || mode == "cover")
+            {
+                bool bright = mode == "cover" ? _artBright : _bgBright;
+                return ParseHex(bright ? _cfg.BarsLight : _cfg.BarsDark, out tmp) ? tmp : Colors.White;
+            }
             if (ParseHex(_cfg.BarsColor, out tmp)) c = tmp;
             // The spectrum has its own key. It used to borrow the bar colours, which meant editing
             // 进度条 repainted the bars behind the user's back (a user-reported bug).
@@ -674,7 +692,10 @@ namespace Amc
         {
             // the key decides when the bars get rebuilt: following the backdrop means the verdict
             // itself is part of the key
-            return (_cfg.BarsColor ?? "") + (_cfg.AdaptBars ? (_bgBright ? "|light" : "|dark") : "");
+            string state = "";
+            if (_cfg.BarsAdaptMode == "cover") state = _artBright ? "|cover-light" : "|cover-dark";
+            else if (_cfg.BarsAdaptMode == "backdrop") state = _bgBright ? "|light" : "|dark";
+            return (_cfg.BarsColor ?? "") + "|" + _cfg.BarsAdaptMode + state;
         }
 
         /// <summary>Sizes and rebuilds the bar row from the template rect.</summary>
@@ -1147,7 +1168,7 @@ namespace Amc
             {
                 _coverSpectrum.Resize(artSide);
                 _coverSpectrum.Configure(_cfg.RadialOn, _cfg.RadialFollowSpin, _cfg.RadialInside, _cfg.RadialLength,
-                    _cfg.RadialThickness, _cfg.RadialGap, _cfg.RadialGain, _cfg.RadialMinLength, _cfg.RadialBandsMode, _cfg.RadialColor);
+                    _cfg.RadialThickness, _cfg.RadialGap, _cfg.RadialGain, _cfg.RadialMinLength, _cfg.RadialBandsMode, ResolveRadialColour());
             }
 
             // Card size belongs to the template now (LayoutEngine), applied by Render/ApplyCardSize.
@@ -4070,6 +4091,9 @@ namespace Amc
                     shown = FadeArt(bi, tune);
                 }
                 if (_cfg.ArtBlur > 0.01) shown = BlurImage(shown, _cfg.ArtBlur);
+                double luma = AverageLuma(shown);
+                if (luma >= 0.56) _artBright = true;
+                else if (luma <= 0.46) _artBright = false;
 
                 LyricsService.Log("art apply " + bytes.Length + " bytes");
                 var brush = new ImageBrush(shown) { Stretch = Stretch.UniformToFill };
@@ -4103,6 +4127,8 @@ namespace Amc
                     (byte)Math.Min(255, 14 + c.B * 0.18));
                 _hasArtBg = true;
                 ApplyBackdrop();
+                if (_cfg.BarsAdaptMode == "cover") Render();
+                if (_coverSpectrum != null) _coverSpectrum.SetColor(ResolveRadialColour());
                 return true;
             }
             catch (Exception ex)
@@ -4136,6 +4162,30 @@ namespace Amc
                 return Color.FromRgb((byte)(r / n), (byte)(g / n), (byte)(b / n));
             }
             catch { return Color.FromRgb(30, 30, 34); }
+        }
+
+        /// <summary>Perceived brightness (0..1) of the bitmap the disc actually shows.</summary>
+        static double AverageLuma(BitmapSource src)
+        {
+            try
+            {
+                var conv = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
+                conv.Freeze();
+                int w = Math.Min(64, conv.PixelWidth), h = Math.Min(64, conv.PixelHeight);
+                int stride = w * 4;
+                var px = new byte[stride * h];
+                conv.CopyPixels(new Int32Rect(0, 0, w, h), px, stride, 0);
+                double sum = 0.0;
+                int n = 0;
+                for (int i = 0; i < px.Length; i += 4)
+                {
+                    double b0 = px[i], g0 = px[i + 1], r0 = px[i + 2];
+                    sum += 0.2126 * r0 + 0.7152 * g0 + 0.0722 * b0;
+                    n++;
+                }
+                return n == 0 ? 0.0 : sum / (n * 255.0);
+            }
+            catch { return 0.0; }
         }
 
         /// <summary>Rebuild the context menu after an interface-language change.</summary>

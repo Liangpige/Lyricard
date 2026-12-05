@@ -308,6 +308,40 @@ namespace Amc
             { setDark(v); _cfg.Save(); _card.ApplyLook(); }));
         }
 
+        static int ToneIndex(string mode)
+        {
+            if (mode == "backdrop") return 0;
+            if (mode == "cover") return 1;
+            return 2;
+        }
+
+        static string ToneMode(int idx)
+        {
+            return idx == 0 ? "backdrop" : (idx == 1 ? "cover" : "off");
+        }
+
+        /// <summary>One 3-way rule (backdrop / cover / off) for the spectrum colours.</summary>
+        void ToneRow(StackPanel box, string mode, Action<string> set, params FrameworkElement[] manual)
+        {
+            DimRows(manual, mode != "off");
+            FrameworkElement row = Row(Strings.T("lbl.toneMode"), Segmented(new string[]
+            {
+                Strings.T("tone.backdrop"), Strings.T("tone.cover"), Strings.T("tone.off")
+            }, ToneIndex(mode), delegate(int idx)
+            {
+                string m = ToneMode(idx);
+                set(m);
+                DimRows(manual, m != "off");
+                Backdrop.Reset();
+                _cfg.Save();
+                _card.ApplyLook();
+                if (_preview != null) _preview.RefreshMetrics();
+            }));
+            row.Tag = null;
+            box.Children.Add(row);
+            box.Children.Add(Hint(Strings.T("tone.hint")));
+        }
+
         /// <summary>艺人: size, alignment and colour (its length cap is a template size).</summary>
         void ArtistStop(StackPanel box)
         {
@@ -488,8 +522,12 @@ namespace Amc
             { _cfg.RadialGap = v; _card.ApplyLook(); _cfg.Save(); })));
             box.Children.Add(Row(Strings.T("lbl.radialGain"), Stepper(_cfg.RadialGain, 0.2, 3, 0.05, "0.00", delegate(double v)
             { _cfg.RadialGain = v; _card.ApplyLook(); _cfg.Save(); })));
-            box.Children.Add(ColorRow(Strings.T("lbl.radialColor"), _cfg.RadialColor, delegate(string v)
-            { _cfg.RadialColor = v; _card.ApplyLook(); _cfg.Save(); }));
+            FrameworkElement radialColorRow = ColorRow(Strings.T("lbl.radialColor"), _cfg.RadialColor, delegate(string v)
+            { _cfg.RadialColor = v; _card.ApplyLook(); _cfg.Save(); });
+            box.Children.Add(radialColorRow);
+            ToneRow(box, _cfg.RadialAdaptMode, delegate(string m) { _cfg.RadialAdaptMode = m; }, radialColorRow);
+            box.Children.Add(ColorRow(Strings.T("lbl.toneLight"), _cfg.RadialLight, delegate(string v) { _cfg.RadialLight = v; _card.ApplyLook(); _cfg.Save(); }));
+            box.Children.Add(ColorRow(Strings.T("lbl.toneDark"), _cfg.RadialDark, delegate(string v) { _cfg.RadialDark = v; _card.ApplyLook(); _cfg.Save(); }));
             box.Children.Add(Hint(Strings.T("radial.hint")));
             // the cover glow was removed: the halo bled over the title and lyrics
         }

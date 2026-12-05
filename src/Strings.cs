@@ -459,6 +459,13 @@ namespace Amc
             Both("lbl.lyricWeight", "歌词粗细", "Lyrics weight");
             Both("lbl.adapt", "背景明暗变化时颜色变化", "Colours follow the backdrop");
             Both("lbl.adaptFollow", "跟随背景明暗", "Follow the backdrop");
+            Both("lbl.toneMode", "明暗颜色变化", "Light / dark colours");
+            Both("tone.backdrop", "跟随背景明暗", "Follow backdrop");
+            Both("tone.cover", "跟随封面明暗", "Follow cover");
+            Both("tone.off", "关", "Off");
+            Both("lbl.toneLight", "亮时颜色", "On light");
+            Both("lbl.toneDark", "暗时颜色", "On dark");
+            Both("tone.hint", "按来源亮度在亮/暗两色之间切换；关掉就用手选颜色。", "Switches between the two colours by source brightness; Off uses the hand-picked colour.");
             Both("lbl.adaptLight", "亮背景时颜色", "On a light backdrop");
             Both("lbl.adaptDark", "暗背景时颜色", "On a dark backdrop");
             Both("lbl.adaptFillLight", "填充条 · 亮背景", "Fill on light");

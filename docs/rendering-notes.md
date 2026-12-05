@@ -323,7 +323,7 @@ sees it. 32 bands are mirrored left/right into 64 `Line` controls created once; 
 `AudioSpectrum.BandRms(f0, f1)` (one cached FFT per frame) instead of `Bands(32)`: `Bands` takes the
 loudest bin and square-roots it, which compresses every band to a similar height. The RMS path adds
 a high-frequency tilt `1 + 1.8·i/31`, a `0.002` gate and `target = pow(min(1, rms·14·Gain·tilt), 0.8)`;
-`env` is a per-band exponential envelope (`attack 30/s`, `release 9/s`). `RadialBandsMode` = `bands64` (64 independent bands), `mirror` (32 bands mirrored across the vertical centreline, default) or `center` (32 bands mirrored through the centre; opposite lines share a band). `RadialMinLength` (default 1.5 DIP) keeps a silent band visible as a short line; the bottom `MusicBars` uses `BarsMinHeight` (default 1 DIP) for the same reason. `Configure(on, …)` starts the
+`env` is a per-band exponential envelope (`attack 30/s`, `release 9/s`). `RadialBandsMode` = `bands64` (64 independent bands), `mirror` (32 bands mirrored across the vertical centreline, default) or `center` (32 bands mirrored through the centre; opposite lines share a band). `RadialAdaptMode`（off|backdrop|cover）、`RadialLight`、`RadialDark`、`RadialMinLength` (default 1.5 DIP) keeps a silent band visible as a short line; the bottom `MusicBars` uses `BarsMinHeight` (default 1 DIP) for the same reason. `Configure(on, …)` starts the
 loopback capture when enabled, because the band spectrum can be off while the pendant is on. Style keys: `RadialOn`, `RadialInside`, `RadialFollowSpin`, `RadialLength`,
 `RadialThickness`, `RadialGap`, `RadialGain`, `RadialMinLength`, `RadialBandsMode`, `RadialColor`; UI lives in the 封面 page's
 【封面频谱】 card. The host is `IsHitTestVisible=false`, `ClipToBounds=false`; with the 128 DIP
@@ -336,3 +336,6 @@ spectrum should stay axis-aligned.
 `side/2 - gap`, outer radius `base - length*env` clamped to 2 DIP, and the canvas moves to z-index 10
 so the bars draw **above** the cover photo; outside mode keeps the canvas behind the cover and grows
 `side/2 + gap + length*env`.
+
+
+封面频谱的「明暗颜色变化」只作用于封面频谱：`RadialAdaptMode=cover` 用 `AverageLuma(shown)`（64×64 抽样，0.56/0.46 回差）在 `RadialLight`/`RadialDark` 之间切换，`backdrop` 沿用背景判别，`off` 用 `RadialColor` 手选色。原有的底部频谱保持原样（`AdaptBars` + 亮/暗背景颜色），不受这个设置影响。

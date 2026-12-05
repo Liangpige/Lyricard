@@ -67,6 +67,13 @@ namespace Amc
 
         public Canvas Host { get { return _host; } }
 
+        /// <summary>Recolours the existing lines without rebuilding them.</summary>
+        public void SetColor(string hex)
+        {
+            Color c = ParseColor(hex);
+            if (_brush.Color != c) _brush.Color = c;
+        }
+
         /// <summary>Pushes look values onto the pre-created lines. Never rebuilds the children.</summary>
         public void Configure(bool on, bool followSpin, bool inside, double length, double thickness, double gap, double gain, double minLength, string mode, string color)
         {
@@ -82,8 +89,7 @@ namespace Amc
             _gain = Math.Max(0.2, Math.Min(3.0, gain));
             _thick = Math.Max(0.5, Math.Min(6.0, thickness));
             for (int i = 0; i < _lines.Length; i++) _lines[i].StrokeThickness = _thick;
-            Color c = ParseColor(color);
-            if (_brush.Color != c) _brush.Color = c;
+            SetColor(color);
             _host.Visibility = _on ? Visibility.Visible : Visibility.Collapsed;
             if (!_on)
             {
