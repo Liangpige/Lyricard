@@ -1628,7 +1628,7 @@ namespace Amc
                 string url = "https://lrclib.net/api/get?track_name=" + Uri.EscapeDataString(TextUtil.SearchTitle(title)) +
                              "&artist_name=" + Uri.EscapeDataString(artist);
                 if (duration > 20) url += "&duration=" + ((int)Math.Round(duration)).ToString(CultureInfo.InvariantCulture);
-                string body = Get(url, null, 4);
+                string body = Get(url, null, 6);
                 if (string.IsNullOrEmpty(body)) return null;
                 var root = J.Parse(body);
                 string synced = root.Str("syncedLyrics");
@@ -1638,7 +1638,14 @@ namespace Amc
                 doc.Matched = root.Str("trackName") + " - " + root.Str("artistName");
                 return doc;
             }
-            catch { return null; }
+            catch (Exception ex)
+            {
+                // Do not swallow a broken lrclib response: the caller must know this song was
+                // not really answered, so it is not cached as "no lyrics" for six hours.
+                _netFail = true;
+                Log("  lrclib failed " + ex.GetType().Name + " " + title + " - " + artist);
+                return null;
+            }
         }
 
         static bool LooksInstrumental(string name)
@@ -1797,14 +1804,18 @@ namespace Amc
                 }
                 catch (Exception ex)
                 {
-                    if (attempt == 0 && ex is WebException)
+                    var we = ex as WebException;
+                    bool protocol = we != null && we.Status == WebExceptionStatus.ProtocolError;
+                    // A 404/410 is an answer ("this source does not have it"), not a broken
+                    // network. Only transport failures may suppress the negative cache.
+                    if (attempt == 0 && !protocol)
                     {
                         Log("  http retry after " + ex.GetType().Name + " " + url);
                         System.Threading.Thread.Sleep(250);
                         continue;
                     }
-                    if (ex is WebException) _netFail = true;
-                    Log("  http fail " + ex.GetType().Name + " " + url);
+                    if (!protocol) _netFail = true;
+                    Log("  http " + (protocol ? "status" : "fail") + " " + ex.GetType().Name + " " + url);
                     return null;
                 }
             }
