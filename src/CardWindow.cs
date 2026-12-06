@@ -3280,6 +3280,15 @@ namespace Amc
                 return;
             }
             _idle = false;
+
+            // Optional: while the current track is paused the card steps aside, and comes
+            // back the moment playback resumes. This is deliberately checked before the
+            // show path, otherwise a paused session would keep the card on screen forever.
+            if (_cfg.HidePaused && !np.Playing)
+            {
+                if (IsVisible && !Hidden()) HideAnimated();
+                return;
+            }
             if (!IsVisible && !Hidden()) ShowAnimated();
             // A track with no artwork at all would otherwise leave the disc dimmed forever.
             if (_artPending && (DateTime.Now - _artPendingAt).TotalSeconds > 1.5) _artPending = false;

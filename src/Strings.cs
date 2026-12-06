@@ -257,6 +257,9 @@ namespace Amc
             Both("plugin.inflink", "其中包含 InfLink（SMTC 时间轴补全）。", "Including InfLink (timeline fix).");
             Both("plugin.plain", "未见 InfLink；装它可补齐 SMTC 时间轴。", "No InfLink; installing it fixes the timeline.");
             Both("page.settings.fullscreen.hint", "前台窗口铺满卡片所在的那块屏幕时，卡片自动收起，退出全屏后自己回来。其它屏幕上的全屏不影响。", "When a fullscreen window covers the monitor the card sits on, the card steps aside and comes back when you leave fullscreen. Fullscreen on another monitor does not count.");
+            Both("page.settings.pausehide", "暂停播放时隐藏", "Hide when paused");
+            Both("lbl.hidePaused", "暂停播放时隐藏卡片", "Hide the card while playback is paused");
+            Both("page.settings.pausehide.hint", "播放器暂停时卡片自动收起，继续播放立刻回来。没有播放会话时仍按原来的空闲规则显示。", "The card steps aside while the player is paused and returns as soon as playback resumes. With no session at all, the normal idle rules still apply.");
             Both("page.settings.wheel", "卡片滚轮", "Mouse wheel on the card");
             Both("wheel.scale", "缩放卡片", "Scale the card");
             Both("wheel.volume", "系统音量", "System volume");

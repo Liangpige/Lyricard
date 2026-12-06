@@ -41,6 +41,9 @@ namespace Amc
         // mis-detection here looks exactly like "the card vanished for no reason".
         public bool HideFullscreen = false;
 
+        /// <summary>Hide the card while the current player is paused; show it again on play.</summary>
+        public bool HidePaused = false;
+
         /// <summary>
         /// NetEase fallback: when its SMTC publisher is broken, read the track from the client's
         /// own window title instead. Off by default; see the settings page for the trade-offs.
@@ -643,6 +646,9 @@ namespace Amc
                             break;
                         case "HideFullscreen":
                             if (bool.TryParse(v, out b)) HideFullscreen = b;
+                            break;
+                        case "HidePaused":
+                            if (bool.TryParse(v, out b)) HidePaused = b;
                             break;
                         case "ClickThroughMode":
                             if (v == "off" || v == "full" || v == "transport") ClickThroughMode = v;
@@ -1294,6 +1300,7 @@ namespace Amc
                 sb.AppendLine("ClickThrough=" + ClickThrough);
                 sb.AppendLine("ClickThroughMode=" + ClickThroughMode);
                 sb.AppendLine("HideFullscreen=" + HideFullscreen);
+                sb.AppendLine("HidePaused=" + HidePaused);
                 sb.AppendLine("NetEaseWindowMode=" + NetEaseWindowMode);
                 sb.AppendLine("TtmlLyrics=" + TtmlLyrics);
                 sb.AppendLine("KugouIni=" + KugouIni);

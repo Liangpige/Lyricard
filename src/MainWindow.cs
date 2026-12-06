@@ -1491,6 +1491,17 @@ namespace Amc
                     RebuildAll();
                 })));
             box.Children.Add(Hint(Strings.T("page.settings.fullscreen.hint")));
+
+            box.Children.Add(Section(Strings.T("page.settings.pausehide")));
+            box.Children.Add(Row(Strings.T("lbl.hidePaused"),
+                Toggle(_cfg.HidePaused, delegate(bool v)
+                {
+                    _cfg.HidePaused = v;
+                    _cfg.Save();
+                    LyricsService.Log("hide paused -> " + (v ? "on" : "off"));
+                    RebuildAll();
+                })));
+            box.Children.Add(Hint(Strings.T("page.settings.pausehide.hint")));
         }
 
         /// <summary>兼容: the optional compatibility paths for players whose own data is thin.</summary>
