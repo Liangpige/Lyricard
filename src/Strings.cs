@@ -384,6 +384,8 @@ namespace Amc
             Both("upd.fail", "检查失败：{0}", "Update check failed: {0}");
             Both("upd.skip", "跳过这个版本", "Skip this version");
             Both("upd.skipped", "已跳过 {0}", "Skipped {0}");
+            Both("nav.update", "更新", "Update");
+            Both("upd.navTip", "发现新版本 v{0}", "Version {0} is available");
             Both("upd.auto", "启动时检查更新", "Check for updates at startup");
             Both("page.lyr.timing", "时间轴微调", "Timing");
             Both("lyr.early05", "提前 0.5s", "-0.5s");

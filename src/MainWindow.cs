@@ -649,6 +649,35 @@ namespace Amc
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Right
             };
+            // Teaser for a release found by the silent probe: it only exists while an update is
+            // actually waiting, and disappears for a skipped version.
+            _navUpdate = new Border
+            {
+                Height = 26,
+                CornerRadius = new CornerRadius(13),
+                Background = new SolidColorBrush(_kit.Accent),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 8, 0),
+                Visibility = Visibility.Collapsed,
+                Cursor = Cursors.Hand
+            };
+            var navUpdText = Label(Strings.T("nav.update"), 11.5, _kit.OnAccent, FontWeights.SemiBold);
+            navUpdText.Margin = new Thickness(11, 0, 11, 0);
+            _navUpdate.Child = navUpdText;
+            _navUpdate.MouseLeftButtonUp += delegate { UpdateButton(); };
+            controls.Children.Add(_navUpdate);
+            RefreshNavUpdate();
+            // The startup probe runs before this window may exist (and may finish later), so a
+            // cheap 2 s watch is what reliably turns the button on; it stops once it is visible.
+            _updWatch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            _updWatch.Tick += delegate
+            {
+                RefreshNavUpdate();
+                if (_navUpdate != null && _navUpdate.Visibility == Visibility.Visible)
+                    _updWatch.Stop();
+            };
+            _updWatch.Start();
+
             controls.Children.Add(Chrome("min", delegate { WindowState = WindowState.Minimized; }));
             controls.Children.Add(Chrome("close", delegate { Hide(); }));
             Grid.SetColumn(controls, 3);
@@ -906,6 +935,8 @@ namespace Amc
         // ---- update state (see Updater.cs) ----
         TextBlock _updText;
         Border _updPill;
+        Border _navUpdate;
+        DispatcherTimer _updWatch;
         UpdateInfo _pending;
         string _updStateText = "";
         bool _updBusy;
@@ -1797,6 +1828,33 @@ namespace Amc
             if (_updText != null) _updText.Text = text;
         }
 
+        /// <summary>
+        /// Shows or hides the title-bar update button. It is deliberately driven by the same
+        /// <see cref="Updater.Pending"/> state as the About page, so a skipped version stays quiet.
+        /// </summary>
+        public void RefreshNavUpdate()
+        {
+            if (_navUpdate == null) return;
+            if (_pending == null) _pending = Updater.Pending;
+            UpdateInfo info = _pending;
+            bool show = info != null && info.Version.ToString() != _cfg.SkippedVersion;
+            _navUpdate.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            _navUpdate.ToolTip = show
+                ? Strings.F("upd.navTip", info.Version.ToString())
+                : null;
+        }
+
+        /// <summary>Called from the startup probe on the UI thread once a release is known.</summary>
+        public void ShowUpdateAvailable(UpdateInfo info)
+        {
+            if (info == null || info.Version.ToString() == _cfg.SkippedVersion) return;
+            _pending = info;
+            _updStateText = Strings.F("upd.found", info.Version.ToString(),
+                (info.Size / 1024).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            if (_updText != null) _updText.Text = _updStateText;
+            RefreshNavUpdate();
+        }
+
         /// <summary>One click: check, then download+install once a release is known.</summary>
         void UpdateButton()
         {
@@ -1822,6 +1880,7 @@ namespace Amc
                     _pending = info;
                     UpdateStatus(Strings.F("upd.found", info.Version.ToString(),
                         (info.Size / 1024).ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                    RefreshNavUpdate();
                     SetPage("about");
                 }));
             });
@@ -1887,6 +1946,7 @@ namespace Amc
                     _updStateText = Strings.F("upd.found", info.Version.ToString(),
                         (info.Size / 1024).ToString(System.Globalization.CultureInfo.InvariantCulture));
                     if (_updText != null) _updText.Text = _updStateText;
+                    RefreshNavUpdate();
                     LyricsService.Log("update available " + info.Version + " (" + info.AssetName + ")");
                 }));
             });
@@ -1909,6 +1969,7 @@ namespace Amc
 
             box.Children.Add(Section(Strings.T("sec.update")));
             if (_pending == null) _pending = Updater.Pending;
+            RefreshNavUpdate();
             if (_pending != null && string.IsNullOrEmpty(_updStateText))
             {
                 _updStateText = Strings.F("upd.found", _pending.Version.ToString(),
@@ -1926,6 +1987,7 @@ namespace Amc
                     _cfg.Save();
                     _pending = null;
                     _updStateText = Strings.F("upd.skipped", _cfg.SkippedVersion);
+                    RefreshNavUpdate();
                     SetPage("about");
                 }, false));
             }
