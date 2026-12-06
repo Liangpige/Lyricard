@@ -545,6 +545,12 @@ namespace Amc
             Both("preset.defaultName", "预设 {0}", "Preset {0}");
             Both("preset.empty", "还没有预设 —— 上面起个名字，点「保存当前」把现在这套外观存下来",
                  "No presets yet — type a name above, then hit “Save current”.");
+            Both("preset.table", "已保存的预设", "Saved presets");
+            Both("preset.tableHint", "点名称可以直接改名；改完点空白处或按回车保存。", "Click a name to rename it; click away or press Enter to save.");
+            Both("preset.col.name", "名称", "Name");
+            Both("preset.col.action", "操作", "Action");
+            Both("preset.apply", "套用", "Apply");
+            Both("preset.renameHint", "点击改名，最多 14 个字", "Click to rename, 14 characters max");
 
             Both("footer.live", "改动即时生效", "Changes apply instantly");
             Both("btn.done", "完成", "Done");

@@ -824,10 +824,94 @@ namespace Amc
             box.Children.Add(resetRow);
             box.Children.Add(Hint(Strings.T("preset.resetHint")));
 
-            var chips = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
-            if (_cfg.Presets.Count == 0) chips.Children.Add(Hint(Strings.T("preset.empty")));
-            else for (int i = 0; i < _cfg.Presets.Count; i++) chips.Children.Add(PresetChip(_cfg.Presets[i]));
-            box.Children.Add(chips);
+            box.Children.Add(Section(Strings.T("preset.table")));
+            box.Children.Add(Hint(Strings.T("preset.tableHint")));
+            box.Children.Add(PresetTableHeader());
+            if (_cfg.Presets.Count == 0)
+            {
+                box.Children.Add(Hint(Strings.T("preset.empty")));
+            }
+            else
+            {
+                for (int i = 0; i < _cfg.Presets.Count; i++)
+                    box.Children.Add(PresetTableRow(_cfg.Presets[i]));
+            }
+        }
+
+        /// <summary>Column headings for the preset table: name, apply, delete.</summary>
+        FrameworkElement PresetTableHeader()
+        {
+            var g = new Grid { Margin = new Thickness(10, 0, 10, 4) };
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
+            var a = Body(Strings.T("preset.col.name"), 10.5); a.Opacity = 0.5; Grid.SetColumn(a, 0); g.Children.Add(a);
+            var b = Body(Strings.T("preset.col.action"), 10.5); b.Opacity = 0.5; Grid.SetColumn(b, 1); g.Children.Add(b);
+            return g;
+        }
+
+        /// <summary>One preset as a table row; the name is editable in place.</summary>
+        FrameworkElement PresetTableRow(Config.LookPreset p)
+        {
+            var row = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(18, 255, 255, 255)),
+                CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(10, 6, 8, 6),
+                Margin = new Thickness(0, 0, 0, 5)
+            };
+            var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
+
+            var name = new TextBox
+            {
+                Text = p.Name,
+                MaxLength = 14,
+                FontSize = 13,
+                Foreground = new SolidColorBrush(TextMain),
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(0),
+                VerticalContentAlignment = VerticalAlignment.Center,
+                ToolTip = Strings.T("preset.renameHint")
+            };
+            name.LostFocus += delegate
+            {
+                string nm = (name.Text ?? "").Trim();
+                if (nm.Length == 0) nm = p.Name;
+                if (nm.Length > 14) nm = nm.Substring(0, 14);
+                if (nm == p.Name) return;
+                p.Name = nm;
+                _cfg.Save();
+            };
+            name.KeyDown += delegate(object s, KeyEventArgs e)
+            {
+                if (e.Key != Key.Enter) return;
+                _cfg.Save();
+                Keyboard.ClearFocus();
+                e.Handled = true;
+            };
+            Grid.SetColumn(name, 0); g.Children.Add(name);
+
+            var apply = Pill(Strings.T("preset.apply"), delegate { ApplyPreset(p); }, true);
+            apply.HorizontalAlignment = HorizontalAlignment.Right;
+            Grid.SetColumn(apply, 1); g.Children.Add(apply);
+
+            var del = Pill("×", delegate
+            {
+                _cfg.Presets.Remove(p);
+                _cfg.Save();
+                SetPage("look");
+            }, false);
+            del.HorizontalAlignment = HorizontalAlignment.Right;
+            del.Width = 40;
+            del.Margin = new Thickness(0);
+            Grid.SetColumn(del, 2); g.Children.Add(del);
+
+            row.Child = g;
+            return row;
         }
         // ------------------------------------------------------------------
         // The stop rail: ten fixed rows on the left of the appearance page.
