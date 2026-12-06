@@ -1784,7 +1784,14 @@ namespace Amc
         /// </summary>
         static byte[] GetBytes(string url, string referer, int timeoutSeconds)
         {
-            for (int attempt = 0; ; attempt++)
+            // Steam++ and similar game accelerators install themselves as the system proxy and
+            // only tunnel their own domains. music.163.com then hangs until the timeout while a
+            // direct connection answers in ~200 ms, so NetEase used to be dead for every song
+            // whenever an accelerator was running. Give NetEase one direct attempt after the
+            // proxied attempt fails; other sources keep the normal one-retry behaviour.
+            bool direct = IsNeteaseHost(url);
+            int retries = 0;
+            for (;;)
             {
                 try
                 {
@@ -1795,6 +1802,7 @@ namespace Amc
                     if (!string.IsNullOrEmpty(referer)) req.Referer = referer;
                     req.Timeout = timeoutSeconds * 1000;
                     req.ReadWriteTimeout = timeoutSeconds * 1000;
+                    if (direct) req.Proxy = null;
                     using (var resp = (HttpWebResponse)req.GetResponse())
                     using (var ms = new System.IO.MemoryStream())
                     {
@@ -1808,17 +1816,36 @@ namespace Amc
                     bool protocol = we != null && we.Status == WebExceptionStatus.ProtocolError;
                     // A 404/410 is an answer ("this source does not have it"), not a broken
                     // network. Only transport failures may suppress the negative cache.
-                    if (attempt == 0 && !protocol)
+                    if (protocol)
                     {
+                        Log("  http status " + ex.GetType().Name + " " + url);
+                        return null;
+                    }
+                    if (IsNeteaseHost(url) && direct)
+                    {
+                        direct = false;
+                        Log("  http netease proxy retry after " + ex.GetType().Name + " " + url);
+                        System.Threading.Thread.Sleep(100);
+                        continue;
+                    }
+                    if (retries == 0)
+                    {
+                        retries = 1;
                         Log("  http retry after " + ex.GetType().Name + " " + url);
                         System.Threading.Thread.Sleep(250);
                         continue;
                     }
-                    if (!protocol) _netFail = true;
-                    Log("  http " + (protocol ? "status" : "fail") + " " + ex.GetType().Name + " " + url);
+                    _netFail = true;
+                    Log("  http fail " + ex.GetType().Name + " " + url);
                     return null;
                 }
             }
+        }
+
+        static bool IsNeteaseHost(string url)
+        {
+            try { return new Uri(url).Host.EndsWith("music.163.com", StringComparison.OrdinalIgnoreCase); }
+            catch { return false; }
         }
 
         /// <summary>Kugou answers in GB18030, other sources in UTF-8: keep the reading that fits.</summary>
