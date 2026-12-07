@@ -64,6 +64,7 @@ namespace Amc
         RotateTransform _reactorCoverRotate;
         TranslateTransform _lyricShift;
         TranslateTransform _lyricPan;
+        Canvas _lyricCanvas;
         string _panKey;
         double _panTextW;
         double _panStartT = -1;
@@ -899,6 +900,7 @@ namespace Amc
             if (lay.TryFind(ModuleKind.Lyrics, out l) && _lyric != null)
             {
                 if (_hostLyric != null) { _hostLyric.Width = Math.Max(1.0, l.W); _hostLyric.Height = Math.Max(1.0, l.H); _hostLyric.ClipToBounds = true; }
+                if (_lyricCanvas != null) { _lyricCanvas.Width = Math.Max(1.0, l.W); _lyricCanvas.Height = Math.Max(1.0, l.H); }
                 _lyric.Width = _cfg.LyricScroll && !_cfg.LyricMulti ? double.NaN : Math.Max(1.0, l.W);
                 _lyric.TextTrimming = _cfg.LyricScroll && !_cfg.LyricMulti ? TextTrimming.None : TextTrimming.CharacterEllipsis;
                 _lyric.TextWrapping = TextWrapping.NoWrap;
@@ -1353,6 +1355,11 @@ namespace Amc
 
             // --- lyrics ---
             var lyricHost = new Grid { ClipToBounds = true };
+            // A Canvas measures its child with infinite width. A TextBlock inside a plain Grid
+            // gets measured at the box width, so it formats only the visible part and the tail
+            // simply does not exist even when the transform moves it into view.
+            var lyricCanvas = new Canvas { ClipToBounds = false };
+            _lyricCanvas = lyricCanvas;
             _hostLyric = lyricHost;
             _lyric = new TextBlock
             {
@@ -1377,7 +1384,8 @@ namespace Amc
             lyricGroup.Children.Add(_lyricShift);
             lyricGroup.Children.Add(_lyricPan);
             _lyric.RenderTransform = lyricGroup;
-            lyricHost.Children.Add(_lyric);
+            lyricCanvas.Children.Add(_lyric);
+            lyricHost.Children.Add(lyricCanvas);
             root.Children.Add(lyricHost);
 
             // --- progress ---
@@ -4047,8 +4055,7 @@ namespace Amc
             if (!_cfg.LyricScroll || _cfg.LyricMulti || _doc == null || _lineIdx < 0 || _lineIdx >= _doc.Lines.Count)
             {
                 _lyricPan.X = 0;
-                if (_hostLyric != null && !double.IsNaN(_lyric.Width)
-                    && Math.Abs(_lyric.Width - _hostLyric.Width) > 0.5)
+                if (_hostLyric != null && Math.Abs(_lyric.Width - _hostLyric.Width) > 0.5)
                     _lyric.Width = _hostLyric.Width;
                 if (_panLeftAlign) SetLyricAlign(false);
                 _panLeftAlign = false;
@@ -4089,7 +4096,7 @@ namespace Amc
             if (overflow <= 0.5)
             {
                 _lyricPan.X = 0;
-                if (!double.IsNaN(_lyric.Width)) _lyric.Width = double.NaN;
+                if (Math.Abs(_lyric.Width - boxW) > 0.5) _lyric.Width = boxW;
                 if (_panLeftAlign) SetLyricAlign(false);
                 _panLeftAlign = false;
                 return;
