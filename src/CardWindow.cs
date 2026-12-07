@@ -66,6 +66,7 @@ namespace Amc
         TranslateTransform _lyricPan;
         string _panKey;
         double _panTextW;
+        double _panStartT = -1;
         bool _panLeftAlign;
         TranslateTransform _reactorLyricShift;
         TranslateTransform _reactorBarShift;
@@ -3868,6 +3869,7 @@ namespace Amc
                 if (_lineChangeStreak == 5)
                     LyricsService.Log("line burst 5 changes within 1s at=" + t.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
                 _lineText = text;
+                _panStartT = t;
                 _lineShownIdx = idx;
                 _gateLines++;
                 _lineShownAt = DateTime.Now;
@@ -3937,6 +3939,7 @@ namespace Amc
                     if (_lyricPan != null) _lyricPan.X = 0;
                     _panLeftAlign = false;
                     _panKey = null;
+                    if (_panStartT < 0) _panStartT = _lastPos + _cfg.LyricOffset;
                 }
                 return;
             }
@@ -4114,13 +4117,18 @@ namespace Amc
                 SetLyricAlign(true);
                 _panLeftAlign = true;
             }
-            double start = line.Time;
+            // Start the pan when the line is actually shown, not at its LRC timestamp: a line
+            // can be picked up late after a pause/seek, and using the raw timestamp would make
+            // it jump in already panned (the beginning would never be visible).
+            double start = _panStartT >= 0 ? _panStartT : line.Time;
             double end = _lineIdx + 1 < _doc.Lines.Count ? _doc.Lines[_lineIdx + 1].Time : start + 6.0;
             if (end <= start + 0.2) end = start + 6.0;
             // Finish slightly before the next line swaps in, so the final position (last glyph
             // just inside the right edge) is actually shown instead of being skipped.
             double lead = Math.Min(0.20, (end - start) * 0.08);
-            double p = (t - start) / (end - start - lead);
+            double denom = end - start - lead;
+            if (denom < 0.2) denom = 0.2;
+            double p = (t - start) / denom;
             if (p < 0) p = 0; else if (p > 1) p = 1;
             p = p * p * (3.0 - 2.0 * p);
             _lyricPan.X = -overflow * p;
