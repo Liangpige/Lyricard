@@ -195,6 +195,10 @@ namespace Amc
         DateTime _lastTick = DateTime.Now;
         DateTime _lineShownAt = DateTime.Now;
         string _lineText = "";
+        // Which lyric line the card is currently showing. Two consecutive lines can have the
+        // same text (common in repeated choruses); comparing only the text made those lines
+        // look stuck, so the index is part of the change test too.
+        int _lineShownIdx = -1;
         string _lyricRendered = "";
         bool _lineFaded;
         DateTime _lineChangeAt = DateTime.MinValue;
@@ -2700,6 +2704,7 @@ namespace Amc
                 _doc = doc;
                 _lineIdx = -1;
                 _lineText = "";
+                _lineShownIdx = -1;
                 UpdateLyric();
                 LyricsService.Log("lyric picker chose " + ch.Source + " " + doc.Matched);
             };
@@ -3222,6 +3227,7 @@ namespace Amc
                     _pendingKey = "";
                     _lineIdx = -1;
                     _lineText = "";
+                    _lineShownIdx = -1;
                     _pos = 0;
                     // Lead with the player that is making the noise: that is the one the user has
                     // to fix, and the name fits where the song title normally goes.
@@ -3248,6 +3254,7 @@ namespace Amc
                     _pendingKey = "";
                     _lineIdx = -1;
                     _lineText = "";
+                    _lineShownIdx = -1;
                     _pos = 0;
                     _runTitle.Text = "Lyricard";
                     SetArtistText(Strings.T("app.version"));
@@ -3275,6 +3282,7 @@ namespace Amc
                         _pendingKey = "";
                         _lineIdx = -1;
                         _lineText = "";
+                        _lineShownIdx = -1;
                         _runTitle.Text = "Apple Music";
                         _runArtist.Text = "";
                         _lyric.Text = TxtWait;
@@ -3822,7 +3830,7 @@ namespace Amc
             if (idx < 0) text = TxtWait;
             else text = lines[idx].Text;
 
-            if (text != _lineText)
+            if (idx != _lineShownIdx || text != _lineText)
             {
                 LyricsService.Log("line idx=" + idx + " at=" + t.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " " + text);                if (AudioVoice.ProbeEnabled)
                 {
@@ -3846,6 +3854,7 @@ namespace Amc
                 if (_lineChangeStreak == 5)
                     LyricsService.Log("line burst 5 changes within 1s at=" + t.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
                 _lineText = text;
+                _lineShownIdx = idx;
                 _gateLines++;
                 _lineShownAt = DateTime.Now;
                 _lineFaded = false;
@@ -4455,6 +4464,7 @@ namespace Amc
                     else
                     {
                         _lineText = "";
+                        _lineShownIdx = -1;
                     }
                 }));
             });
