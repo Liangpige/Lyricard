@@ -900,7 +900,7 @@ namespace Amc
             {
                 if (_hostLyric != null) { _hostLyric.Width = Math.Max(1.0, l.W); _hostLyric.Height = Math.Max(1.0, l.H); _hostLyric.ClipToBounds = true; }
                 if (_lyricCanvas != null) { _lyricCanvas.Width = Math.Max(1.0, l.W); _lyricCanvas.Height = Math.Max(1.0, l.H); }
-                _lyric.Width = _cfg.LyricScroll && !_cfg.LyricMulti ? double.NaN : Math.Max(1.0, l.W);
+                _lyric.Width = Math.Max(1.0, l.W);
                 _lyric.TextTrimming = _cfg.LyricScroll && !_cfg.LyricMulti ? TextTrimming.None : TextTrimming.CharacterEllipsis;
                 _lyric.TextWrapping = TextWrapping.NoWrap;
             }
