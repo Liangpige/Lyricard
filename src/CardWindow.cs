@@ -68,7 +68,6 @@ namespace Amc
         string _panKey;
         double _panTextW;
         double _panStartT = -1;
-        bool _panLeftAlign;
         TranslateTransform _reactorLyricShift;
         TranslateTransform _reactorBarShift;
         ScaleTransform _reactorBarScale;
@@ -4057,8 +4056,6 @@ namespace Amc
                 _lyricPan.X = 0;
                 if (_hostLyric != null && Math.Abs(_lyric.Width - _hostLyric.Width) > 0.5)
                     _lyric.Width = _hostLyric.Width;
-                if (_panLeftAlign) SetLyricAlign(false);
-                _panLeftAlign = false;
                 return;
             }
             LyricLine line = _doc.Lines[_lineIdx];
@@ -4097,8 +4094,6 @@ namespace Amc
             {
                 _lyricPan.X = 0;
                 if (Math.Abs(_lyric.Width - boxW) > 0.5) _lyric.Width = boxW;
-                if (_panLeftAlign) SetLyricAlign(false);
-                _panLeftAlign = false;
                 return;
             }
             // A TextBlock that is only as wide as its box clips the rest of the line inside its
@@ -4107,7 +4102,6 @@ namespace Amc
             double needW = _panTextW + 1.0;
             if (double.IsNaN(_lyric.Width) || Math.Abs(_lyric.Width - needW) > 0.5)
                 _lyric.Width = needW;
-            if (!_panLeftAlign) { SetLyricAlign(true); _panLeftAlign = true; }
             double start = _panStartT >= 0 ? _panStartT : line.Time;
             double end = _lineIdx + 1 < _doc.Lines.Count ? _doc.Lines[_lineIdx + 1].Time : start + 6.0;
             if (end <= start + 0.2) end = start + 6.0;
@@ -4121,20 +4115,6 @@ namespace Amc
             p = p * p * (3.0 - 2.0 * p);
             _lyricPan.X = -overflow * p;
 
-        }
-
-        void SetLyricAlign(bool scrolled)
-        {
-            if (_lyric == null) return;
-            if (scrolled)
-            {
-                _lyric.TextAlignment = TextAlignment.Left;
-                _lyric.HorizontalAlignment = HorizontalAlignment.Left;
-                return;
-            }
-            TextAlignment ta = ModuleAlignment(ModuleKind.Lyrics);
-            _lyric.TextAlignment = ta;
-            _lyric.HorizontalAlignment = HostAlign(ta);
         }
 
         /// <summary>The little "new line" gesture: fade up and slide 6px from below. Used both by a
