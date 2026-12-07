@@ -496,6 +496,61 @@ namespace Amc
             FrameworkElement[] lyricAdapt = AdaptPairRows(Strings.T("lbl.adaptLight"), _cfg.LyricLight, delegate(string v) { _cfg.LyricLight = v; },
                 Strings.T("lbl.adaptDark"), _cfg.LyricDark, delegate(string v) { _cfg.LyricDark = v; });
             AdaptSection(box, _cfg.AdaptLyric, delegate(bool on) { _cfg.AdaptLyric = on; }, lyricAdapt, lyricColorRow);
+
+            // ---- multi-line lyrics (opt-in; grows the card and the board module) ----
+            box.Children.Add(Section(Strings.T("page.look.multilyric")));
+            FrameworkElement multiToggle = null;
+            var multiRows = new List<FrameworkElement>();
+            multiToggle = Row(Strings.T("lbl.multiLyric"), Toggle(_cfg.LyricMulti, delegate(bool v)
+            {
+                Border card = CardOf(multiToggle);
+                _cfg.LyricMulti = v;
+                _card.ApplyLook();
+                _cfg.Save();
+                List<FrameworkElement> units = new List<FrameworkElement>();
+                for (int i = 0; i < multiRows.Count; i++) units.Add(UnitOf(multiRows[i], multiToggle));
+                if (v)
+                {
+                    double from = card != null ? card.ActualHeight : -1;
+                    for (int i = 0; i < units.Count; i++) if (units[i] != null) units[i].Visibility = Visibility.Visible;
+                    if (card != null) card.UpdateLayout();
+                    AnimateCardGrow(card, from, 240);
+                }
+                else
+                {
+                    AnimateCardShrink(card, units, 220, delegate
+                    {
+                        for (int i = 0; i < units.Count; i++) if (units[i] != null) units[i].Visibility = Visibility.Collapsed;
+                        if (card != null)
+                        {
+                            card.BeginAnimation(FrameworkElement.HeightProperty, null);
+                            card.Height = double.NaN;
+                            card.ClipToBounds = false;
+                        }
+                    });
+                }
+            }));
+            box.Children.Add(multiToggle);
+            FrameworkElement rowsRow = Row(Strings.T("lbl.lyricRows"), Stepper(_cfg.LyricRows, 1, 5, 1, "0", delegate(double v)
+            {
+                _cfg.LyricRows = LyricWindow.ClampRows((int)Math.Round(v));
+                _cfg.LyricActiveRow = LyricWindow.ClampActive(_cfg.LyricActiveRow, _cfg.LyricRows);
+                _card.ApplyLook();
+                _cfg.Save();
+                RebuildAll();
+            }));
+            box.Children.Add(rowsRow); multiRows.Add(rowsRow);
+            FrameworkElement activeRow = Row(Strings.T("lbl.lyricActiveRow"), Stepper(_cfg.LyricActiveRow, 1, _cfg.LyricRows, 1, "0", delegate(double v)
+            {
+                _cfg.LyricActiveRow = LyricWindow.ClampActive((int)Math.Round(v), LyricWindow.ClampRows(_cfg.LyricRows));
+                _card.ApplyLook();
+                _cfg.Save();
+            }));
+            box.Children.Add(activeRow); multiRows.Add(activeRow);
+            FrameworkElement multiHint = Hint(Strings.T("multi.hint"));
+            box.Children.Add(multiHint); multiRows.Add(multiHint);
+            if (!_cfg.LyricMulti)
+                for (int i = 0; i < multiRows.Count; i++) multiRows[i].Visibility = Visibility.Collapsed;
         }
 
         int BarStyleIndex()

@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // LayoutEngine.cs
 //
 // Turns a CardConfig into concrete rectangles. No WPF types, no window, no
@@ -63,6 +63,9 @@ namespace Amc
         /// 15.5 -> 19.7 and 15 -> 19.1, exactly what the running card logs today.
         /// </summary>
         public double LineFactor = 1.271;
+
+        /// <summary>Lyric lines to reserve; 1 keeps the classic single-line layout.</summary>
+        public int LyricRows = 1;
     }
 
     /// <summary>One module's box, in card logical units.</summary>
@@ -145,6 +148,7 @@ namespace Amc
             r.ControlsGap = m.ControlsGap * s;
             r.ControlsH = m.ControlsH * s;
             r.LineFactor = m.LineFactor;
+            r.LyricRows = m.LyricRows;
             return r;
         }
 
@@ -236,6 +240,38 @@ namespace Amc
                     titleH = h;
                 }
                 cursor = y + h;
+            }
+
+            // Multi-line lyrics occupy N line boxes. Templates keep explicit Y for the
+            // progress bar and transport row, so push everything below the lyric box down
+            // by the extra height; otherwise the taller lyrics would overlap them.
+            if (m.LyricRows > 1 && result.Rects.Count > 0)
+            {
+                double lyricY = 0, lyricExtra = 0;
+                bool haveLyric = false;
+                for (int i = 0; i < result.Rects.Count; i++)
+                {
+                    if (result.Rects[i].Kind != ModuleKind.Lyrics) continue;
+                    ModuleConfig lc = cfg.Find(ModuleKind.Lyrics);
+                    double font = (lc != null && lc.FontSize > 0) ? lc.FontSize : m.LyricFont;
+                    lyricY = result.Rects[i].Y;
+                    lyricExtra = result.Rects[i].H - LineH(font, m);
+                    haveLyric = true;
+                    break;
+                }
+                if (haveLyric && lyricExtra > 0)
+                {
+                    for (int i = 0; i < result.Rects.Count; i++)
+                    {
+                        ModuleRect mr = result.Rects[i];
+                        if (mr.Kind == ModuleKind.Lyrics || mr.Kind == ModuleKind.Cover) continue;
+                        if (mr.Y >= lyricY)
+                        {
+                            mr.Y += lyricExtra;
+                            result.Rects[i] = mr;
+                        }
+                    }
+                }
             }
 
             // ---- union, then normalise to (0,0) ----------------------------------
@@ -342,6 +378,12 @@ namespace Amc
                 case ModuleKind.Title: return LineH(mc.FontSize > 0 ? mc.FontSize : m.TitleFont, m);
                 case ModuleKind.Artist: return LineH(mc.FontSize > 0 ? mc.FontSize : m.ArtistFont, m);
                 case ModuleKind.Album: return LineH(mc.FontSize > 0 ? mc.FontSize : m.AlbumFont, m);
+                case ModuleKind.Lyrics:
+                    {
+                        double lyricLine = LineH(mc.FontSize > 0 ? mc.FontSize : m.LyricFont, m);
+                        int rows = m.LyricRows < 1 ? 1 : m.LyricRows;
+                        return lyricLine * rows;
+                    }
                 default: return LineH(mc.FontSize > 0 ? mc.FontSize : m.LyricFont, m);
             }
         }

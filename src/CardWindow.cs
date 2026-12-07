@@ -504,6 +504,7 @@ namespace Amc
             m.TitleFont = _baseTitleSize * _cfg.TitleScale;
             m.ArtistFont = _baseArtistSize * _cfg.ArtistScale;
             m.LyricFont = _baseLyricSize * _cfg.LyricScale;
+            m.LyricRows = _cfg.LyricMulti ? LyricWindow.ClampRows(_cfg.LyricRows) : 1;
             // The text column must NOT follow BarScale. It used to, so shortening the progress bar
             // also pulled the auto-placed cover (and the card's width) leftwards, which looked like
             // the cover moving on its own. Bar length is the Progress module's width and nothing else.
@@ -1148,6 +1149,16 @@ namespace Amc
             _runTitle.FontSize = ts;
             _runArtist.FontSize = asz;
             _lyric.FontSize = ls;
+            if (_cfg.LyricMulti)
+            {
+                _lyric.LineHeight = ls * 1.271;
+                _lyric.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            }
+            else
+            {
+                _lyric.LineHeight = double.NaN;
+                _lyric.LineStackingStrategy = LineStackingStrategy.MaxHeight;
+            }
             // Weight is a look choice like size: applied here so the sliders and presets both land.
             _runTitle.FontWeight = WeightOf(_cfg.TitleWeight);
             _runArtist.FontWeight = WeightOf(_cfg.ArtistWeight);
@@ -3833,7 +3844,7 @@ namespace Amc
                 _gateLines++;
                 _lineShownAt = DateTime.Now;
                 _lineFaded = false;
-                _lyric.Text = CapChars(text, ModuleKind.Lyrics);
+                _lyric.Text = MultiLineText(idx, text);
                 HopLyric();
             }
             // A line that outstays its welcome (long instrumental, missing next timestamp) dims, so
@@ -3846,14 +3857,38 @@ namespace Amc
             }
         }
 
+        string MultiLineText(int idx, string activeText)
+        {
+            if (!_cfg.LyricMulti || _doc == null) return CapChars(activeText, ModuleKind.Lyrics);
+            int rows = LyricWindow.ClampRows(_cfg.LyricRows);
+            int activeRow = LyricWindow.ClampActive(_cfg.LyricActiveRow, rows);
+            if (idx < 0)
+            {
+                string[] waitWindow = new string[rows];
+                for (int i = 0; i < rows; i++) waitWindow[i] = "";
+                waitWindow[activeRow - 1] = CapChars(activeText, ModuleKind.Lyrics);
+                return LyricWindow.Join(waitWindow);
+            }
+            string[] raw = new string[_doc.Lines.Count];
+            for (int i = 0; i < _doc.Lines.Count; i++)
+                raw[i] = CapChars(_doc.Lines[i].Text, ModuleKind.Lyrics);
+            return LyricWindow.Join(LyricWindow.Window(raw, idx, rows, activeRow));
+        }
+
         /// <summary>The little "new line" gesture: fade up and slide 6px from below. Used both by a
         /// real line change and by a manual offset nudge, so the two feel like the same event.</summary>
         void HopLyric()
         {
+            double from = 6.0;
+            if (_cfg.LyricMulti)
+            {
+                from = Math.Max(8.0, LyricWindow.LineHeight(_lyric.FontSize, 1.271) * 0.65);
+                _lyric.Opacity = 0.35;
+            }
             Animate(_lyric, 1.0, 260);
             TranslateTransform tt = _lyricShift;
             if (tt == null) return;
-            var slide = new DoubleAnimation(6, 0, TimeSpan.FromMilliseconds(300));
+            var slide = new DoubleAnimation(from, 0, TimeSpan.FromMilliseconds(300));
             slide.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
             tt.BeginAnimation(TranslateTransform.YProperty, slide);
         }

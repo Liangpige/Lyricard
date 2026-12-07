@@ -66,6 +66,12 @@ namespace Amc
             Both("lbl.alignTitle", "歌名对齐", "Title align");
             Both("lbl.alignArtist", "艺人对齐", "Artist align");
             Both("lbl.alignLyrics", "歌词对齐", "Lyrics align");
+            Both("page.look.multilyric", "多行歌词", "Multi-line lyrics");
+            Both("lbl.multiLyric", "启用多行歌词", "Enable multi-line lyrics");
+            Both("lbl.lyricRows", "歌词显示行数", "Lyric lines");
+            Both("lbl.lyricActiveRow", "在唱歌词显示在第几行", "Active line row");
+            Both("multi.hint", "多行时歌词模块会自动变高，画板里的模块同步；开头/结尾用空行占位，在唱歌词不会上下跳。",
+                "Multi-line grows the lyric module and the board with it; blank rows pad the start and end so the active line never jumps.");
             Both("align.left", "居左", "Left");
             Both("align.center", "居中", "Center");
             Both("align.right", "右", "Right");
