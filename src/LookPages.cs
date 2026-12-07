@@ -596,6 +596,20 @@ namespace Amc
             box.Children.Add(multiHint); multiRows.Add(multiHint);
             if (!_cfg.LyricMulti)
                 for (int i = 0; i < multiRows.Count; i++) multiRows[i].Visibility = Visibility.Collapsed;
+            else
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    // TwoColumn() reparents rows after this builder returns; make sure a stale
+                    // collapse animation cannot leave the active-row / styling rows hidden.
+                    for (int i = 0; i < multiRows.Count; i++)
+                    {
+                        FrameworkElement r = multiRows[i];
+                        if (r == null) continue;
+                        r.Visibility = Visibility.Visible;
+                        FrameworkElement p = VisualTreeHelper.GetParent(r) as FrameworkElement;
+                        if (p != null) p.Visibility = Visibility.Visible;
+                    }
+                }));
         }
 
         int BarStyleIndex()
