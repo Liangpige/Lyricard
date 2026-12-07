@@ -65,6 +65,12 @@ namespace Amc
             return sb.ToString();
         }
 
+        public static double RowHeight(double font, double gap, double activeScale)
+        {
+            double scale = activeScale < 1.0 ? 1.0 : activeScale;
+            return LineHeight(font, 1.271) * scale + (gap < 0 ? 0 : gap);
+        }
+
         /// <summary>One line's height, matching LayoutEngine.LineH.</summary>
         public static double LineHeight(double font, double lineFactor)
         {

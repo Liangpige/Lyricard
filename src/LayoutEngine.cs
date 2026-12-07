@@ -66,6 +66,7 @@ namespace Amc
 
         /// <summary>Lyric lines to reserve; 1 keeps the classic single-line layout.</summary>
         public int LyricRows = 1;
+        public double LyricRowH = 0;
     }
 
     /// <summary>One module's box, in card logical units.</summary>
@@ -149,6 +150,7 @@ namespace Amc
             r.ControlsH = m.ControlsH * s;
             r.LineFactor = m.LineFactor;
             r.LyricRows = m.LyricRows;
+            r.LyricRowH = m.LyricRowH;
             return r;
         }
 
@@ -382,7 +384,8 @@ namespace Amc
                     {
                         double lyricLine = LineH(mc.FontSize > 0 ? mc.FontSize : m.LyricFont, m);
                         int rows = m.LyricRows < 1 ? 1 : m.LyricRows;
-                        return lyricLine * rows;
+                        double rowH = m.LyricRowH > 0 ? m.LyricRowH : lyricLine;
+                        return rowH * rows;
                     }
                 default: return LineH(mc.FontSize > 0 ? mc.FontSize : m.LyricFont, m);
             }

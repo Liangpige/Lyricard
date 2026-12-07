@@ -191,6 +191,10 @@ namespace Amc
         public bool LyricMulti = false;
         public int LyricRows = LyricWindow.DefaultRows;
         public int LyricActiveRow = LyricWindow.DefaultActiveRow;
+        public string LyricInactiveColor = "";
+        public double LyricInactiveOpacity = 0.45;
+        public double LyricActiveScale = 1.15;
+        public double LyricLineGap = 4;
         // Font weight per text module: 300 light, 400 regular, 500 medium, 600 semibold, 700 bold.
         public int TitleWeight = 600;
         public int ArtistWeight = 400;
@@ -362,6 +366,10 @@ namespace Amc
             LyricMulti = false;
             LyricRows = LyricWindow.DefaultRows;
             LyricActiveRow = LyricWindow.DefaultActiveRow;
+            LyricInactiveColor = "";
+            LyricInactiveOpacity = 0.45;
+            LyricActiveScale = 1.15;
+            LyricLineGap = 4;
             TitleWeight = 600;
             ArtistWeight = 400;
             LyricWeight = 400;
@@ -755,6 +763,10 @@ namespace Amc
                         case "LyricMulti": LyricMulti = v == "True" || v == "true" || v == "1"; break;
                         case "LyricRows": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) LyricRows = n; break;
                         case "LyricActiveRow": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) LyricActiveRow = n; break;
+                        case "LyricInactiveColor": LyricInactiveColor = v; break;
+                        case "LyricInactiveOpacity": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) LyricInactiveOpacity = d; break;
+                        case "LyricActiveScale": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) LyricActiveScale = d; break;
+                        case "LyricLineGap": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) LyricLineGap = d; break;
                         case "TitleColor": TitleColor = v; break;
                         case "ArtistColor": ArtistColor = v; break;
                         case "LyricColor": LyricColor = v; break;
@@ -877,6 +889,10 @@ namespace Amc
             l.Add("LyricMulti=" + (LyricMulti ? "True" : "False"));
             l.Add("LyricRows=" + LyricRows.ToString(CultureInfo.InvariantCulture));
             l.Add("LyricActiveRow=" + LyricActiveRow.ToString(CultureInfo.InvariantCulture));
+            l.Add("LyricInactiveColor=" + LyricInactiveColor);
+            l.Add("LyricInactiveOpacity=" + LyricInactiveOpacity.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("LyricActiveScale=" + LyricActiveScale.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("LyricLineGap=" + LyricLineGap.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("TitleWeight=" + TitleWeight.ToString(CultureInfo.InvariantCulture));
             l.Add("ArtistWeight=" + ArtistWeight.ToString(CultureInfo.InvariantCulture));
             l.Add("LyricWeight=" + LyricWeight.ToString(CultureInfo.InvariantCulture));
@@ -1249,6 +1265,9 @@ namespace Amc
             LyricScale = Clamp(LyricScale, 0.60, 1.60);
             LyricRows = LyricWindow.ClampRows(LyricRows);
             LyricActiveRow = LyricWindow.ClampActive(LyricActiveRow, LyricRows);
+            LyricInactiveOpacity = Clamp(LyricInactiveOpacity, 0.1, 1.0);
+            LyricActiveScale = Clamp(LyricActiveScale, 1.0, 2.0);
+            LyricLineGap = Clamp(LyricLineGap, 0, 24);
             TitleWeight = ClampWeight(TitleWeight);
             ArtistWeight = ClampWeight(ArtistWeight);
             LyricWeight = ClampWeight(LyricWeight);
@@ -1393,6 +1412,10 @@ namespace Amc
                 sb.AppendLine("LyricMulti=" + (LyricMulti ? "True" : "False"));
                 sb.AppendLine("LyricRows=" + LyricRows.ToString(CultureInfo.InvariantCulture));
                 sb.AppendLine("LyricActiveRow=" + LyricActiveRow.ToString(CultureInfo.InvariantCulture));
+                sb.AppendLine("LyricInactiveColor=" + LyricInactiveColor);
+                sb.AppendLine("LyricInactiveOpacity=" + LyricInactiveOpacity.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("LyricActiveScale=" + LyricActiveScale.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("LyricLineGap=" + LyricLineGap.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("TitleWeight=" + TitleWeight.ToString(CultureInfo.InvariantCulture));
                 sb.AppendLine("ArtistWeight=" + ArtistWeight.ToString(CultureInfo.InvariantCulture));
                 sb.AppendLine("LyricWeight=" + LyricWeight.ToString(CultureInfo.InvariantCulture));

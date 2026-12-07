@@ -195,6 +195,7 @@ namespace Amc
         DateTime _lastTick = DateTime.Now;
         DateTime _lineShownAt = DateTime.Now;
         string _lineText = "";
+        string _lyricRendered = "";
         bool _lineFaded;
         DateTime _lineChangeAt = DateTime.MinValue;
         int _lineChangeStreak;
@@ -505,6 +506,9 @@ namespace Amc
             m.ArtistFont = _baseArtistSize * _cfg.ArtistScale;
             m.LyricFont = _baseLyricSize * _cfg.LyricScale;
             m.LyricRows = _cfg.LyricMulti ? LyricWindow.ClampRows(_cfg.LyricRows) : 1;
+            m.LyricRowH = _cfg.LyricMulti
+                ? LyricWindow.RowHeight(m.LyricFont, _cfg.LyricLineGap, _cfg.LyricActiveScale)
+                : 0;
             // The text column must NOT follow BarScale. It used to, so shortening the progress bar
             // also pulled the auto-placed cover (and the card's width) leftwards, which looked like
             // the cover moving on its own. Bar length is the Progress module's width and nothing else.
@@ -963,7 +967,7 @@ namespace Amc
             var sc = new CardScene();
             sc.Title = _runTitle == null ? "" : _runTitle.Text;
             sc.Artist = _runArtist == null ? "" : _runArtist.Text.Trim();
-            sc.Lyric = _lyric == null ? "" : _lyric.Text;
+            sc.Lyric = _lyric == null ? "" : _lyricRendered;
             sc.Progress01 = _durShown > 1 ? _pos / _durShown : 0;
             sc.Playing = _playingShown;
             sc.Artwork = _artEllipse == null ? null : _artEllipse.Fill;
@@ -1151,7 +1155,7 @@ namespace Amc
             _lyric.FontSize = ls;
             if (_cfg.LyricMulti)
             {
-                _lyric.LineHeight = ls * 1.271;
+                _lyric.LineHeight = LyricWindow.RowHeight(ls, _cfg.LyricLineGap, _cfg.LyricActiveScale);
                 _lyric.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
             }
             else
@@ -1190,6 +1194,7 @@ namespace Amc
             if (_artist != null) _artist.Foreground = artistBrush;
             _lyric.Foreground = TextBrush(_cfg.AdaptLyric, _cfg.LyricLight, _cfg.LyricDark, _cfg.LyricColor, White(0.95).Color,
                 _cfg.LyricGradient, _cfg.LyricGradientColor, _cfg.LyricGradientAngle);
+            RefreshLyricText();
 
             double thick = _cfg.BarThickness;
             _barTrack.Height = thick;
@@ -3844,7 +3849,7 @@ namespace Amc
                 _gateLines++;
                 _lineShownAt = DateTime.Now;
                 _lineFaded = false;
-                _lyric.Text = MultiLineText(idx, text);
+                SetLyricContent(idx, text);
                 HopLyric();
             }
             // A line that outstays its welcome (long instrumental, missing next timestamp) dims, so
@@ -3857,22 +3862,89 @@ namespace Amc
             }
         }
 
-        string MultiLineText(int idx, string activeText)
+        void RefreshLyricText()
         {
-            if (!_cfg.LyricMulti || _doc == null) return CapChars(activeText, ModuleKind.Lyrics);
+            if (_lyric == null) return;
+            if (_cfg.LyricMulti)
+            {
+                SetLyricContent(_lineIdx, string.IsNullOrEmpty(_lineText) ? TxtWait : _lineText);
+                return;
+            }
+            _lyric.Inlines.Clear();
+            _lyric.Text = _lineText == null ? "" : _lineText;
+            _lyricRendered = _lyric.Text;
+        }
+
+        /// <summary>Fill the lyric block with one line per row. Each row is a Run so the active
+        /// line can be larger and the others can be dimmed/coloured independently; the fixed
+        /// LineHeight keeps the active row from nudging its neighbours.</summary>
+        void SetLyricContent(int idx, string activeText)
+        {
+            if (_lyric == null) return;
+            if (!_cfg.LyricMulti || _doc == null)
+            {
+                _lyric.Inlines.Clear();
+                _lyric.Text = CapChars(activeText, ModuleKind.Lyrics);
+                _lyricRendered = _lyric.Text;
+                return;
+            }
             int rows = LyricWindow.ClampRows(_cfg.LyricRows);
             int activeRow = LyricWindow.ClampActive(_cfg.LyricActiveRow, rows);
+            string[] window;
             if (idx < 0)
             {
-                string[] waitWindow = new string[rows];
-                for (int i = 0; i < rows; i++) waitWindow[i] = "";
-                waitWindow[activeRow - 1] = CapChars(activeText, ModuleKind.Lyrics);
-                return LyricWindow.Join(waitWindow);
+                window = new string[rows];
+                for (int i = 0; i < rows; i++) window[i] = "";
+                window[activeRow - 1] = CapChars(activeText, ModuleKind.Lyrics);
             }
-            string[] raw = new string[_doc.Lines.Count];
-            for (int i = 0; i < _doc.Lines.Count; i++)
-                raw[i] = CapChars(_doc.Lines[i].Text, ModuleKind.Lyrics);
-            return LyricWindow.Join(LyricWindow.Window(raw, idx, rows, activeRow));
+            else
+            {
+                string[] raw = new string[_doc.Lines.Count];
+                for (int i = 0; i < _doc.Lines.Count; i++)
+                    raw[i] = CapChars(_doc.Lines[i].Text, ModuleKind.Lyrics);
+                window = LyricWindow.Window(raw, idx, rows, activeRow);
+            }
+            _lyricRendered = LyricWindow.Join(window);
+
+            double baseSize = _lyric.FontSize;
+            double scale = _cfg.LyricActiveScale < 1.0 ? 1.0 : (_cfg.LyricActiveScale > 2.0 ? 2.0 : _cfg.LyricActiveScale);
+            double rowH = LyricWindow.RowHeight(baseSize, _cfg.LyricLineGap, scale);
+            _lyric.LineHeight = rowH;
+            _lyric.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            _lyric.Inlines.Clear();
+
+            Brush active = _lyric.Foreground;
+            Color? custom = TryHex(_cfg.LyricInactiveColor);
+            double dim = _cfg.LyricInactiveOpacity < 0.1 ? 0.1 : (_cfg.LyricInactiveOpacity > 1.0 ? 1.0 : _cfg.LyricInactiveOpacity);
+            for (int i = 0; i < rows; i++)
+            {
+                if (i > 0) _lyric.Inlines.Add(new LineBreak());
+                var run = new Run(window[i]);
+                if (i == activeRow - 1)
+                {
+                    run.FontSize = baseSize * scale;
+                    run.Foreground = active;
+                }
+                else
+                {
+                    run.FontSize = baseSize;
+                    Brush brush;
+                    if (custom.HasValue)
+                    {
+                        var solid = new SolidColorBrush(custom.Value);
+                        solid.Opacity = dim;
+                        brush = solid;
+                    }
+                    else
+                    {
+                        Brush copy = active.Clone();
+                        copy.Opacity = dim;
+                        brush = copy;
+                    }
+                    run.Foreground = brush;
+                }
+                _lyric.Inlines.Add(run);
+            }
         }
 
         /// <summary>The little "new line" gesture: fade up and slide 6px from below. Used both by a
@@ -3882,7 +3954,7 @@ namespace Amc
             double from = 6.0;
             if (_cfg.LyricMulti)
             {
-                from = Math.Max(8.0, LyricWindow.LineHeight(_lyric.FontSize, 1.271) * 0.65);
+                from = Math.Max(8.0, LyricWindow.RowHeight(_lyric.FontSize, _cfg.LyricLineGap, _cfg.LyricActiveScale) * 0.65);
                 _lyric.Opacity = 0.35;
             }
             Animate(_lyric, 1.0, 260);

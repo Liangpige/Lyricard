@@ -547,6 +547,36 @@ namespace Amc
                 _cfg.Save();
             }));
             box.Children.Add(activeRow); multiRows.Add(activeRow);
+            FrameworkElement inactiveColor = Row(Strings.T("lbl.lyricInactiveColor"), ColorRow("", _cfg.LyricInactiveColor, delegate(string v)
+            {
+                _cfg.LyricInactiveColor = v;
+                _card.ApplyLook();
+                _cfg.Save();
+            }));
+            box.Children.Add(inactiveColor); multiRows.Add(inactiveColor);
+            FrameworkElement inactiveOpacity = Row(Strings.T("lbl.lyricInactiveOpacity"), Stepper(_cfg.LyricInactiveOpacity, 0.1, 1.0, 0.05, "0.00", delegate(double v)
+            {
+                _cfg.LyricInactiveOpacity = v;
+                _card.ApplyLook();
+                _cfg.Save();
+            }));
+            box.Children.Add(inactiveOpacity); multiRows.Add(inactiveOpacity);
+            FrameworkElement activeScale = Row(Strings.T("lbl.lyricActiveScale"), Stepper(_cfg.LyricActiveScale, 1.0, 2.0, 0.05, "0.00", delegate(double v)
+            {
+                _cfg.LyricActiveScale = v;
+                _card.ApplyLook();
+                _cfg.Save();
+                RebuildAll();
+            }));
+            box.Children.Add(activeScale); multiRows.Add(activeScale);
+            FrameworkElement lineGap = Row(Strings.T("lbl.lyricLineGap"), Stepper(_cfg.LyricLineGap, 0, 24, 1, "0", delegate(double v)
+            {
+                _cfg.LyricLineGap = v;
+                _card.ApplyLook();
+                _cfg.Save();
+                RebuildAll();
+            }));
+            box.Children.Add(lineGap); multiRows.Add(lineGap);
             FrameworkElement multiHint = Hint(Strings.T("multi.hint"));
             box.Children.Add(multiHint); multiRows.Add(multiHint);
             if (!_cfg.LyricMulti)
