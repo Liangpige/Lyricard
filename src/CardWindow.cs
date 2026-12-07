@@ -4044,6 +4044,9 @@ namespace Amc
             if (!_cfg.LyricScroll || _cfg.LyricMulti || _doc == null || _lineIdx < 0 || _lineIdx >= _doc.Lines.Count)
             {
                 _lyricPan.X = 0;
+                if (_hostLyric != null && !double.IsNaN(_lyric.Width)
+                    && Math.Abs(_lyric.Width - _hostLyric.Width) > 0.5)
+                    _lyric.Width = _hostLyric.Width;
                 if (_panLeftAlign) SetLyricAlign(false);
                 _panLeftAlign = false;
                 return;
@@ -4080,10 +4083,17 @@ namespace Amc
             if (overflow <= 0.5)
             {
                 _lyricPan.X = 0;
+                if (!double.IsNaN(_lyric.Width)) _lyric.Width = double.NaN;
                 if (_panLeftAlign) SetLyricAlign(false);
                 _panLeftAlign = false;
                 return;
             }
+            // A TextBlock that is only as wide as its box clips the rest of the line inside its
+            // own layout, so translating it can never reveal the tail. Give it the measured line
+            // width; the host still clips the visible window.
+            double needW = _panTextW + 1.0;
+            if (double.IsNaN(_lyric.Width) || Math.Abs(_lyric.Width - needW) > 0.5)
+                _lyric.Width = needW;
             if (!_panLeftAlign) { SetLyricAlign(true); _panLeftAlign = true; }
             double start = line.Time;
             double end = _lineIdx + 1 < _doc.Lines.Count ? _doc.Lines[_lineIdx + 1].Time : start + 6.0;
