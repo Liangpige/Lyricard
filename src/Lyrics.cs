@@ -21,6 +21,16 @@ namespace Amc
     {
         public double Time;
         public string Text = "";
+        /// <summary>Per-character/phrase timing from AMLL TTML; empty for plain LRC.</summary>
+        public List<LyricWord> Words;
+    }
+
+    /// <summary>One timed span inside a lyric line (a character or a short phrase).</summary>
+    public class LyricWord
+    {
+        public double Start;
+        public double End;
+        public string Text = "";
     }
 
     public class LyricDoc

@@ -10,8 +10,8 @@ namespace Amc
     /// <summary>
     /// TTML lyric source backed by the public AMLL database (CC0 data). A file is looked up by
     /// the song id that the search step already gives us (NetEase numeric id, QQ songmid), so no extra lookup is needed.
-    /// Only line timing is kept: the card draws one line at a time and the existing offset knob
-    /// stays the only timing control, so per-word timing would add cost without changing a pixel.
+    /// Line timing plus word/character spans are kept; the card uses the spans for karaoke
+    /// highlighting while the existing offset knob remains the only timing control.
     /// Downloads are cached under data\ttml; a second play never touches the network.
     /// </summary>
     static class TtmlSource
@@ -103,8 +103,11 @@ namespace Amc
             LyricDoc doc = Parse(xml);
             if (doc == null) return null;
             doc.Source = cached ? "ttml-cache" : "ttml";
+            int wordLines = 0;
+            for (int i = 0; i < doc.Lines.Count; i++) if (doc.Lines[i].Words != null) wordLines++;
             LyricsService.Log("  ttml " + (cached ? "cache" : "net") + " id=" + id +
-                              " lines=" + doc.Lines.Count.ToString(CultureInfo.InvariantCulture));
+                              " lines=" + doc.Lines.Count.ToString(CultureInfo.InvariantCulture) +
+                              " wordlines=" + wordLines.ToString(CultureInfo.InvariantCulture));
             return doc;
         }
 
@@ -164,7 +167,7 @@ namespace Amc
         static LyricDoc Parse(string xml)
         {
             XDocument x;
-            try { x = XDocument.Parse(xml); }
+            try { x = XDocument.Parse(xml, LoadOptions.PreserveWhitespace); }
             catch { return null; }
             if (x.Root == null) return null;
 
@@ -176,13 +179,19 @@ namespace Amc
                 if (begin == null) continue;
                 double t = ParseTime(begin.Value);
                 if (t < 0) continue;
+
+                var tokens = new List<LyricWord>();
                 var text = new StringBuilder();
-                AppendText(el, text);
-                string line = text.ToString().Trim();
+                AppendTimed(el, text, tokens);
+                string raw = text.ToString();
+                string line = raw.Trim();
                 if (line.Length == 0) continue;
+
+                List<LyricWord> words = BuildWords(raw, tokens);
                 var one = new LyricLine();
                 one.Time = t;
                 one.Text = line;
+                one.Words = words;
                 lines.Add(one);
             }
             if (lines.Count < 3) return null;
@@ -191,6 +200,114 @@ namespace Amc
             var doc = new LyricDoc();
             doc.Lines = lines;
             return doc;
+        }
+
+        /// <summary>Walks the p element in document order. Timed spans become word tokens; text
+        /// nodes (notably the spaces between English words) become untimed tokens so the visible
+        /// line can be rebuilt without losing separators.</summary>
+        static void AppendTimed(XElement el, StringBuilder sb, List<LyricWord> tokens)
+        {
+            foreach (XNode node in el.Nodes())
+            {
+                var child = node as XElement;
+                if (child == null)
+                {
+                    string t = node.ToString();
+                    // Pretty-printed XML adds newline/indent text nodes between spans. Real
+                    // separators (the spaces in an English line) are compact and must survive.
+                    if (t.IndexOf('\n') >= 0 || t.IndexOf('\r') >= 0) t = "";
+                    else if (t.Trim().Length == 0) t = " ";
+                    sb.Append(t);
+                    if (t.Length > 0) tokens.Add(new LyricWord { Start = -1, Text = t });
+                    continue;
+                }
+                string role = Role(child);
+                if (role != null && role.StartsWith("x-", StringComparison.OrdinalIgnoreCase)) continue;
+                if (string.Equals(child.Name.LocalName, "br", StringComparison.Ordinal))
+                {
+                    sb.Append(' ');
+                    tokens.Add(new LyricWord { Start = -1, Text = " " });
+                    continue;
+                }
+                XAttribute begin = child.Attribute("begin");
+                if (begin != null && string.Equals(child.Name.LocalName, "span", StringComparison.Ordinal))
+                {
+                    double st = ParseTime(begin.Value);
+                    if (st < 0) continue;
+                    double en = st + 0.4;
+                    XAttribute end = child.Attribute("end");
+                    if (end != null)
+                    {
+                        double v = ParseTime(end.Value);
+                        if (v > st) en = v;
+                    }
+                    var txt = new StringBuilder();
+                    AppendText(child, txt);
+                    string body = txt.ToString();
+                    if (body.Length == 0) continue;
+                    sb.Append(body);
+                    tokens.Add(new LyricWord { Start = st, End = en, Text = body });
+                }
+                else
+                {
+                    // A timed container without its own begin, or an unknown wrapper: keep walking.
+                    AppendTimed(child, sb, tokens);
+                }
+            }
+        }
+
+        /// <summary>Turns raw tokens into words whose concatenated text is exactly the visible
+        /// line. Untimed text is attached to its nearest word; fewer than two words is not worth
+        /// karaoke mode, so the caller keeps the plain line.</summary>
+        static List<LyricWord> BuildWords(string raw, List<LyricWord> tokens)
+        {
+            string line = raw.Trim();
+            if (line.Length == 0) return null;
+            int lead = 0;
+            while (lead < raw.Length && char.IsWhiteSpace(raw[lead])) lead++;
+            int tail = raw.Length;
+            while (tail > lead && char.IsWhiteSpace(raw[tail - 1])) tail--;
+
+            // Trim the same span of whitespace from the token list so the join still equals line.
+            int cut = 0;
+            var kept = new List<LyricWord>();
+            foreach (LyricWord tok in tokens)
+            {
+                string t = tok.Text;
+                int tokenStart = cut;
+                int tokenEnd = cut + t.Length;
+                cut = tokenEnd;
+                int a = Math.Max(tokenStart, lead);
+                int b = Math.Min(tokenEnd, tail);
+                if (b <= a) continue;
+                var copy = new LyricWord { Start = tok.Start, End = tok.End, Text = t.Substring(a - tokenStart, b - a) };
+                if (copy.Text.Length > 0) kept.Add(copy);
+            }
+
+            var words = new List<LyricWord>();
+            string pending = "";
+            foreach (LyricWord tok in kept)
+            {
+                if (tok.Start < 0)
+                {
+                    if (words.Count > 0) words[words.Count - 1].Text += tok.Text;
+                    else pending += tok.Text;
+                    continue;
+                }
+                if (pending.Length > 0) { tok.Text = pending + tok.Text; pending = ""; }
+                words.Add(tok);
+            }
+            if (pending.Length > 0 && words.Count > 0) words[words.Count - 1].Text += pending;
+            if (words.Count < 2) return null;
+
+            var joined = new StringBuilder();
+            for (int i = 0; i < words.Count; i++)
+            {
+                if (words[i].End <= words[i].Start) words[i].End = words[i].Start + 0.4;
+                joined.Append(words[i].Text);
+            }
+            if (!string.Equals(joined.ToString(), line, StringComparison.Ordinal)) return null;
+            return words;
         }
 
         // Translations and romanisations are extra spans inside the same p element. They carry

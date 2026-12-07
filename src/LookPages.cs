@@ -497,6 +497,17 @@ namespace Amc
                 Strings.T("lbl.adaptDark"), _cfg.LyricDark, delegate(string v) { _cfg.LyricDark = v; });
             AdaptSection(box, _cfg.AdaptLyric, delegate(bool on) { _cfg.AdaptLyric = on; }, lyricAdapt, lyricColorRow);
 
+            // ---- long single-line lyrics: pan instead of ellipsis ----
+            box.Children.Add(Section(Strings.T("page.look.scroll")));
+            box.Children.Add(Row(Strings.T("lbl.lyricScroll"), Toggle(_cfg.LyricScroll, delegate(bool v)
+            {
+                _cfg.LyricScroll = v;
+                _card.ApplyLook();
+                _card.NotifyLayoutChanged();
+                _cfg.Save();
+            })));
+            box.Children.Add(Hint(Strings.T("scroll.hint")));
+
             // ---- multi-line lyrics (opt-in; grows the card and the board module) ----
             box.Children.Add(Section(Strings.T("page.look.multilyric")));
             FrameworkElement multiToggle = null;

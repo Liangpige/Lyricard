@@ -63,6 +63,10 @@ namespace Amc
         ScaleTransform _reactorCoverScale;
         RotateTransform _reactorCoverRotate;
         TranslateTransform _lyricShift;
+        TranslateTransform _lyricPan;
+        string _panKey;
+        double _panTextW;
+        bool _panLeftAlign;
         TranslateTransform _reactorLyricShift;
         TranslateTransform _reactorBarShift;
         ScaleTransform _reactorBarScale;
@@ -195,6 +199,12 @@ namespace Amc
         DateTime _lastTick = DateTime.Now;
         DateTime _lineShownAt = DateTime.Now;
         string _lineText = "";
+        // AMLL TTML karaoke: one Run per timed span on the active row.
+        List<LyricWord> _wordModel;
+        readonly List<Run> _wordRuns = new List<Run>();
+        Brush _wordActiveBrush;
+        Brush _wordInactiveBrush;
+        int _wordSung = -1;
         // Which lyric line the card is currently showing. Two consecutive lines can have the
         // same text (common in repeated choruses); comparing only the text made those lines
         // look stuck, so the index is part of the change test too.
@@ -888,8 +898,8 @@ namespace Amc
             if (lay.TryFind(ModuleKind.Lyrics, out l) && _lyric != null)
             {
                 if (_hostLyric != null) { _hostLyric.Width = Math.Max(1.0, l.W); _hostLyric.Height = Math.Max(1.0, l.H); _hostLyric.ClipToBounds = true; }
-                _lyric.Width = Math.Max(1.0, l.W);
-                _lyric.TextTrimming = TextTrimming.CharacterEllipsis;
+                _lyric.Width = _cfg.LyricScroll && !_cfg.LyricMulti ? double.NaN : Math.Max(1.0, l.W);
+                _lyric.TextTrimming = _cfg.LyricScroll && !_cfg.LyricMulti ? TextTrimming.None : TextTrimming.CharacterEllipsis;
                 _lyric.TextWrapping = TextWrapping.NoWrap;
             }
         }
@@ -1179,6 +1189,7 @@ namespace Amc
             _runArtist.FontFamily = FontFor(_cfg.ArtistFont);
             if (_artist != null) _artist.FontFamily = _runArtist.FontFamily;
             _lyric.FontFamily = FontFor(_cfg.LyricFont);
+            _lyric.TextTrimming = _cfg.LyricScroll && !_cfg.LyricMulti ? TextTrimming.None : TextTrimming.CharacterEllipsis;
             // alignment + breathing room are layout, they do not follow from FontSize,
             // so re-apply them here (forgetting this is what made the indent slider dead)
             ApplyAlign();
@@ -1358,10 +1369,12 @@ namespace Amc
             // Two shifts: the hop animation owns _lyricShift, the reactor owns _reactorLyricShift.
             // Keeping them apart means a bass kick and a "new line" slide can happen together.
             _lyricShift = new TranslateTransform(0, 0);
+            _lyricPan = new TranslateTransform(0, 0);
             _reactorLyricShift = new TranslateTransform(0, 0);
             var lyricGroup = new TransformGroup();
             lyricGroup.Children.Add(_reactorLyricShift);
             lyricGroup.Children.Add(_lyricShift);
+            lyricGroup.Children.Add(_lyricPan);
             _lyric.RenderTransform = lyricGroup;
             lyricHost.Children.Add(_lyric);
             root.Children.Add(lyricHost);
@@ -3862,10 +3875,13 @@ namespace Amc
                 SetLyricContent(idx, text);
                 HopLyric();
             }
+            // Word-level karaoke advances without changing the line, so update on every tick.
+            UpdateWordHighlight(t);
+            PanLyric(t);
             // A line that outstays its welcome (long instrumental, missing next timestamp) dims, so
             // the eye stops treating stale text as current. The owner asked for four more seconds:
             // six felt like the card had gone quiet while he was still reading the line.
-            else if (!_lineFaded && (DateTime.Now - _lineShownAt).TotalSeconds > 10.0)
+            if (!_lineFaded && (DateTime.Now - _lineShownAt).TotalSeconds > 10.0)
             {
                 _lineFaded = true;
                 Animate(_lyric, 0.55, 900);
@@ -3881,8 +3897,11 @@ namespace Amc
                 return;
             }
             _lyric.Inlines.Clear();
-            _lyric.Text = _lineText == null ? "" : _lineText;
+            string visible = _lineText == null ? "" : _lineText;
+            if (!_cfg.LyricScroll) visible = CapChars(visible, ModuleKind.Lyrics);
+            _lyric.Text = visible;
             _lyricRendered = _lyric.Text;
+            PanLyric(_lastPos);
         }
 
         /// <summary>Fill the lyric block with one line per row. Each row is a Run so the active
@@ -3891,10 +3910,24 @@ namespace Amc
         void SetLyricContent(int idx, string activeText)
         {
             if (_lyric == null) return;
+            _wordModel = null;
+            _wordRuns.Clear();
+            _wordSung = -1;
             if (!_cfg.LyricMulti || _doc == null)
             {
+                // 长歌词滚动模式下不逐字上色（主人明确不要卡拉 OK 效果）；
+                // TTML 的词级数据仍保留，关掉滚动时可用于逐字显示。
+                List<LyricWord> words = _cfg.LyricMulti || _cfg.LyricScroll ? null : WordsFor(idx, activeText);
                 _lyric.Inlines.Clear();
-                _lyric.Text = CapChars(activeText, ModuleKind.Lyrics);
+                if (words != null)
+                {
+                    _wordActiveBrush = _lyric.Foreground;
+                    _wordInactiveBrush = InactiveBrush(_wordActiveBrush);
+                    AddWordRuns(words, _lyric.FontSize);
+                    _lyricRendered = _cfg.LyricScroll ? activeText : CapChars(activeText, ModuleKind.Lyrics);
+                    return;
+                }
+                _lyric.Text = _cfg.LyricScroll ? activeText : CapChars(activeText, ModuleKind.Lyrics);
                 _lyricRendered = _lyric.Text;
                 return;
             }
@@ -3924,11 +3957,17 @@ namespace Amc
             _lyric.Inlines.Clear();
 
             Brush active = _lyric.Foreground;
-            Color? custom = TryHex(_cfg.LyricInactiveColor);
-            double dim = _cfg.LyricInactiveOpacity < 0.1 ? 0.1 : (_cfg.LyricInactiveOpacity > 1.0 ? 1.0 : _cfg.LyricInactiveOpacity);
+            List<LyricWord> activeWords = (idx >= 0 && !_cfg.LyricScroll) ? WordsFor(idx, activeText) : null;
+            _wordActiveBrush = active;
+            _wordInactiveBrush = InactiveBrush(active);
             for (int i = 0; i < rows; i++)
             {
                 if (i > 0) _lyric.Inlines.Add(new LineBreak());
+                if (i == activeRow - 1 && activeWords != null)
+                {
+                    AddWordRuns(activeWords, baseSize * scale);
+                    continue;
+                }
                 var run = new Run(window[i]);
                 if (i == activeRow - 1)
                 {
@@ -3938,23 +3977,130 @@ namespace Amc
                 else
                 {
                     run.FontSize = baseSize;
-                    Brush brush;
-                    if (custom.HasValue)
-                    {
-                        var solid = new SolidColorBrush(custom.Value);
-                        solid.Opacity = dim;
-                        brush = solid;
-                    }
-                    else
-                    {
-                        Brush copy = active.Clone();
-                        copy.Opacity = dim;
-                        brush = copy;
-                    }
-                    run.Foreground = brush;
+                    run.Foreground = _wordInactiveBrush;
                 }
                 _lyric.Inlines.Add(run);
             }
+        }
+
+        /// <summary>Words are only usable when the visible (possibly length-capped) text is the
+        /// exact join of the spans; otherwise a capped line would highlight the wrong glyphs.</summary>
+        List<LyricWord> WordsFor(int idx, string activeText)
+        {
+            if (_doc == null || idx < 0 || idx >= _doc.Lines.Count) return null;
+            LyricLine line = _doc.Lines[idx];
+            if (line.Words == null || line.Words.Count < 2) return null;
+            if (!string.Equals(CapChars(line.Text, ModuleKind.Lyrics), CapChars(activeText, ModuleKind.Lyrics), StringComparison.Ordinal))
+                return null;
+            return line.Words;
+        }
+
+        Brush InactiveBrush(Brush active)
+        {
+            Color? custom = TryHex(_cfg.LyricInactiveColor);
+            double dim = _cfg.LyricInactiveOpacity < 0.1 ? 0.1 : (_cfg.LyricInactiveOpacity > 1.0 ? 1.0 : _cfg.LyricInactiveOpacity);
+            if (custom.HasValue)
+            {
+                var solid = new SolidColorBrush(custom.Value);
+                solid.Opacity = dim;
+                return solid;
+            }
+            Brush copy = active.Clone();
+            copy.Opacity = dim;
+            return copy;
+        }
+
+        void AddWordRuns(List<LyricWord> words, double size)
+        {
+            _wordModel = words;
+            for (int i = 0; i < words.Count; i++)
+            {
+                var run = new Run(words[i].Text);
+                run.FontSize = size;
+                run.Foreground = _wordInactiveBrush;
+                _wordRuns.Add(run);
+                _lyric.Inlines.Add(run);
+            }
+        }
+
+        /// <summary>Called every tick. Only the sung/unsung boundary is updated, so a line of
+        /// Chinese characters does not rebuild brushes every 33 ms.</summary>
+        void UpdateWordHighlight(double t)
+        {
+            if (_wordModel == null || _wordRuns.Count == 0) return;
+            int sung = 0;
+            while (sung < _wordModel.Count && _wordModel[sung].Start <= t + 0.01) sung++;
+            if (sung == _wordSung) return;
+            _wordSung = sung;
+            for (int i = 0; i < _wordRuns.Count; i++)
+                _wordRuns[i].Foreground = i < sung ? _wordActiveBrush : _wordInactiveBrush;
+        }
+
+        /// <summary>Long single lines pan left as the line is sung instead of clipping at "…".
+        /// The host clips; the block itself is allowed to be wider than the box in both directions.</summary>
+        void PanLyric(double t)
+        {
+            if (_lyric == null || _lyricPan == null) return;
+            if (!_cfg.LyricScroll || _cfg.LyricMulti || _doc == null || _lineIdx < 0 || _lineIdx >= _doc.Lines.Count)
+            {
+                _lyricPan.X = 0;
+                if (_panLeftAlign) SetLyricAlign(false);
+                _panLeftAlign = false;
+                return;
+            }
+            LyricLine line = _doc.Lines[_lineIdx];
+            double boxW = _hostLyric != null ? _hostLyric.Width : 0;
+            if (boxW <= 2.0)
+            {
+                _lyricPan.X = 0;
+                return;
+            }
+            double pw = 1.0;
+            try
+            {
+                var src = PresentationSource.FromVisual(this);
+                if (src != null && src.CompositionTarget != null) pw = src.CompositionTarget.TransformToDevice.M11;
+            }
+            catch { }
+            string panKey = _lineIdx.ToString(CultureInfo.InvariantCulture) + "|"
+                          + _lyric.FontSize.ToString("0.###", CultureInfo.InvariantCulture) + "|"
+                          + (_lyric.FontFamily.Source ?? "") + "|"
+                          + boxW.ToString("0.##", CultureInfo.InvariantCulture) + "|" + line.Text;
+            if (panKey != _panKey)
+            {
+                _panKey = panKey;
+                _panTextW = MeasureW(line.Text, _lyric.FontSize, WeightOf(_cfg.LyricWeight), pw, _lyric.FontFamily);
+            }
+            double overflow = _panTextW - boxW;
+            if (overflow <= 0.5)
+            {
+                _lyricPan.X = 0;
+                if (_panLeftAlign) SetLyricAlign(false);
+                _panLeftAlign = false;
+                return;
+            }
+            if (!_panLeftAlign) { SetLyricAlign(true); _panLeftAlign = true; }
+            double start = line.Time;
+            double end = _lineIdx + 1 < _doc.Lines.Count ? _doc.Lines[_lineIdx + 1].Time : start + 6.0;
+            if (end <= start + 0.2) end = start + 6.0;
+            double p = (t - start) / (end - start);
+            if (p < 0) p = 0; else if (p > 1) p = 1;
+            p = p * p * (3.0 - 2.0 * p);
+            _lyricPan.X = -overflow * p;
+        }
+
+        void SetLyricAlign(bool scrolled)
+        {
+            if (_lyric == null) return;
+            if (scrolled)
+            {
+                _lyric.TextAlignment = TextAlignment.Left;
+                _lyric.HorizontalAlignment = HorizontalAlignment.Left;
+                return;
+            }
+            TextAlignment ta = ModuleAlignment(ModuleKind.Lyrics);
+            _lyric.TextAlignment = ta;
+            _lyric.HorizontalAlignment = HostAlign(ta);
         }
 
         /// <summary>The little "new line" gesture: fade up and slide 6px from below. Used both by a

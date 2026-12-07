@@ -66,6 +66,11 @@ namespace Amc
             Both("lbl.alignTitle", "歌名对齐", "Title align");
             Both("lbl.alignArtist", "艺人对齐", "Artist align");
             Both("lbl.alignLyrics", "歌词对齐", "Lyrics align");
+            Both("page.look.scroll", "长歌词", "Long lyrics");
+            Both("lbl.lyricScroll", "长歌词横向滚动", "Pan long lyrics horizontally");
+            Both("scroll.hint",
+                "只影响单行歌词：超出框宽时不再用“…”截断，而是随本行进度从左侧横向移到右侧，唱到结尾正好露出最后一句。多行歌词仍然按行裁剪。",
+                "Single-line mode only: a line wider than its box is no longer cut with an ellipsis; it pans from left to right as the line is sung, ending exactly at the last word. Multi-line mode still clips each row.");
             Both("page.look.multilyric", "多行歌词", "Multi-line lyrics");
             Both("lbl.multiLyric", "启用多行歌词", "Enable multi-line lyrics");
             Both("lbl.lyricRows", "歌词显示行数", "Lyric lines");
@@ -121,8 +126,8 @@ namespace Amc
             Both("page.settings.ttml", "歌词增强", "Lyric boost");
             Both("lbl.ttml", "优先使用 AMLL 的 TTML 词库", "Prefer the AMLL TTML database");
             Both("ttml.hint",
-                "按播放器给出的歌曲 ID 从 AMLL 公开词库（CC0，只取数据不并代码）取逐词 TTML：它和普通 LRC 一样参与打分（行数与覆盖时长，分数低的让位），没命中自动回落。网易云与 QQ 音乐有直接对应，已缓存 {0} 个文件，存放在 data\\ttml。",
-                "Looks the player's song id up in the public AMLL TTML database (CC0 data only): a hit is scored against the plain LRC (line count and span, lower score steps aside) instead of overriding it; a miss falls back silently. NetEase and QQ Music map directly; {0} file(s) cached in data\\ttml.");
+                "按播放器给出的歌曲 ID 从 AMLL 公开词库（CC0，只取数据不并代码）取逐词 TTML：它和普通 LRC 一样参与打分（行数与覆盖时长，分数低的让位），没命中自动回落。命中后按每个字/词的时间逐字点亮，不用再等整行。网易云与 QQ 音乐有直接对应，已缓存 {0} 个文件，存放在 data\\ttml。",
+                "Looks the player's song id up in the public AMLL TTML database (CC0 data only): a hit is scored against the plain LRC (line count and span, lower score steps aside) instead of overriding it; a miss falls back silently. A hit lights each character/word as its own timestamp arrives, instead of waiting for the whole line. NetEase and QQ Music map directly; {0} file(s) cached in data\\ttml.");
             Both("page.settings.agate", "音频辅助同步（实验性）", "Audio-assisted sync (experimental)");
             Both("lbl.agate", "按人声开口切词", "Wait for the voice before switching");
             Both("agate.hint",
