@@ -507,6 +507,7 @@ namespace Amc
                 TtmlSource.Enabled = v || _cfg.TtmlLyrics;
                 _card.ApplyLook();
                 _card.NotifyLayoutChanged();
+                _card.RefreshLyricGeometry();
                 _cfg.Save();
             })));
             box.Children.Add(Hint(Strings.T("scroll.hint")));

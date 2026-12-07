@@ -4048,6 +4048,9 @@ namespace Amc
 
         /// <summary>Long single lines pan left as the line is sung instead of clipping at "…".
         /// The host clips; the block itself is allowed to be wider than the box in both directions.</summary>
+        /// <summary>Re-evaluate the current line's width/pan right after a look toggle.</summary>
+        public void RefreshLyricGeometry() { PanLyric(_lastPos); }
+
         void PanLyric(double t)
         {
             if (_lyric == null || _lyricPan == null) return;
