@@ -4049,7 +4049,12 @@ namespace Amc
                 return;
             }
             LyricLine line = _doc.Lines[_lineIdx];
-            double boxW = _hostLyric != null ? _hostLyric.Width : 0;
+            // Use the arranged width, not the requested Width: a stretched host can be wider
+            // than the template value, and panning by (text - requestedWidth) would stop with
+            // the last glyph near the middle instead of at the box edge.
+            double boxW = _hostLyric != null
+                ? (_hostLyric.ActualWidth > 2.0 ? _hostLyric.ActualWidth : _hostLyric.Width)
+                : 0;
             if (boxW <= 2.0)
             {
                 _lyricPan.X = 0;
@@ -4083,7 +4088,10 @@ namespace Amc
             double start = line.Time;
             double end = _lineIdx + 1 < _doc.Lines.Count ? _doc.Lines[_lineIdx + 1].Time : start + 6.0;
             if (end <= start + 0.2) end = start + 6.0;
-            double p = (t - start) / (end - start);
+            // Finish slightly before the next line swaps in, so the final position (last glyph
+            // just inside the right edge) is actually shown instead of being skipped.
+            double lead = Math.Min(0.20, (end - start) * 0.08);
+            double p = (t - start) / (end - start - lead);
             if (p < 0) p = 0; else if (p > 1) p = 1;
             p = p * p * (3.0 - 2.0 * p);
             _lyricPan.X = -overflow * p;
