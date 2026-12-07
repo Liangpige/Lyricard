@@ -3930,6 +3930,14 @@ namespace Amc
                 }
                 _lyric.Text = _cfg.LyricScroll ? activeText.TrimEnd() : CapChars(activeText, ModuleKind.Lyrics);
                 _lyricRendered = _lyric.Text;
+                if (_cfg.LyricScroll)
+                {
+                    // A new line must start at its left edge, not inherit the previous line's
+                    // pan offset or its (possibly stale) right alignment.
+                    if (_lyricPan != null) _lyricPan.X = 0;
+                    _panLeftAlign = false;
+                    _panKey = null;
+                }
                 return;
             }
             int rows = LyricWindow.ClampRows(_cfg.LyricRows);
@@ -4098,7 +4106,14 @@ namespace Amc
             double needW = _panTextW + 1.0;
             if (double.IsNaN(_lyric.Width) || Math.Abs(_lyric.Width - needW) > 0.5)
                 _lyric.Width = needW;
-            if (!_panLeftAlign) { SetLyricAlign(true); _panLeftAlign = true; }
+            // Re-assert left alignment every tick: ApplyAlign()/a preset can reset it while the
+            // line is still scrolling, which would clip the beginning of the line.
+            if (!_panLeftAlign || _lyric.HorizontalAlignment != HorizontalAlignment.Left
+                || _lyric.TextAlignment != TextAlignment.Left)
+            {
+                SetLyricAlign(true);
+                _panLeftAlign = true;
+            }
             double start = line.Time;
             double end = _lineIdx + 1 < _doc.Lines.Count ? _doc.Lines[_lineIdx + 1].Time : start + 6.0;
             if (end <= start + 0.2) end = start + 6.0;
