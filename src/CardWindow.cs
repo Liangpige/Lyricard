@@ -3832,7 +3832,8 @@ namespace Amc
 
             if (idx != _lineShownIdx || text != _lineText)
             {
-                LyricsService.Log("line idx=" + idx + " at=" + t.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " " + text);                if (AudioVoice.ProbeEnabled)
+                LyricsService.Log("line idx=" + idx + " at=" + t.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " " + text);
+                if (AudioVoice.ProbeEnabled)
                 {
                     // The measurement the audio-sync idea needs: how the 300-3400 Hz level behaved
                     // around this switch. "pre" covers the 1.2 s before it, "post" the 0.6 s after.

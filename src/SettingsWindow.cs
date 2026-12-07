@@ -44,7 +44,7 @@ namespace Amc
 
         TextBlock _headTitle;
         TextBlock _footHint;
-        const string Version = "v0.5.3";
+        const string Version = "v0.5.4";
         TextBlock _btnDoneText;
         TextBlock _btnResetText;
         Border _panel;
