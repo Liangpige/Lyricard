@@ -3898,7 +3898,8 @@ namespace Amc
             }
             _lyric.Inlines.Clear();
             string visible = _lineText == null ? "" : _lineText;
-            if (!_cfg.LyricScroll) visible = CapChars(visible, ModuleKind.Lyrics);
+            if (_cfg.LyricScroll) visible = visible.TrimEnd();
+            else visible = CapChars(visible, ModuleKind.Lyrics);
             _lyric.Text = visible;
             _lyricRendered = _lyric.Text;
             PanLyric(_lastPos);
@@ -3927,7 +3928,7 @@ namespace Amc
                     _lyricRendered = _cfg.LyricScroll ? activeText : CapChars(activeText, ModuleKind.Lyrics);
                     return;
                 }
-                _lyric.Text = _cfg.LyricScroll ? activeText : CapChars(activeText, ModuleKind.Lyrics);
+                _lyric.Text = _cfg.LyricScroll ? activeText.TrimEnd() : CapChars(activeText, ModuleKind.Lyrics);
                 _lyricRendered = _lyric.Text;
                 return;
             }
@@ -4070,14 +4071,17 @@ namespace Amc
                 if (src != null && src.CompositionTarget != null) pw = src.CompositionTarget.TransformToDevice.M11;
             }
             catch { }
+            // LRC lines often carry trailing spaces; measuring them would park the last visible
+            // glyph in the middle while invisible spaces sit at the right edge.
+            string panText = line.Text == null ? "" : line.Text.TrimEnd();
             string panKey = _lineIdx.ToString(CultureInfo.InvariantCulture) + "|"
                           + _lyric.FontSize.ToString("0.###", CultureInfo.InvariantCulture) + "|"
                           + (_lyric.FontFamily.Source ?? "") + "|"
-                          + boxW.ToString("0.##", CultureInfo.InvariantCulture) + "|" + line.Text;
+                          + boxW.ToString("0.##", CultureInfo.InvariantCulture) + "|" + panText;
             if (panKey != _panKey)
             {
                 _panKey = panKey;
-                _panTextW = MeasureW(line.Text, _lyric.FontSize, WeightOf(_cfg.LyricWeight), pw, _lyric.FontFamily);
+                _panTextW = MeasureW(panText, _lyric.FontSize, WeightOf(_cfg.LyricWeight), pw, _lyric.FontFamily);
             }
             double overflow = _panTextW - boxW;
             if (overflow <= 0.5)
@@ -4105,6 +4109,7 @@ namespace Amc
             if (p < 0) p = 0; else if (p > 1) p = 1;
             p = p * p * (3.0 - 2.0 * p);
             _lyricPan.X = -overflow * p;
+
         }
 
         void SetLyricAlign(bool scrolled)
