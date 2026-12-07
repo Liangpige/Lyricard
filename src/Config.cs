@@ -335,7 +335,6 @@ namespace Amc
         {
             Scale = 0.73;
             Opacity = 0.94;
-            LyricOffset = 0.0;
             ClearBg = true;
             ArtSpin = true;
             ArtShape = "circle";
@@ -1045,6 +1044,8 @@ namespace Amc
                 if (k.StartsWith("Reactor", StringComparison.OrdinalIgnoreCase)) continue;
                 // The master switch belongs to 律动 too; an old look preset must never flip it.
                 if (k.StartsWith("Motion", StringComparison.OrdinalIgnoreCase)) continue;
+                // Timing calibration is not an appearance property; presets must not reset it.
+                if (string.Equals(k, "LyricOffset", StringComparison.OrdinalIgnoreCase)) continue;
                 ApplyKey(k, pair.Substring(eq + 1).Trim());
             }
             ClampAll();
