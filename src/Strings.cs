@@ -125,6 +125,9 @@ namespace Amc
             Both("lbl.hideFullscreen", "有窗口全屏时隐藏卡片", "Hide the card when a window is fullscreen");
             Both("page.settings.ttml", "歌词增强", "Lyric boost");
             Both("lbl.ttml", "优先使用 AMLL 的 TTML 词库", "Prefer the AMLL TTML database");
+            Both("ttml.forced",
+                "长歌词滚动开启时强制使用 TTML 词库，此项暂时锁定；关掉滚动即可恢复手动设置。",
+                "While long-line scrolling is on, the TTML database is forced on and this switch is locked. Turn scrolling off to edit it again.");
             Both("ttml.hint",
                 "按播放器给出的歌曲 ID 从 AMLL 公开词库（CC0，只取数据不并代码）取逐词 TTML：它和普通 LRC 一样参与打分（行数与覆盖时长，分数低的让位），没命中自动回落。命中后按每个字/词的时间逐字点亮，不用再等整行。网易云与 QQ 音乐有直接对应，已缓存 {0} 个文件，存放在 data\\ttml。",
                 "Looks the player's song id up in the public AMLL TTML database (CC0 data only): a hit is scored against the plain LRC (line count and span, lower score steps aside) instead of overriding it; a miss falls back silently. A hit lights each character/word as its own timestamp arrives, instead of waiting for the whole line. NetEase and QQ Music map directly; {0} file(s) cached in data\\ttml.");

@@ -502,6 +502,9 @@ namespace Amc
             box.Children.Add(Row(Strings.T("lbl.lyricScroll"), Toggle(_cfg.LyricScroll, delegate(bool v)
             {
                 _cfg.LyricScroll = v;
+                // Long-line panning needs TTML's longer/word-timed source; keep that lookup
+                // enabled while scrolling is on, even if the user turned it off earlier.
+                TtmlSource.Enabled = v || _cfg.TtmlLyrics;
                 _card.ApplyLook();
                 _card.NotifyLayoutChanged();
                 _cfg.Save();

@@ -549,7 +549,7 @@ namespace Amc
             c.FinishReactors();
             c.ClampAll();
             c.PinFollowedColours();
-            TtmlSource.Enabled = c.TtmlLyrics;
+            TtmlSource.Enabled = c.TtmlLyrics || c.LyricScroll;
             c.CdpProgress_Apply();
             // 0.4.8: builds before c1325dd cached "no lyrics" even when the fetch died on the
             // wire. Those markers survive the upgrade and keep locking songs for six hours,

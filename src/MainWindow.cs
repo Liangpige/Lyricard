@@ -1541,15 +1541,17 @@ namespace Amc
             // TTML first: the AMLL database is keyed by the NetEase id we already have, so a hit
             // costs one fetch and gives the lyric page word-level timing without any plugin.
             box.Children.Add(Section(Strings.T("page.settings.ttml")));
+            bool ttmlForced = _cfg.LyricScroll;
             box.Children.Add(Row(Strings.T("lbl.ttml"),
-                Toggle(_cfg.TtmlLyrics, delegate(bool v)
+                Toggle(ttmlForced || _cfg.TtmlLyrics, delegate(bool v)
                 {
                     _cfg.TtmlLyrics = v;
-                    TtmlSource.Enabled = v;
+                    TtmlSource.Enabled = v || _cfg.LyricScroll;
                     _cfg.Save();
                     LyricsService.Log("ttml lyrics -> " + (v ? "on" : "off"));
                     RebuildAll();
-                })));
+                }, !ttmlForced)));
+            if (ttmlForced) box.Children.Add(Hint(Strings.T("ttml.forced")));
             box.Children.Add(Hint(Strings.F("ttml.hint", TtmlSource.CachedCountCached())));
 
             // Audio-assisted sync: hold a line until the voice actually starts. Off by default --
