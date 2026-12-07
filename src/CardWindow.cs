@@ -65,6 +65,11 @@ namespace Amc
         TranslateTransform _lyricShift;
         TranslateTransform _lyricPan;
         Canvas _lyricCanvas;
+        Canvas _lyricActiveCanvas;
+        TextBlock _lyricActive;
+        TranslateTransform _lyricActivePan;
+        string _panActiveKey;
+        double _panActiveW;
         string _panKey;
         double _panTextW;
         double _panStartT = -1;
@@ -900,6 +905,7 @@ namespace Amc
             {
                 if (_hostLyric != null) { _hostLyric.Width = Math.Max(1.0, l.W); _hostLyric.Height = Math.Max(1.0, l.H); _hostLyric.ClipToBounds = true; }
                 if (_lyricCanvas != null) { _lyricCanvas.Width = Math.Max(1.0, l.W); _lyricCanvas.Height = Math.Max(1.0, l.H); }
+                if (_lyricActiveCanvas != null) { _lyricActiveCanvas.Width = Math.Max(1.0, l.W); _lyricActiveCanvas.Height = Math.Max(1.0, l.H); }
                 _lyric.Width = Math.Max(1.0, l.W);
                 _lyric.TextTrimming = _cfg.LyricScroll && !_cfg.LyricMulti ? TextTrimming.None : TextTrimming.CharacterEllipsis;
                 _lyric.TextWrapping = TextWrapping.NoWrap;
@@ -1141,6 +1147,12 @@ namespace Amc
             _lyric.TextAlignment = taLyric;
             _lyric.HorizontalAlignment = HostAlign(taLyric);
             _lyric.Margin = new Thickness(0);
+            if (_lyricActive != null)
+            {
+                _lyricActive.TextAlignment = taLyric;
+                _lyricActive.HorizontalAlignment = HostAlign(taLyric);
+                _lyricActive.Margin = new Thickness(0);
+            }
             if (_artist != null)
             {
                 var taArtist = ModuleAlignment(ModuleKind.Artist);
@@ -1209,8 +1221,19 @@ namespace Amc
                 _cfg.ArtistGradient, _cfg.ArtistGradientColor, _cfg.ArtistGradientAngle);
             _runArtist.Foreground = artistBrush;
             if (_artist != null) _artist.Foreground = artistBrush;
-            _lyric.Foreground = TextBrush(_cfg.AdaptLyric, _cfg.LyricLight, _cfg.LyricDark, _cfg.LyricColor, White(0.95).Color,
+            Brush lyricBrush = TextBrush(_cfg.AdaptLyric, _cfg.LyricLight, _cfg.LyricDark, _cfg.LyricColor, White(0.95).Color,
                 _cfg.LyricGradient, _cfg.LyricGradientColor, _cfg.LyricGradientAngle);
+            _lyric.Foreground = lyricBrush;
+            if (_lyricActive != null)
+            {
+                _lyricActive.Foreground = lyricBrush;
+                _lyricActive.FontFamily = _lyric.FontFamily;
+                _lyricActive.FontWeight = _lyric.FontWeight;
+                double activeSz = ls * (_cfg.LyricActiveScale < 1.0 ? 1.0 : (_cfg.LyricActiveScale > 2.0 ? 2.0 : _cfg.LyricActiveScale));
+                _lyricActive.FontSize = activeSz;
+                _lyricActive.LineHeight = LyricWindow.RowHeight(ls, _cfg.LyricLineGap, _cfg.LyricActiveScale);
+                _lyricActive.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            }
             RefreshLyricText();
 
             double thick = _cfg.BarThickness;
@@ -1385,6 +1408,31 @@ namespace Amc
             _lyric.RenderTransform = lyricGroup;
             lyricCanvas.Children.Add(_lyric);
             lyricHost.Children.Add(lyricCanvas);
+
+            // The active row of the multi-line view gets its own TextBlock on a Canvas, so a
+            // long line can pan horizontally without moving the surrounding rows.
+            _lyricActiveCanvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
+            _lyricActive = new TextBlock
+            {
+                FontSize = 15,
+                Foreground = White(0.95),
+                TextTrimming = TextTrimming.None,
+                TextWrapping = TextWrapping.NoWrap,
+                Margin = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                TextAlignment = TextAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+                Visibility = Visibility.Collapsed,
+                Text = ""
+            };
+            _lyricActivePan = new TranslateTransform(0, 0);
+            var activeGroup = new TransformGroup();
+            activeGroup.Children.Add(_reactorLyricShift);
+            activeGroup.Children.Add(_lyricShift);
+            activeGroup.Children.Add(_lyricActivePan);
+            _lyricActive.RenderTransform = activeGroup;
+            _lyricActiveCanvas.Children.Add(_lyricActive);
+            lyricHost.Children.Add(_lyricActiveCanvas);
             root.Children.Add(lyricHost);
 
             // --- progress ---
@@ -3967,6 +4015,7 @@ namespace Amc
             _lyric.Inlines.Clear();
 
             Brush active = _lyric.Foreground;
+            bool activePan = _cfg.LyricScroll && idx >= 0;
             List<LyricWord> activeWords = (idx >= 0 && !_cfg.LyricScroll) ? WordsFor(idx, activeText) : null;
             _wordActiveBrush = active;
             _wordInactiveBrush = InactiveBrush(active);
@@ -3978,7 +4027,7 @@ namespace Amc
                     AddWordRuns(activeWords, baseSize * scale);
                     continue;
                 }
-                var run = new Run(window[i]);
+                var run = new Run(i == activeRow - 1 && activePan ? "" : window[i]);
                 if (i == activeRow - 1)
                 {
                     run.FontSize = baseSize * scale;
@@ -3990,6 +4039,28 @@ namespace Amc
                     run.Foreground = _wordInactiveBrush;
                 }
                 _lyric.Inlines.Add(run);
+            }
+            if (_lyricActive != null)
+            {
+                if (activePan)
+                {
+                    _lyricActive.Visibility = Visibility.Visible;
+                    _lyricActive.Text = activeText == null ? "" : activeText.TrimEnd();
+                    _lyricActive.FontSize = baseSize * scale;
+                    _lyricActive.LineHeight = rowH;
+                    _lyricActive.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+                    _lyricActive.Foreground = active;
+                    _lyricActive.Height = rowH;
+                    Canvas.SetLeft(_lyricActive, 0);
+                    Canvas.SetTop(_lyricActive, (activeRow - 1) * rowH);
+                    _panActiveKey = null;
+                    PanLyric(_lastPos);
+                }
+                else
+                {
+                    _lyricActive.Visibility = Visibility.Collapsed;
+                    _lyricActivePan.X = 0;
+                }
             }
         }
 
@@ -4054,9 +4125,10 @@ namespace Amc
         void PanLyric(double t)
         {
             if (_lyric == null || _lyricPan == null) return;
-            if (!_cfg.LyricScroll || _cfg.LyricMulti || _doc == null || _lineIdx < 0 || _lineIdx >= _doc.Lines.Count)
+            if (!_cfg.LyricScroll || _doc == null || _lineIdx < 0 || _lineIdx >= _doc.Lines.Count)
             {
                 _lyricPan.X = 0;
+                _lyricActivePan.X = 0;
                 if (_hostLyric != null && Math.Abs(_lyric.Width - _hostLyric.Width) > 0.5)
                     _lyric.Width = _hostLyric.Width;
                 return;
@@ -4080,6 +4152,43 @@ namespace Amc
                 if (src != null && src.CompositionTarget != null) pw = src.CompositionTarget.TransformToDevice.M11;
             }
             catch { }
+            if (_cfg.LyricMulti)
+            {
+                _lyricPan.X = 0;
+                if (Math.Abs(_lyric.Width - boxW) > 0.5) _lyric.Width = boxW;
+                if (_lyricActive == null || _lyricActive.Visibility != Visibility.Visible) return;
+                string at = _lyricActive.Text == null ? "" : _lyricActive.Text.TrimEnd();
+                string akey = _lineIdx.ToString(CultureInfo.InvariantCulture) + "|"
+                            + _lyricActive.FontSize.ToString("0.###", CultureInfo.InvariantCulture) + "|"
+                            + (_lyricActive.FontFamily.Source ?? "") + "|"
+                            + boxW.ToString("0.##", CultureInfo.InvariantCulture) + "|" + at;
+                if (akey != _panActiveKey)
+                {
+                    _panActiveKey = akey;
+                    _panActiveW = MeasureW(at, _lyricActive.FontSize, WeightOf(_cfg.LyricWeight), pw, _lyricActive.FontFamily);
+                }
+                double aover = _panActiveW - boxW;
+                if (aover <= 0.5)
+                {
+                    _lyricActivePan.X = 0;
+                    if (Math.Abs(_lyricActive.Width - boxW) > 0.5) _lyricActive.Width = boxW;
+                    return;
+                }
+                double aneed = _panActiveW + 1.0;
+                if (double.IsNaN(_lyricActive.Width) || Math.Abs(_lyricActive.Width - aneed) > 0.5)
+                    _lyricActive.Width = aneed;
+                double astart = _panStartT >= 0 ? _panStartT : line.Time;
+                double aend = _lineIdx + 1 < _doc.Lines.Count ? _doc.Lines[_lineIdx + 1].Time : astart + 6.0;
+                if (aend <= astart + 0.2) aend = astart + 6.0;
+                double alead = Math.Min(0.20, (aend - astart) * 0.08);
+                double aden = aend - astart - alead;
+                if (aden < 0.2) aden = 0.2;
+                double ap = (t - astart) / aden;
+                if (ap < 0) ap = 0; else if (ap > 1) ap = 1;
+                ap = ap * ap * (3.0 - 2.0 * ap);
+                _lyricActivePan.X = -aover * ap;
+                return;
+            }
             // LRC lines often carry trailing spaces; measuring them would park the last visible
             // glyph in the middle while invisible spaces sit at the right edge.
             string panText = line.Text == null ? "" : line.Text.TrimEnd();
