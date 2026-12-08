@@ -109,8 +109,8 @@ namespace Amc
                 "Lyricard is free and open source: anyone can download it, run it and read the code.\n\n" +
                 "If you paid for it, the seller is reselling free software: ask for a refund and report them.\n\n" +
                 "https://github.com/Liangpige/Lyricard");
-            Both("app.version", "v0.5.5", "v0.5.5");
-            Both("app.tip", "Lyricard v0.5.5 · 桌面歌词卡片", "Lyricard v0.5.5 · desktop lyric card");
+            Both("app.version", "v0.5.6", "v0.5.6");
+            Both("app.tip", "Lyricard v0.5.6 · 桌面歌词卡片", "Lyricard v0.5.6 · desktop lyric card");
 
             Both("menu.showHide", "显示 / 隐藏", "Show / hide");
             Both("menu.settings", "个性化设置…", "Appearance…");
