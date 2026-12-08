@@ -765,7 +765,6 @@ namespace Amc
                     int nk = ScriptOf(list[gj].Text);
                     if (nk == 0) break;
                     if (nk != kind0) conflict = true;
-                    if (!conflict) break;
                     gj++;
                 }
                 if (!conflict)
