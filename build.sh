@@ -1,4 +1,4 @@
-﻿#!/bin/bash
+#!/bin/bash
 # Build Lyricard (浮声) with the in-box .NET Framework C# compiler.
 # NOTE: csc.exe receives argv as ANSI, so every argument must stay ASCII.
 # That is why we cd into src/ and pass only relative paths for the project files.
