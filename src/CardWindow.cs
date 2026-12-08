@@ -3302,7 +3302,7 @@ namespace Amc
                     // to fix, and the name fits where the song title normally goes.
                     _runTitle.Text = _hintPlayer ?? "Lyricard";
                     SetArtistText(Strings.T("app.version"));
-                    _lyric.Text = Strings.F("idle.nosession.line", _hintPlayer ?? "");
+                    ShowWaiting(Strings.F("idle.nosession.line", _hintPlayer ?? ""));
                     _barRow.Visibility = Visibility.Collapsed;
                     _controls.Visibility = Visibility.Collapsed;
                     _artHost.Opacity = 0.0;
@@ -3327,7 +3327,7 @@ namespace Amc
                     _pos = 0;
                     _runTitle.Text = "Lyricard";
                     SetArtistText(Strings.T("app.version"));
-                    _lyric.Text = Strings.F("idle.unbound.line", Players.DisplayName(unbound));
+                    ShowWaiting(Strings.F("idle.unbound.line", Players.DisplayName(unbound)));
                     _barRow.Visibility = Visibility.Collapsed;
                     _controls.Visibility = Visibility.Collapsed;
                     _artHost.Opacity = 0.0;
@@ -3609,12 +3609,12 @@ namespace Amc
                             if (doc != null && doc.Instrumental)
                             {
                                 _lineText = TxtInstr;
-                                _lyric.Text = TxtInstr;
+                                ShowWaiting(TxtInstr);
                             }
                             else
                             {
                                 _lineText = TxtNone;
-                                _lyric.Text = TxtNone;
+                                ShowWaiting(TxtNone);
                             }
                             Animate(_lyric, 1.0, 150);
                         }
@@ -4762,7 +4762,7 @@ namespace Amc
             TextUtil.SplitArtistAlbum(np.Artist, out artistOut, out albumOut);
             string t = np.Title, a = artistOut;
             double dur = np.Dur.TotalSeconds;
-            _lyric.Text = "♪ Searching lyrics…";
+            ShowWaiting("♪ Searching lyrics…");
             _lineText = "♪ Searching lyrics…";
             var th = new System.Threading.Thread(delegate ()
             {
@@ -4788,12 +4788,12 @@ namespace Amc
                         if (doc != null && doc.Instrumental)
                         {
                             _lineText = TxtInstr;
-                            _lyric.Text = TxtInstr;
+                            ShowWaiting(TxtInstr);
                         }
                         else
                         {
                             _lineText = TxtNone;
-                            _lyric.Text = TxtNone;
+                            ShowWaiting(TxtNone);
                         }
                     }
                     else
