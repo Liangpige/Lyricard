@@ -1821,6 +1821,20 @@ namespace Amc
                 SetPage("lyrics");
             }, false));
             box.Children.Add(clear);
+
+            // Frame budget. The card owns one tick that moves the lyric line, the karaoke run, the
+            // progress bar and the level bars, so this is the single knob for "how smooth vs how
+            // expensive". The card reads the value every frame, hence no rebuild of the card here.
+            box.Children.Add(Section(Strings.T("page.lyr.fps")));
+            box.Children.Add(Segmented(new string[] { "30", "60" }, _cfg.FrameCap >= 60 ? 1 : 0, delegate(int idx)
+            {
+                _cfg.FrameCap = idx == 1 ? 60 : 30;
+                _cfg.Save();
+                LyricsService.Log("frame cap " + _cfg.FrameCap);
+                SetPage("lyrics");
+            }));
+            box.Children.Add(Hint(Strings.T("page.lyr.fps.hint")));
+
             return box;
         }
 

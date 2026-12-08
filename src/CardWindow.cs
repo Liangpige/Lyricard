@@ -3208,15 +3208,17 @@ namespace Amc
         /// ticks on every single frame.</summary>
         void OnFrame(object sender, EventArgs e)
         {
-            const double Step = 1.0 / 60.0;
+            // 30 or 60 from the settings page. Read live: flipping it takes effect on the next
+            // frame, no restart and no rebuilt card.
+            double step = 1.0 / (_cfg.FrameCap >= 60 ? 60.0 : 30.0);
             double now = _frameClock.Elapsed.TotalSeconds;
             double frame = now - _lastFrame;
             _lastFrame = now;
-            if (frame < 0 || frame > 0.5) frame = Step;   // first frame, or resumed after a stall
+            if (frame < 0 || frame > 0.5) frame = step;   // first frame, or resumed after a stall
             _frameAcc += frame;
-            if (_frameAcc < Step) return;
-            _frameAcc -= Step;
-            if (_frameAcc > Step * 2) _frameAcc = 0;      // do not replay a backlog
+            if (_frameAcc < step) return;
+            _frameAcc -= step;
+            if (_frameAcc > step * 2) _frameAcc = 0;      // do not replay a backlog
             double dt = now - _lastBody;
             _lastBody = now;
             if (dt > 0.5) dt = 0.5;

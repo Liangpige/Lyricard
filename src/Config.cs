@@ -80,6 +80,10 @@ namespace Amc
         // Apple Music's own reporting lag during development, which is not something a new
         // user should inherit. Existing configs keep whatever they already saved.
         public double LyricOffset = 0.0;
+
+        /// <summary>Upper bound on the card's own tick, 30 or 60 Hz (外观 -> 歌词 page). 60 keeps
+        /// a long line's pan smooth; 30 halves the bitmaps a layered window has to push.</summary>
+        public int FrameCap = 60;
         // Housekeeping: lyric cache is cheap to rebuild, so let the user throw it away on a
         // schedule instead of watching data\ grow forever.
         public bool AutoCleanCache = true;
@@ -623,6 +627,8 @@ namespace Amc
                         case "Scale": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) Scale = d; break;
                         case "Opacity": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) Opacity = d; break;
                         case "LyricOffset": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) LyricOffset = d; break;
+                        // Only two states exist; anything else (missing, garbage) means 60.
+                        case "FrameCap": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n) && n < 45) FrameCap = 30; else FrameCap = 60; break;
                         case "ClickThrough":
                             if (bool.TryParse(v, out b)) { ClickThrough = b; if (b && ClickThroughMode == "off") ClickThroughMode = "full"; }
                             break;
@@ -1050,6 +1056,8 @@ namespace Amc
                 if (k.StartsWith("Motion", StringComparison.OrdinalIgnoreCase)) continue;
                 // Timing calibration is not an appearance property; presets must not reset it.
                 if (string.Equals(k, "LyricOffset", StringComparison.OrdinalIgnoreCase)) continue;
+                // Same reason: the frame budget is a machine setting, not part of a look.
+                if (string.Equals(k, "FrameCap", StringComparison.OrdinalIgnoreCase)) continue;
                 ApplyKey(k, pair.Substring(eq + 1).Trim());
             }
             ClampAll();
@@ -1335,6 +1343,7 @@ namespace Amc
                 sb.AppendLine("Scale=" + Scale.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("Opacity=" + Opacity.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("LyricOffset=" + LyricOffset.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("FrameCap=" + FrameCap);
                 sb.AppendLine("ClickThrough=" + ClickThrough);
                 sb.AppendLine("ClickThroughMode=" + ClickThroughMode);
                 sb.AppendLine("HideFullscreen=" + HideFullscreen);
