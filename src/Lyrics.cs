@@ -674,6 +674,11 @@ namespace Amc
 
         public static LyricDoc Parse(string text, string source)
         {
+            return Parse(text, source, null, null);
+        }
+
+        public static LyricDoc Parse(string text, string source, string title, string artist)
+        {
             var doc = new LyricDoc();
             doc.Source = source ?? "";
             if (string.IsNullOrEmpty(text)) return doc;
@@ -731,22 +736,58 @@ namespace Amc
                 }
             }
             list.Sort(delegate (LyricLine a, LyricLine b) { return a.Time.CompareTo(b.Time); });
-            // Bilingual LRC files often put the translation / romanization on its own line a
-            // fraction of a second after the original. Those rows are not separate lyric lines:
-            // taking them as real lines makes the card jump to the translation and back. Keep
-            // the first (original) row of a tight group and drop a following row that is clearly
-            // a different script — romanization (Latin) after CJK, or a CJK translation after
-            // Latin / Japanese kana.
-            var filtered = new List<LyricLine>();
-            foreach (var line in list)
+            // Bilingual LRC files often put the translation / romanization on its own row,
+            // either at the same timestamp or a fraction of a second later, and sometimes
+            // before the original. Group rows of different script that are within one second
+            // and keep the row that matches the file's primary language; otherwise a line
+            // alternates between original, translation and romanization.
+            int kanaN = 0, hangulN = 0, hanN = 0, latinN = 0;
+            foreach (var l in list)
             {
-                if (filtered.Count > 0 && LooksSecondary(filtered[filtered.Count - 1], line))
+                switch (ScriptOf(l.Text))
                 {
-                    Log("  lrc skip secondary t=" + F2(line.Time) + " text=" +
-                        (line.Text.Length > 40 ? line.Text.Substring(0, 40) : line.Text));
+                    case 1: kanaN++; break;
+                    case 2: hangulN++; break;
+                    case 3: hanN++; break;
+                    case 4: latinN++; break;
+                }
+            }
+            int preferred = ScriptOf((title ?? "") + " " + (artist ?? ""));
+            var filtered = new List<LyricLine>();
+            int gi = 0;
+            while (gi < list.Count)
+            {
+                int gj = gi + 1;
+                int kind0 = ScriptOf(list[gi].Text);
+                bool conflict = false;
+                while (gj < list.Count && list[gj].Time - list[gi].Time <= 1.0)
+                {
+                    int nk = ScriptOf(list[gj].Text);
+                    if (nk == 0) break;
+                    if (nk != kind0) conflict = true;
+                    if (!conflict) break;
+                    gj++;
+                }
+                if (!conflict)
+                {
+                    filtered.Add(list[gi]);
+                    gi++;
                     continue;
                 }
-                filtered.Add(line);
+                int best = gi;
+                for (int k = gi + 1; k < gj; k++)
+                {
+                    if (ScriptRank(list[k].Text, preferred) > ScriptRank(list[best].Text, preferred))
+                        best = k;
+                }
+                filtered.Add(list[best]);
+                for (int k = gi; k < gj; k++)
+                {
+                    if (k == best) continue;
+                    Log("  lrc skip secondary t=" + F2(list[k].Time) + " text=" +
+                        (list[k].Text.Length > 40 ? list[k].Text.Substring(0, 40) : list[k].Text));
+                }
+                gi = gj;
             }
             // Drop duplicate timestamps (karaoke files often repeat a line) so the display
             // cannot flip between two entries that share a time stamp.
@@ -760,6 +801,37 @@ namespace Amc
             return doc;
         }
 
+
+        static int ScriptOf(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return 0;
+            bool kana = false, hangul = false, han = false;
+            int letters = 0, latin = 0;
+            foreach (char c in s)
+            {
+                if (c >= '\u3040' && c <= '\u30FF') kana = true;
+                else if (c >= '\uAC00' && c <= '\uD7AF') hangul = true;
+                else if (c >= '\u3400' && c <= '\u9FFF') han = true;
+                if (char.IsLetter(c)) letters++;
+                if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) latin++;
+            }
+            if (kana) return 1;
+            if (hangul) return 2;
+            if (han) return 3;
+            if (letters > 0 && latin >= letters * 0.8) return 4;
+            return 0;
+        }
+
+        static int ScriptRank(string s, int preferred)
+        {
+            int kind = ScriptOf(s);
+            if (kind == 1) return 6; // kana wins over Han-only translations
+            if (kind == 2) return 5; // Hangul wins over Han-only translations
+            if (kind == preferred) return 4;
+            if (kind == 3) return 2;
+            if (kind == 4) return 1;
+            return 0;
+        }
 
         static bool LooksSecondary(LyricLine prev, LyricLine cur)
         {
@@ -1047,7 +1119,7 @@ namespace Amc
                     if (sim > bestSim) { bestSim = sim; bestPath = f; }
                 }
                 if (bestPath == null || bestSim < 0.80) return null;
-                var doc = Parse(ReadTextSmart(bestPath), "local");
+                var doc = Parse(ReadTextSmart(bestPath), "local", title, artist);
                 if (doc.Lines.Count == 0 && !doc.Instrumental)
                 {
                     Log("  local file has no timed lines (plain text?) " +

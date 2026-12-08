@@ -3354,7 +3354,7 @@ namespace Amc
                         _lineShownIdx = -1;
                         _runTitle.Text = "Apple Music";
                         _runArtist.Text = "";
-                        _lyric.Text = TxtWait;
+                        ShowWaiting(TxtWait);
                         _barFill.Width = 0;
                         _barRow.Visibility = Visibility.Collapsed;
                         _controls.Visibility = Visibility.Collapsed;
@@ -3573,7 +3573,7 @@ namespace Amc
                 // Lyrics are fetched on a background thread, which can take a second or
                 // two. Keep something in the lyric line meanwhile instead of leaving it blank.
                 _lineText = TxtWait;
-                _lyric.Text = TxtWait;
+                ShowWaiting(TxtWait);
                 Animate(_lyric, 1.0, 200);
                 double dur = np.Dur.TotalSeconds;
                 string t = np.Title, a = artistOut;
@@ -3662,7 +3662,7 @@ namespace Amc
                 _pos = 0;
                 _lineIdx = -1;
                 _lineText = TxtWait;
-                _lyric.Text = TxtWait;
+                ShowWaiting(TxtWait);
                 _barFill.Width = 0;
                 return;
             }
@@ -3945,9 +3945,26 @@ namespace Amc
             }
         }
 
+        void HideActiveLyric()
+        {
+            if (_lyricActive == null) return;
+            _lyricActive.Visibility = Visibility.Collapsed;
+            _lyricActivePan.X = 0;
+            _panActiveKey = null;
+        }
+
+        void ShowWaiting(string text)
+        {
+            HideActiveLyric();
+            if (_lyric == null) return;
+            _lyric.Inlines.Clear();
+            _lyric.Text = text;
+        }
+
         void RefreshLyricText()
         {
             if (_lyric == null) return;
+            if (!_cfg.LyricMulti) HideActiveLyric();
             if (_cfg.LyricMulti)
             {
                 SetLyricContent(_lineIdx, string.IsNullOrEmpty(_lineText) ? TxtWait : _lineText);
@@ -3973,6 +3990,7 @@ namespace Amc
             _wordSung = -1;
             if (!_cfg.LyricMulti || _doc == null)
             {
+                HideActiveLyric();
                 // 长歌词滚动模式下不逐字上色（主人明确不要卡拉 OK 效果）；
                 // TTML 的词级数据仍保留，关掉滚动时可用于逐字显示。
                 List<LyricWord> words = _cfg.LyricMulti || _cfg.LyricScroll ? null : WordsFor(idx, activeText);
