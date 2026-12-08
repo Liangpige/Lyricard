@@ -4190,7 +4190,8 @@ namespace Amc
             {
                 _lyricPan.X = 0;
                 _lyricActivePan.X = 0;
-                if (_hostLyric != null && Math.Abs(_lyric.Width - _hostLyric.Width) > 0.5)
+                if (_hostLyric != null
+                    && (double.IsNaN(_lyric.Width) || Math.Abs(_lyric.Width - _hostLyric.Width) > 0.5))
                     _lyric.Width = _hostLyric.Width;
                 return;
             }
@@ -4216,7 +4217,7 @@ namespace Amc
             if (_cfg.LyricMulti)
             {
                 _lyricPan.X = 0;
-                if (Math.Abs(_lyric.Width - boxW) > 0.5) _lyric.Width = boxW;
+                if (double.IsNaN(_lyric.Width) || Math.Abs(_lyric.Width - boxW) > 0.5) _lyric.Width = boxW;
                 if (_lyricActive == null || _lyricActive.Visibility != Visibility.Visible) return;
                 string at = _lyricActive.Text == null ? "" : _lyricActive.Text.TrimEnd();
                 string akey = _lineIdx.ToString(CultureInfo.InvariantCulture) + "|"
@@ -4232,7 +4233,7 @@ namespace Amc
                 if (aover <= 0.5)
                 {
                     _lyricActivePan.X = 0;
-                    if (Math.Abs(_lyricActive.Width - boxW) > 0.5) _lyricActive.Width = boxW;
+                    if (double.IsNaN(_lyricActive.Width) || Math.Abs(_lyricActive.Width - boxW) > 0.5) _lyricActive.Width = boxW;
                     return;
                 }
                 double aneed = _panActiveW + 1.0;
@@ -4270,7 +4271,7 @@ namespace Amc
             if (overflow <= 0.5)
             {
                 _lyricPan.X = 0;
-                if (Math.Abs(_lyric.Width - boxW) > 0.5) _lyric.Width = boxW;
+                if (double.IsNaN(_lyric.Width) || Math.Abs(_lyric.Width - boxW) > 0.5) _lyric.Width = boxW;
                 return;
             }
             // A TextBlock that is only as wide as its box clips the rest of the line inside its
