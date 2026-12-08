@@ -3945,6 +3945,10 @@ namespace Amc
             }
         }
 
+        /// <summary>Multi-line mode draws the panned "active row" in its own overlay TextBlock
+        /// (so it can scroll on its own). That overlay outlives a line change, so every path
+        /// that writes a non-lyric notice must hide it first -- otherwise the previous song's
+        /// line keeps hanging above the new text.</summary>
         void HideActiveLyric()
         {
             if (_lyricActive == null) return;
@@ -3953,6 +3957,9 @@ namespace Amc
             _panActiveKey = null;
         }
 
+        /// <summary>Show a notice (Waiting / Searching / no session / instrumental / no lyrics)
+        /// with the multi-line overlay cleared, and drop any inline runs left from a multi-line
+        /// render -- setting Text alone does not remove them.</summary>
         void ShowWaiting(string text)
         {
             HideActiveLyric();
@@ -3991,7 +3998,7 @@ namespace Amc
             if (!_cfg.LyricMulti || _doc == null)
             {
                 HideActiveLyric();
-                // 长歌词滚动模式下不逐字上色（主人明确不要卡拉 OK 效果）；
+                // 长歌词滚动模式下不逐字上色（作者明确不要卡拉 OK 效果）；
                 // TTML 的词级数据仍保留，关掉滚动时可用于逐字显示。
                 List<LyricWord> words = _cfg.LyricMulti || _cfg.LyricScroll ? null : WordsFor(idx, activeText);
                 _lyric.Inlines.Clear();

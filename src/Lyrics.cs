@@ -753,16 +753,18 @@ namespace Amc
             // translator keyed it to the end of the sung line. Keep one row per sung line --
             // the one written in the song's own language -- or the card alternates between
             // original, translation and romanization.
+            // One scan classifies every row; the bilingual passes below reuse the table
+            // instead of re-walking the text for each pair.
+            int[] kinds = new int[list.Count];
             int kanaN = 0, hangulN = 0, hanN = 0, latinN = 0;
-            foreach (var l in list)
+            for (int i = 0; i < list.Count; i++)
             {
-                switch (ScriptOf(l.Text))
-                {
-                    case 1: kanaN++; break;
-                    case 2: hangulN++; break;
-                    case 3: hanN++; break;
-                    case 4: latinN++; break;
-                }
+                int k = ScriptOf(list[i].Text);
+                kinds[i] = k;
+                if (k == 1) kanaN++;
+                else if (k == 2) hangulN++;
+                else if (k == 3) hanN++;
+                else if (k == 4) latinN++;
             }
             int primary = PrimaryScript(kanaN, hangulN, hanN, latinN, title, artist);
             // Only treat the file as bilingual when nearly every row has a row of another
@@ -773,27 +775,33 @@ namespace Amc
             int pairs = 0;
             for (int i = 1; i < list.Count; i++)
             {
-                int pa = ScriptOf(list[i - 1].Text), pb = ScriptOf(list[i].Text);
+                int pa = kinds[i - 1], pb = kinds[i];
                 if (pa != 0 && pb != 0 && pa != pb && list[i].Time - list[i - 1].Time <= PairWindow) pairs++;
             }
             bool bilingual = list.Count >= 6 && pairs >= 4 && pairs * 10 >= (list.Count - 1) * 7;
             double win = bilingual ? PairWindow : 1.0;
+            // Compare each row with the last row that survived: in a bilingual file the
+            // translation always trails its original, so the survivor carries the language
+            // the next row must be measured against.
             var filtered = new List<LyricLine>();
-            foreach (var cur in list)
+            var filteredKind = new List<int>();
+            for (int i = 0; i < list.Count; i++)
             {
-                int ck = ScriptOf(cur.Text);
+                LyricLine cur = list[i];
+                int ck = kinds[i];
                 if (filtered.Count > 0 && ck != 0)
                 {
-                    var last = filtered[filtered.Count - 1];
-                    int lk = ScriptOf(last.Text);
-                    double dt = cur.Time - last.Time;
+                    int last = filtered.Count - 1;
+                    int lk = filteredKind[last];
+                    double dt = cur.Time - filtered[last].Time;
                     if (lk != 0 && lk != ck && dt >= 0 && dt <= win)
                     {
                         // Same sung line in two scripts: the better-ranked row wins.
-                        if (ScriptRank(cur.Text, primary) > ScriptRank(last.Text, primary))
+                        if (ScriptRank(ck, primary) > ScriptRank(lk, primary))
                         {
-                            Log("  lrc skip secondary t=" + F2(last.Time) + " text=" + Clip(last.Text));
-                            filtered[filtered.Count - 1] = cur;
+                            Log("  lrc skip secondary t=" + F2(filtered[last].Time) + " text=" + Clip(filtered[last].Text));
+                            filtered[last] = cur;
+                            filteredKind[last] = ck;
                         }
                         else
                         {
@@ -803,6 +811,7 @@ namespace Amc
                     }
                 }
                 filtered.Add(cur);
+                filteredKind.Add(ck);
             }
             // Drop duplicate timestamps (karaoke files often repeat a line) so the display
             // cannot flip between two entries that share a time stamp.
@@ -856,9 +865,9 @@ namespace Amc
             return latinN > hanN ? 4 : 3;
         }
 
-        static int ScriptRank(string s, int preferred)
+        /// <summary>Higher wins when one sung line shows up in two scripts.</summary>
+        static int ScriptRank(int kind, int preferred)
         {
-            int kind = ScriptOf(s);
             if (kind == 0) return 0;
             if (kind == preferred) return 6; // the song's own language always wins
             if (kind == 1) return 5;         // kana beats Han-only translations
@@ -871,58 +880,6 @@ namespace Amc
         {
             if (string.IsNullOrEmpty(s)) return "";
             return s.Length > 40 ? s.Substring(0, 40) : s;
-        }
-
-        static bool LooksSecondary(LyricLine prev, LyricLine cur)
-        {
-            double dt = cur.Time - prev.Time;
-            if (dt < 0 || dt > 1.0) return false;
-            bool pk = HasKana(prev.Text), ph = HasHan(prev.Text), pg = HasHangul(prev.Text);
-            bool ck = HasKana(cur.Text), ch = HasHan(cur.Text), cg = HasHangul(cur.Text);
-            bool pl = MostlyLatin(prev.Text), cl = MostlyLatin(cur.Text);
-            // Japanese / Korean original followed by a Han-only Chinese translation.
-            if ((pk || pg) && ch && !ck && !cg) return true;
-            // CJK original followed by a Latin romanization or English translation.
-            if ((pk || ph || pg) && cl && !ch && !ck && !cg) return true;
-            // English original followed by a CJK translation.
-            if (pl && (ch || ck || cg) && !cl) return true;
-            return false;
-        }
-
-        static bool HasKana(string s)
-        {
-            if (string.IsNullOrEmpty(s)) return false;
-            foreach (char c in s)
-                if ((c >= '\u3040' && c <= '\u30FF')) return true;
-            return false;
-        }
-
-        static bool HasHangul(string s)
-        {
-            if (string.IsNullOrEmpty(s)) return false;
-            foreach (char c in s)
-                if (c >= '\uAC00' && c <= '\uD7AF') return true;
-            return false;
-        }
-
-        static bool HasHan(string s)
-        {
-            if (string.IsNullOrEmpty(s)) return false;
-            foreach (char c in s)
-                if (c >= '\u3400' && c <= '\u9FFF') return true;
-            return false;
-        }
-
-        static bool MostlyLatin(string s)
-        {
-            if (string.IsNullOrEmpty(s)) return false;
-            int letters = 0, latin = 0;
-            foreach (char c in s)
-            {
-                if (char.IsLetter(c)) letters++;
-                if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) latin++;
-            }
-            return letters > 0 && latin >= letters * 0.8;
         }
 
         static double Stamp(Match m)
