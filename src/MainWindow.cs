@@ -1607,10 +1607,9 @@ namespace Amc
         UIElement LookPage()
         {
             // The board is a draft, not a mirror, and every stop rebuilds this page: create it
-            // here, then let BoardStop draw it only while 画板 is the current stop. 预设 still
-            // touches it -- applying a preset refreshes the board through _preview.
-            // The board is a draft, not a mirror, and every stop rebuilds this page: carry the
-            // working draft across the rebuild so switching stops does not bin what was dragged.
+            // here, let BoardStop draw it only while 画板 is the current stop (预设 still touches
+            // it -- applying a preset refreshes the board through _preview), and carry the working
+            // draft across the rebuild so switching stops does not bin what was dragged.
             // 应用 / 取消 / 刷新 / 模板尺寸 and presets clear it explicitly.
             if (_preview != null)
             {
