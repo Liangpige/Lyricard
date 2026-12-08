@@ -48,7 +48,6 @@ namespace Amc
         Config _cfg;
         SmtcService _smtc;
         LyricsService _lyr = new LyricsService();
-        DispatcherTimer _timer;
 
         Border _shadowHost;
         ScaleTransform _inScale;
@@ -142,7 +141,7 @@ namespace Amc
         ScaleTransform _artScale;
         RotateTransform _artRotate;
         bool _spinOn;
-        // Level bars: one Rectangle per bar, grown from the bottom on the card's existing 33 ms tick.
+        // Level bars: one Rectangle per bar, grown from the bottom on the card's own tick.
         Canvas _barsHost;
         Rectangle[] _bars;
         double[] _barsEnv;
@@ -202,7 +201,7 @@ namespace Amc
         double _durShown;
         int _lineIdx = -1;
         int _tickCount;
-        DateTime _lastTick = DateTime.Now;
+        double _lastBody;
         DateTime _lineShownAt = DateTime.Now;
         string _lineText = "";
         // AMLL TTML karaoke: one Run per timed span on the active row.
@@ -279,17 +278,25 @@ namespace Amc
             SourceInitialized += OnSourceInitialized;
             Loaded += OnLoaded;
             DpiChanged += delegate { ScheduleClamp(); };
-            Closed += delegate { DetachDisplayHook(); };
+            Closed += delegate { DetachDisplayHook(); CompositionTarget.Rendering -= OnFrame; };
             Closing += delegate { RememberPosition(); _cfg.Save(); };
 
-            _timer = new DispatcherTimer(DispatcherPriority.Render);
-            _timer.Interval = TimeSpan.FromMilliseconds(33);
+            // 60 fps: the lyric scroll, the karaoke highlight and the progress bar all advance
+            // on this tick, and 33 ms made a long line's pan visibly step. Every effect that used
+            // to assume "one tick = 1/30 s" now takes dt instead, so the cadence can change here
+            // without the cover spinning twice as fast.
+            //
+            // The tick rides CompositionTarget.Rendering rather than a DispatcherTimer, because
+            // the dispatcher timer is quantised to the 15.6 ms kernel timer: measured, a 16.7 ms
+            // interval fired every 31 ms (32/s) and a 5 ms one still every 15.6 ms (64/s), so 60
+            // was unreachable and the cadence jittered between 15 and 31 ms. The composition
+            // frame follows the display (~150/s on this 179 Hz panel) and keeps coming at ~32/s
+            // while the card is hidden, which is all the idle poll needs.
+            CompositionTarget.Rendering += OnFrame;
             // Moving or resizing the card changes what sits behind the 6 px ring: sample on the
             // very next tick instead of waiting for the regular cadence.
             LocationChanged += delegate { _bgTick = 99; };
             SizeChanged += delegate { _bgTick = 99; };
-            _timer.Tick += Tick;
-            _timer.Start();
 
         }
 
@@ -825,7 +832,7 @@ namespace Amc
         /// a fixed arch across the row plus a slow wobble per bar; attack is quick, release is slow, so
         /// the row breathes instead of flickering.
         /// </summary>
-        void StepBars(bool playing)
+        void StepBars(bool playing, double dt)
         {
             if (_bars == null || _bars.Length == 0 || _barsEnv == null) return;
             // The row's colour is compared here, on the frame path, because every other entry point
@@ -869,8 +876,13 @@ namespace Amc
                 if (target > 1.0) target = 1.0;
                 if (target < 0.0) target = 0.0;
                 double cur = _barsEnv[i];
+                // The attack/release coefficients are tuned per 30 fps frame (the rate the
+                // presets were made on). Raising the tick must not make the row twice as jumpy,
+                // so re-derive the per-frame alpha from dt: same curve per second.
                 double k = target > cur ? _cfg.BarsAttack : _cfg.BarsRelease;
-                cur += (target - cur) * k;
+                double alpha = 1.0 - Math.Pow(1.0 - k, dt * 30.0);
+                if (alpha < 0.0) alpha = 0.0; else if (alpha > 1.0) alpha = 1.0;
+                cur += (target - cur) * alpha;
                 _barsEnv[i] = cur;
                 double bh = cur * h;
                 double minH = Math.Min(h, Math.Max(0.0, _cfg.BarsMinHeight));
@@ -3181,9 +3193,34 @@ namespace Amc
             catch { return _defaultFont; }
         }
 
-        void Tick(object sender, EventArgs e)
+        /// <summary>Millisecond clock for the frame delta. Stopwatch, not DateTime: the wall
+        /// clock only has a 15.6 ms granularity here, which would make dt alternate between 0 and
+        /// 15.6 ms and stall the pan.</summary>
+        readonly System.Diagnostics.Stopwatch _frameClock = System.Diagnostics.Stopwatch.StartNew();
+
+        double _lastFrame;   // seconds of the previous composition frame
+        double _frameAcc;    // frame time not yet spent on a tick
+
+        /// <summary>One composition frame: run the tick 60 times a second. Frames arrive faster
+        /// than that on this 179 Hz panel, so the leftover frame time is carried and spent on the
+        /// next frame (a plain "skip unless >= 16.7 ms" rule would sync to every third frame and
+        /// settle at 50/s). The cap keeps the per-frame work at 60 Hz while a 60 Hz panel still
+        /// ticks on every single frame.</summary>
+        void OnFrame(object sender, EventArgs e)
         {
-            TickBody();
+            const double Step = 1.0 / 60.0;
+            double now = _frameClock.Elapsed.TotalSeconds;
+            double frame = now - _lastFrame;
+            _lastFrame = now;
+            if (frame < 0 || frame > 0.5) frame = Step;   // first frame, or resumed after a stall
+            _frameAcc += frame;
+            if (_frameAcc < Step) return;
+            _frameAcc -= Step;
+            if (_frameAcc > Step * 2) _frameAcc = 0;      // do not replay a backlog
+            double dt = now - _lastBody;
+            _lastBody = now;
+            if (dt > 0.5) dt = 0.5;
+            TickBody(dt);
         }
 
         /// <summary>Reasons to stay off the desktop: the menu toggled us off, or a fullscreen app owns the screen.</summary>
@@ -3204,7 +3241,7 @@ namespace Amc
                 }
                 return;
             }
-            if (++_fsTick < 9) return;
+            if (++_fsTick < 18) return;
             _fsTick = 0;
             bool now = FullscreenWatch.IsActiveOnCardMonitor(_hwnd);
             if (now == _fsPending) { if (_fsSame < 3) _fsSame++; }
@@ -3228,7 +3265,7 @@ namespace Amc
                 if (_bgBright) { _bgBright = false; ApplyLook(); }
                 return;
             }
-            if (++_bgTick < 3) return;   // ~10 Hz: a flip lands well inside a blink
+            if (++_bgTick < 6) return;   // ~10 Hz: a flip lands well inside a blink
             _bgTick = 0;
             try
             {
@@ -3248,9 +3285,13 @@ namespace Amc
             catch { }
         }
 
-        void TickBody()
+        /// <summary>One lyric/clock step. <paramref name="dt"/> is the seconds since the last
+        /// step (already clamped by the caller); it drives the cover spin and the bar envelopes.</summary>
+        void TickBody(double dt)
         {
-            // "transport" click-through lives on the same 33 ms beat as everything else: one
+            DateTime nowT = DateTime.Now;
+
+            // "transport" click-through lives on the same beat as everything else: one
             // cursor read plus a rect test, and a style flip only when the mouse crosses the row.
             UpdateTransportHot();
             UpdateFullscreenHide();
@@ -3258,7 +3299,7 @@ namespace Amc
 
             // Nothing else is allowed to bury the card: re-assert the topmost band position
             // about twice a second (cheap, does not activate or repaint).
-            if (++_topTicks >= 45)
+            if (++_topTicks >= 90)
             {
                 _topTicks = 0;
                 if (IsVisible && !_menuOpen && !_fsHidden && !Native.ForegroundIsShell()) Native.BringToTop(_hwnd);
@@ -3287,7 +3328,7 @@ namespace Amc
                     _hintPlayer = AudioPeak.AudiblePlayerWithoutSession(ids);
                 }
                 if (_hintPlayer != null) _audibleTicks++; else _audibleTicks = 0;
-                if (_audibleTicks >= 4)
+                if (_audibleTicks >= 8)
                 {
                     _idle = false;
                     if (!IsVisible && !Hidden()) ShowAnimated();
@@ -3417,15 +3458,15 @@ namespace Amc
                 SetPlayIcon(np.Playing, true);
             }
             if (np.Playing) SpinResume(); else SpinPause();
-            // One revolution per 36 s, advanced on the card's own 30 fps timer. A layered window
-            // pushes a full bitmap per frame, so the frame rate *is* the cost; 30 fps halves what
-            // the old 60 fps animation clock burned and still looks continuous.
+            // One revolution per 36 s, advanced by wall time on the card's own timer. A layered
+            // window pushes a full bitmap per frame, so the frame rate *is* the cost - hence dt
+            // here instead of a per-frame step, or raising the tick would double the speed.
             if (_spinOn && _artRotate != null && IsRoundArt)
             {
-                _spinAngle = (_spinAngle + 360.0 / 36.0 / 30.0) % 360.0;
+                _spinAngle = (_spinAngle + 360.0 / 36.0 * dt) % 360.0;
                 _artRotate.Angle = _spinAngle;
             }
-            StepBars(np.Playing);
+            StepBars(np.Playing, dt);
             if (_coverSpectrum != null) _coverSpectrum.Step(np.Playing, _artRotate.Angle);
 
             var artistOut = "";
@@ -3488,11 +3529,7 @@ namespace Amc
             // progress: run our own clock at 1x and *slew* toward the SMTC estimate instead of
             // snapping to it. Apple's Position only lands every ~3s, so snapping made the lyric
             // line jump back and forth right on line boundaries.
-            var nowT = DateTime.Now;
-            double dt = (nowT - _lastTick).TotalSeconds;
-            if (dt < 0) dt = 0;
-            if (dt > 0.5) dt = 0.5;
-            _lastTick = nowT;
+            // dt comes from the top of TickBody: the playhead advances 1:1 with wall time.
 
             // Around an auto-advance SMTC hands us half-updated snapshots: the position resets
             // first, the title follows a beat later, and for a moment the *previous* title comes
@@ -3741,7 +3778,7 @@ namespace Amc
                 _endHoldAt = nowT;
             }
             _tickCount++;
-            if (_tickCount % 60 == 0)
+            if (_tickCount % 120 == 0)
                 LyricsService.Log("clock pos=" + _pos.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                     + " target=" + target.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                     + " err=" + (target - _pos).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
