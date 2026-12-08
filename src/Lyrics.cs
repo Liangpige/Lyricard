@@ -731,16 +731,86 @@ namespace Amc
                 }
             }
             list.Sort(delegate (LyricLine a, LyricLine b) { return a.Time.CompareTo(b.Time); });
+            // Bilingual LRC files often put the translation / romanization on its own line a
+            // fraction of a second after the original. Those rows are not separate lyric lines:
+            // taking them as real lines makes the card jump to the translation and back. Keep
+            // the first (original) row of a tight group and drop a following row that is clearly
+            // a different script — romanization (Latin) after CJK, or a CJK translation after
+            // Latin / Japanese kana.
+            var filtered = new List<LyricLine>();
+            foreach (var line in list)
+            {
+                if (filtered.Count > 0 && LooksSecondary(filtered[filtered.Count - 1], line))
+                {
+                    Log("  lrc skip secondary t=" + F2(line.Time) + " text=" +
+                        (line.Text.Length > 40 ? line.Text.Substring(0, 40) : line.Text));
+                    continue;
+                }
+                filtered.Add(line);
+            }
             // Drop duplicate timestamps (karaoke files often repeat a line) so the display
             // cannot flip between two entries that share a time stamp.
             var uniq = new List<LyricLine>();
-            for (int i = 0; i < list.Count; i++)
+            for (int i = 0; i < filtered.Count; i++)
             {
-                if (uniq.Count > 0 && Math.Abs(uniq[uniq.Count - 1].Time - list[i].Time) < 0.001) continue;
-                uniq.Add(list[i]);
+                if (uniq.Count > 0 && Math.Abs(uniq[uniq.Count - 1].Time - filtered[i].Time) < 0.001) continue;
+                uniq.Add(filtered[i]);
             }
             doc.Lines = uniq;
             return doc;
+        }
+
+
+        static bool LooksSecondary(LyricLine prev, LyricLine cur)
+        {
+            double dt = cur.Time - prev.Time;
+            if (dt < 0 || dt > 1.0) return false;
+            bool pk = HasKana(prev.Text), ph = HasHan(prev.Text), pg = HasHangul(prev.Text);
+            bool ck = HasKana(cur.Text), ch = HasHan(cur.Text), cg = HasHangul(cur.Text);
+            bool pl = MostlyLatin(prev.Text), cl = MostlyLatin(cur.Text);
+            // Japanese / Korean original followed by a Han-only Chinese translation.
+            if ((pk || pg) && ch && !ck && !cg) return true;
+            // CJK original followed by a Latin romanization or English translation.
+            if ((pk || ph || pg) && cl && !ch && !ck && !cg) return true;
+            // English original followed by a CJK translation.
+            if (pl && (ch || ck || cg) && !cl) return true;
+            return false;
+        }
+
+        static bool HasKana(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            foreach (char c in s)
+                if ((c >= '\u3040' && c <= '\u30FF')) return true;
+            return false;
+        }
+
+        static bool HasHangul(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            foreach (char c in s)
+                if (c >= '\uAC00' && c <= '\uD7AF') return true;
+            return false;
+        }
+
+        static bool HasHan(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            foreach (char c in s)
+                if (c >= '\u3400' && c <= '\u9FFF') return true;
+            return false;
+        }
+
+        static bool MostlyLatin(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            int letters = 0, latin = 0;
+            foreach (char c in s)
+            {
+                if (char.IsLetter(c)) letters++;
+                if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) latin++;
+            }
+            return letters > 0 && latin >= letters * 0.8;
         }
 
         static double Stamp(Match m)
