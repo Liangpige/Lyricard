@@ -406,5 +406,12 @@ namespace Amc
             a.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(1.0)));
             tr.BeginAnimation(TranslateTransform.XProperty, a);
         }
+
+        void Animate(UIElement el, double to, int ms)
+        {
+            var a = new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms));
+            a.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
+            el.BeginAnimation(UIElement.OpacityProperty, a);
+        }
     }
 }

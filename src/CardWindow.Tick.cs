@@ -618,13 +618,6 @@ namespace Amc
             return false;
         }
 
-        void Animate(UIElement el, double to, int ms)
-        {
-            var a = new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms));
-            a.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
-            el.BeginAnimation(UIElement.OpacityProperty, a);
-        }
-
         // Desaturate the cover and let its darkest pixels go semi-transparent so the
         // wallpaper shows through. WPF has no built-in effect for "luminance to alpha"
         // and the pixel-shader route needs fxc.exe (not installed here), so do it on the
