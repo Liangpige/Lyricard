@@ -620,77 +620,9 @@ namespace Amc
             double total = np.Dur.TotalSeconds;
             _durShown = total;
             double target = np.EstimateSeconds(nowT);
-            // End of the track, but the player has not published the next title yet. Park on the
-            // last frame and stop doing position math: QQ Music keeps the old title for up to a
-            // second at the boundary, and every reset to zero here would bounce straight back to
-            // "duration" on the next tick -- that was the 30Hz flicker between the last line and
-            // "Waiting for music" (log: line idx=35 / idx=-1 alternating every 45ms).
-            if (_endHold)
-            {
-                // Most players reset the reported position to ~0 a moment before they publish the
-                // next title, so "position jumped back" alone is not a reason to un-hold: that would
-                // flash the first lyric line for half a second at every track change. Only accept it
-                // once it has persisted long enough that it cannot be the boundary any more.
-                bool moved = target < total - 5.0;
-                bool stale = moved && (nowT - _endHoldAt).TotalSeconds > 2.5;
-                if (total <= 1 || stale) { _endHold = false; }
-                else _pos = total;
-            }
-            // A player that keeps reporting the same position (NetEase: 0.35 forever, and 0.0 while
-            // paused) must never be allowed to yank the bar back - that is what looked like
-            // "paused, and the progress restarted".
-            bool trustTarget = !np.PosFrozen && !np.PosUntrusted;
-            if (_endHold)
-            {
-                // Latched at the end of the track: nothing to advance, nothing to correct.
-            }
-            // Snap only for a real discontinuity. This used to be 1.2s, which left a one-second
-            // lag to be "slewed" away -- and the slew could run at 3.5x real time, which is what
-            // made the lyric sit still and then fly through half a verse.
-            else if (_pos < 0 || (trustTarget && Math.Abs(target - _pos) > 0.8))
-            {
-                _pos = target;
-            }
-            else
-            {
-                if (np.Playing) _pos += dt;
-                double err = target - _pos;
-                // A player whose timestamps proved fake gets no correction at all - the sliver of
-                // slew would otherwise drag the bar back to its fake zero over a minute.
-                double corr = trustTarget ? err * 0.10 : 0.0;
-                if (!trustTarget)
-                {
-                    // Untrusted player: follow its timeline instead of free-running away from it
-                    // (NetEase's own clock can tick slower than wall time, which used to leave the
-                    // bar half a minute ahead of the lyrics). Forward only - the position never
-                    // decreases, so pausing can not look like a restart.
-                    if (np.Playing)
-                    {
-                        if (target > _pos) _pos = target;
-                        // never lead the player's own timeline by more than a hair, or the lyrics
-                        // would run a second early on top of the player's own lead
-                        else if (_pos - target > 0.35) _pos = target + 0.35;
-                    }
-                }
-                // Correction as a function of elapsed time, not of frames. A per-frame +/-0.04 at
-                // 60 Hz added up to 2.4s per second on top of dt -- so a lagging clock caught up by
-                // racing the lyrics. Cap the catch-up at 30% faster than real time, and never
-                // overshoot the target.
-                double slew = dt * 0.30;
-                if (corr > slew) corr = slew;
-                if (corr < -slew) corr = -slew;
-                if (Math.Abs(corr) > Math.Abs(err)) corr = err;
-                _pos += corr;
-                if (_pos < 0) _pos = 0;
-            }
-            // Either branch can land us on the end of the track (Snap to the reported duration, or
-            // the clock walking past it). Freeze there once, from wherever it happened.
-            if (!_endHold && np.Playing && total > 1 && _pos > total - 0.4)
-            {
-                _pos = total;
-                _endHold = true;
-                _endHoldAt = nowT;
-            }
+            // The walk itself lives in PlaybackSession (snap threshold, slew cap, end-of-track
+            // latch, trust rules) so those rules can be tested without a window.
+            _clock.Advance(target, total, np.Playing, np.PosFrozen, np.PosUntrusted, dt, nowT);
             _tickCount++;
             if (_tickCount % 120 == 0)
                 LyricsService.Log("clock pos=" + _pos.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)

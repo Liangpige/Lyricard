@@ -45,6 +45,7 @@ static class Smoke
         Run("log redacts user paths", LogRedact);
         Run("log rotates at 5 MB", LogRotation);
         Run("cache cap prunes the oldest files", CacheCap);
+        Run("playback clock snaps, slews and latches", PlaybackClockWalk);
 
         Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
         Environment.Exit(fail == 0 ? 0 : 1);
@@ -233,6 +234,51 @@ static class Smoke
         {
             dirField.SetValue(null, oldDir);
         }
+    }
+
+    static void PlaybackClockWalk()
+    {
+        Type t = asm.GetType("Amc.PlaybackSession");
+        Expect(t != null, "PlaybackSession type not found");
+        if (t == null) return;
+        object s = Activator.CreateInstance(t, true);
+        MethodInfo adv = t.GetMethod("Advance");
+        FieldInfo pos = t.GetField("Position");
+        FieldInfo endHold = t.GetField("EndHold");
+        FieldInfo endAt = t.GetField("EndHoldAt");
+        DateTime now = new DateTime(2026, 12, 10, 1, 0, 0, DateTimeKind.Local);
+
+        // A real discontinuity snaps instead of being slewed away.
+        pos.SetValue(s, 10.0);
+        adv.Invoke(s, new object[] { 12.0, 200.0, true, false, false, 0.016, now });
+        Expect(Near((double)pos.GetValue(s), 12.0), "snap: " + pos.GetValue(s));
+
+        // A small error is walked at 10%, capped to 30% of dt and never overshooting.
+        adv.Invoke(s, new object[] { 12.5, 200.0, true, false, false, 0.016, now });
+        double walked = (double)pos.GetValue(s);
+        Expect(Near(walked, 12.0 + 0.016 + 0.0048), "slew: " + walked);
+
+        // An untrusted player is followed forward-only, never dragged backwards.
+        pos.SetValue(s, 10.0);
+        adv.Invoke(s, new object[] { 5.0, 200.0, true, false, true, 0.016, now });
+        Expect(Near((double)pos.GetValue(s), 5.35), "untrusted: " + pos.GetValue(s));
+
+        // Reaching the end latches there instead of bouncing back to zero.
+        pos.SetValue(s, 199.8);
+        adv.Invoke(s, new object[] { 199.9, 200.0, true, false, false, 0.016, now });
+        Expect((bool)endHold.GetValue(s), "end latch flag");
+        Expect(Near((double)pos.GetValue(s), 200.0), "end latch pos: " + pos.GetValue(s));
+
+        // A player that reports zero for more than 2.5 s is a new track, not the boundary.
+        endAt.SetValue(s, now.AddSeconds(-3));
+        adv.Invoke(s, new object[] { 0.0, 200.0, true, false, false, 0.016, now });
+        Expect(!(bool)endHold.GetValue(s), "end hold was not released");
+        Expect((double)pos.GetValue(s) < 1.0, "position after release: " + pos.GetValue(s));
+    }
+
+    static bool Near(double a, double b)
+    {
+        return Math.Abs(a - b) < 0.02;
     }
 
     // ---------- helpers ----------

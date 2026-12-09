@@ -206,17 +206,18 @@ namespace Amc
         DateTime _seenSince = DateTime.MinValue;
         string _holdLogged = "";
         DateTime _unstableSince = DateTime.MinValue;
-        // The track reached its end and the player has not announced the next one yet: freeze on
-        // the last frame rather than resetting to zero on every tick.
-        bool _endHold;
-        DateTime _endHoldAt = DateTime.MinValue;
+        // The position clock lives in its own class (PlaybackSession.cs) so its rules can be
+        // unit tested; these four names are the old field names, now proxied onto it.
+        readonly PlaybackSession _clock = new PlaybackSession();
+        double _pos { get { return _clock.Position; } set { _clock.Position = value; } }
+        double _lastPos { get { return _clock.LastPosition; } set { _clock.LastPosition = value; } }
+        bool _endHold { get { return _clock.EndHold; } set { _clock.EndHold = value; } }
+        DateTime _endHoldAt { get { return _clock.EndHoldAt; } set { _clock.EndHoldAt = value; } }
         // A VIP preview stops at 60 s and the player jumps straight into the next song: the
         // reported position snaps back to ~0 while the title lags behind for a beat or two.
         // Without a guard the bar and the lyric line lurch twice in 300 ms (""抽搐""). While a
         // switch is settling we hold one clean zero state instead of replaying each partial.
         DateTime _switchUntil = DateTime.MinValue;
-        double _lastPos = 0;
-        double _pos = -1;
         double _durShown;
         int _lineIdx = -1;
         int _tickCount;
