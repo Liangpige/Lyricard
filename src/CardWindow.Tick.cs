@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // CardWindow.cs
 //
 /// The desktop card itself: one always-on-top, click-through-where-empty window that
@@ -302,7 +302,7 @@ namespace Amc
                         _lineIdx = -1;
                         _lineText = "";
                         _lineShownIdx = -1;
-                        _runTitle.Text = "Apple Music";
+                        _runTitle.Text = _playerName;
                         _runArtist.Text = "";
                         ShowWaiting(TxtWait);
                         _barFill.Width = 0;
@@ -333,6 +333,8 @@ namespace Amc
                 return;
             }
             if (!IsVisible && !Hidden()) ShowAnimated();
+            // Which player is driving us right now; used for the title fallback and the idle card.
+            if (!string.IsNullOrEmpty(np.Aumid)) _playerName = Players.DisplayName(np.Aumid);
             // A track with no artwork at all would otherwise leave the disc dimmed forever.
             if (_artPending && (DateTime.Now - _artPendingAt).TotalSeconds > 1.5) _artPending = false;
             if (_artHost.Opacity < 1.0) _artHost.Opacity = 1.0;
@@ -382,7 +384,9 @@ namespace Amc
             var albumOut = "";
             TextUtil.SplitArtistAlbum(np.Artist, out artistOut, out albumOut);
 
-            string ttl = string.IsNullOrEmpty(np.Title) ? "Apple Music" : np.Title;
+            string ttl = string.IsNullOrEmpty(np.Title)
+                ? (_playerName.Length > 0 ? _playerName : "")
+                : np.Title;
             string art = FitToBox(CapChars(artistOut, ModuleKind.Artist), _boxArtistW, _artist.FontSize, WeightOf(_cfg.ArtistWeight), _runArtist.FontFamily);
             double titleBoxW = _boxTitleW;
             if (Model != null && Model.TitleArtistInline && art.Length > 0)
@@ -1704,7 +1708,6 @@ namespace Amc
             _card.ContextMenu = BuildMenu();
             // the replaced menu and its item handlers are otherwise kept alive forever
             if (TrayRef != null) TrayRef.Relang();
-            if (_settings != null) _settings.Relang();
         }
 
         /// <summary>True when a media session is currently being shown.</summary>

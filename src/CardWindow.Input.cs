@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // CardWindow.cs
 //
 /// The desktop card itself: one always-on-top, click-through-where-empty window that
@@ -215,8 +215,6 @@ namespace Amc
             else ApplyBackdrop();
         }
 
-        SettingsWindow _settings;
-
         /// <summary>The main page lives in its own window; the card just opens it.</summary>
         public void OpenMainPage()
         {
@@ -224,35 +222,21 @@ namespace Amc
             catch (Exception ex) { LyricsService.Log("main page failed: " + ex.GetType().Name + ": " + ex.Message); }
         }
 
+        // No standalone settings window any more: everything lives on the appearance page.
         public void OpenSettings()
         {
-            // One settings surface only: the appearance page of the main window. The old
-            // standalone panel (SettingsWindow) is retired but left compiled so the change
-            // can be reverted in a single commit.
             try
             {
                 var mw = MainWindow.Open(_cfg, this);
                 mw.ShowPage("look");
                 LyricsService.Log("settings -> appearance page");
-                return;
             }
-            catch (Exception ex) { LyricsService.Log("settings page failed: " + ex.Message); }
-            if (_settings != null)
+            catch (Exception ex)
             {
-                try { _settings.Activate(); _settings.Focus(); } catch { }
-                return;
+                LyricsService.Log("settings page failed: " + ex.Message);
+                MessageBox.Show(this, Strings.T("err.settings"), Strings.T("app.title"),
+                                MessageBoxButton.OK, MessageBoxImage.Warning);
             }
-            _settings = new SettingsWindow(_cfg, this);
-            _settings.Closed += delegate { _settings = null; Native.BringToTop(_hwnd); };
-            _settings.Show();
-            Rect wa = WorkArea();
-            try
-            {
-                _settings.Left = wa.Left + (wa.Width - _settings.ActualWidth) / 2;
-                _settings.Top = wa.Top + (wa.Height - _settings.ActualHeight) / 2;
-            }
-            catch { }
-            LyricsService.Log("settings at " + _settings.Left + "," + _settings.Top + " size " + _settings.ActualWidth + "x" + _settings.ActualHeight + " dpi " + DpiScale());
         }
 
         byte[] _holderRef;

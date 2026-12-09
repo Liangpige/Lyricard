@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // CardWindow.cs
 //
 /// The desktop card itself: one always-on-top, click-through-where-empty window that
@@ -89,6 +89,10 @@ namespace Amc
         ReactorTargets _reactorTargets;
         bool _motionParked;
         bool _bassHooked;
+        /// <summary>Display name of the player that last drove the card ("Apple Music", "Spotify").
+        /// The idle card used to be hard-coded to Apple Music, which is wrong for the other nine
+        /// bound players; this keeps the last real name instead.</summary>
+        string _playerName = "";
         readonly System.Diagnostics.Stopwatch _bassClock = new System.Diagnostics.Stopwatch();
         double _bassLast;
         int _visSeq;
@@ -293,7 +297,15 @@ namespace Amc
             SourceInitialized += OnSourceInitialized;
             Loaded += OnLoaded;
             DpiChanged += delegate { ScheduleClamp(); };
-            Closed += delegate { DetachDisplayHook(); CompositionTarget.Rendering -= OnFrame; };
+            Closed += delegate
+            {
+                // Both hooks are static events: leaving the bass one attached kept the closed
+                // window (and its whole visual tree) alive for the life of the process.
+                CompositionTarget.Rendering -= OnBassFrame;
+                _bassHooked = false;
+                DetachDisplayHook();
+                CompositionTarget.Rendering -= OnFrame;
+            };
             Closing += delegate { RememberPosition(); _cfg.Save(); };
 
             // 60 fps: the lyric scroll, the karaoke highlight and the progress bar all advance
