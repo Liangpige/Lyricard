@@ -165,9 +165,23 @@ namespace Amc
                     done += n;
                     if (progress != null) progress((int)done, (int)total);
                 }
+                // A half-closed connection used to leave a short zip behind and the failure only
+                // surfaced later as "zip has no Lyricard.exe"; check the length while we can.
+                if (total > 0 && done != total)
+                {
+                    try { File.Delete(zip); } catch { }
+                    throw new Exception("download truncated (" + done + "/" + total + " bytes)");
+                }
             }
 
-            if (!string.IsNullOrEmpty(info.Sha256))
+            // The digest is what makes "download and run this exe" safe. GitHub publishes one for
+            // every asset, so a release without it is not something we install automatically.
+            if (string.IsNullOrEmpty(info.Sha256))
+            {
+                try { File.Delete(zip); } catch { }
+                throw new Exception("release has no sha256 digest - download it from GitHub by hand");
+            }
+
             {
                 string got;
                 using (var sha = SHA256.Create())
@@ -179,7 +193,6 @@ namespace Amc
                     throw new Exception("checksum mismatch");
                 }
             }
-
             // The zip holds one exe plus docs; only the exe is replaced, so data\ and the rest of
             // the folder stay untouched.
             string exe = Path.Combine(dir, "Lyricard.exe");
@@ -234,25 +247,13 @@ namespace Amc
             System.Threading.Thread.Sleep(300);
 
             string old = self + ".old";
-            try { if (File.Exists(old)) File.Delete(old); } catch { }
-            for (int attempt = 0; attempt < 20; attempt++)
+            string error;
+            if (!SwapExe(self, newExe, out error))
             {
-                try
-                {
-                    File.Move(self, old);
-                    File.Move(newExe, self);
-                    break;
-                }
-                catch (Exception ex)
-                {
-                    if (attempt == 19)
-                    {
-                        try { File.WriteAllText(Path.Combine(dir, "update-failed.txt"), ex.ToString()); } catch { }
-                        return 1;
-                    }
-                    System.Threading.Thread.Sleep(250);
-                }
+                try { File.WriteAllText(Path.Combine(dir, "update-failed.txt"), error ?? "unknown"); } catch { }
+                return 1;
             }
+
             try
             {
                 var psi = new ProcessStartInfo(self, "--background");
@@ -264,11 +265,106 @@ namespace Amc
             // it a few tries instead of leaving a 300 KB .old next to the exe on every update.
             for (int i = 0; i < 20; i++)
             {
-                try { File.Delete(old); break; }
-                catch { System.Threading.Thread.Sleep(250); }
+                if (TryDelete(old)) break;
+                System.Threading.Thread.Sleep(250);
             }
-            try { if (File.Exists(newExe)) File.Delete(newExe); } catch { }
+            TryDelete(newExe);
             return 0;
+        }
+
+        /// <summary>
+        /// Put <paramref name="newExe"/> in place of <paramref name="self"/> and keep the previous
+        /// build as self+".old". Returns false (with a reason) instead of leaving the folder
+        /// without an exe.
+        ///
+        /// The old code did "Move(self, .old); Move(new, self)" in a retry loop, so when the second
+        /// move failed the app was simply gone after 20 tries. Now the new build is staged next to
+        /// the target first (File.Replace only works within one volume, and the download sits in
+        /// %TEMP%), then swapped in with a single call; the move-move path is kept as a fallback
+        /// and rolls back if it fails. Split out of RunApply so the failure paths are testable
+        /// without relaunching anything.
+        /// </summary>
+        public static bool SwapExe(string self, string newExe, out string error)
+        {
+            error = null;
+            string old = self + ".old";
+            string stage = self + ".new";
+            try
+            {
+                if (!File.Exists(self)) { error = "current exe is missing"; return false; }
+                if (!File.Exists(newExe)) { error = "downloaded exe is missing"; return false; }
+
+                TryDelete(stage);
+                File.Copy(newExe, stage, true);
+                long want = new FileInfo(stage).Length;
+                if (want < 100000)
+                {
+                    TryDelete(stage);
+                    error = "downloaded exe looks truncated (" + want + " bytes)";
+                    return false;
+                }
+
+                bool swapped = false;
+                try
+                {
+                    // One call: self -> old, stage -> self. The exe is never missing in between.
+                    TryDelete(old);
+                    File.Replace(stage, self, old, true);
+                    swapped = true;
+                }
+                catch (Exception)
+                {
+                    // Filesystems without Replace, or a stale handle: rename aside, move in, and
+                    // roll the rename back if the move fails.
+                    if (!TryDelete(old) || !TryMove(self, old))
+                    {
+                        TryDelete(stage);
+                        error = "cannot rename the current exe";
+                        return false;
+                    }
+                    if (!TryMove(stage, self))
+                    {
+                        TryMove(old, self);
+                        TryDelete(stage);
+                        error = "cannot move the new exe into place";
+                        return false;
+                    }
+                    swapped = true;
+                }
+
+                if (!swapped || !File.Exists(self) || new FileInfo(self).Length != want)
+                {
+                    TryDelete(self);
+                    TryMove(old, self);
+                    TryDelete(stage);
+                    error = "the new exe did not land intact";
+                    return false;
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                TryDelete(stage);
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        static bool TryDelete(string path)
+        {
+            try { if (File.Exists(path)) File.Delete(path); return !File.Exists(path); }
+            catch { return false; }
+        }
+
+        static bool TryMove(string from, string to)
+        {
+            try
+            {
+                if (File.Exists(to)) File.Delete(to);
+                File.Move(from, to);
+                return true;
+            }
+            catch { return false; }
         }
     }
 }
