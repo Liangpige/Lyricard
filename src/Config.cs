@@ -97,6 +97,9 @@ namespace Amc
         /// panel hugging the module union, which is how every template before v0.5.9 was
         /// drawn; the value grows the panel outward on all four sides.</summary>
         public double BgMargin = 0;
+        /// <summary>Hairline around the panel. Off draws no outline at all, which also stops
+        /// the sub-pixel 1 px stroke from crawling while reactors rotate the card.</summary>
+        public bool BgBorder = true;
         // Cover treatment: saturation kept (0..1) and the lowest opacity that the
         // darkest pixels of the cover may fall to (0..1). 1.0 / 1.0 = untouched.
         public double ArtSat = 0.2;
@@ -348,6 +351,7 @@ namespace Amc
             Opacity = 0.94;
             ClearBg = true;
             BgMargin = 0;
+            BgBorder = true;
             ArtSpin = true;
             ArtShape = "circle";
             ArtShadow = false;
@@ -725,6 +729,7 @@ namespace Amc
                             if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d))
                                 BgMargin = Math.Max(0.0, Math.Min(40.0, d));
                             break;
+                        case "BgBorder": if (bool.TryParse(v, out b)) BgBorder = b; break;
                         case "ArtSat": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtSat = d; break;
                         case "BassReact": BassReact = (v == "True" || v == "true" || v == "1"); break;
                         case "MotionEnabled": MotionEnabled = (v == "True" || v == "true" || v == "1"); break;
@@ -873,6 +878,7 @@ namespace Amc
             l.Add("Opacity=" + Opacity.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("ClearBg=" + ClearBg);
             l.Add("BgMargin=" + BgMargin.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("BgBorder=" + BgBorder);
             l.Add("ArtSat=" + ArtSat.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("ArtBlur=" + ArtBlur.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("ArtBlackAlpha=" + ArtBlackAlpha.ToString("0.###", CultureInfo.InvariantCulture));
@@ -1381,6 +1387,7 @@ namespace Amc
                 sb.AppendLine("ListenAll=" + ListenAll);
                 sb.AppendLine("ClearBg=" + ClearBg);
                 sb.AppendLine("BgMargin=" + BgMargin.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("BgBorder=" + BgBorder);
                 sb.AppendLine("ArtSat=" + ArtSat.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("BassReact=" + (BassReact ? "True" : "False"));
                 sb.AppendLine("BassGain=" + BassGain.ToString("0.###", CultureInfo.InvariantCulture));

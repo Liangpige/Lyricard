@@ -1340,7 +1340,10 @@ namespace Amc
                 CornerRadius = new CornerRadius(18),
                 Padding = new Thickness(0),   // coordinates are absolute: no inset anywhere
                 Background = new SolidColorBrush(Color.FromArgb(238, 18, 18, 21)),
-                BorderBrush = White(0.10),
+                // The hairline is drawn by ApplyBackdrop when BgBorder is on. At scale 0.75
+                // the 1 px stroke is sub-pixel and its coverage crawls while reactors rotate
+                // the card; BorderThickness still stays 1 so the content inset never moves.
+                BorderBrush = null,
                 BorderThickness = new Thickness(1)
             };
 
@@ -1683,7 +1686,7 @@ namespace Amc
             else
             {
                 Background = null;
-                _card.BorderBrush = White(0.10);
+                _card.BorderBrush = _cfg.BgBorder ? White(0.10) : null;
                 _shadowHost.Effect = null;
                 _artEllipse.Effect = null;
                 _artHost.Effect = null;   // the glow is gone: it bled over the neighbouring text
