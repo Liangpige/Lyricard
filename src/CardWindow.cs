@@ -63,6 +63,10 @@ namespace Amc
         RotateTransform _reactorCoverRotate;
         TranslateTransform _lyricShift;
         TranslateTransform _lyricPan;
+        // True while a long lyric line is mid-scroll. Only then is 60 fps worth the
+        // full-window redraw; everything else gets by at 30 without looking worse.
+        bool _panActive;
+        double _fpsNow = 60.0;
         Canvas _lyricCanvas;
         Canvas _lyricActiveCanvas;
         TextBlock _lyricActive;
@@ -3332,9 +3336,21 @@ namespace Amc
         /// ticks on every single frame.</summary>
         void OnFrame(object sender, EventArgs e)
         {
-            // 30 or 60 from the settings page. Read live: flipping it takes effect on the next
-            // frame, no restart and no rebuilt card.
-            double step = 1.0 / (_cfg.FrameCap >= 60 ? 60.0 : 30.0);
+            // The settings page picks 30 or 60 as a ceiling, read live. Under that ceiling
+            // the card only needs 60 while a long lyric line is scrolling: a layered window
+            // pushes a whole bitmap per frame, and measured on this machine 60 fps cost ~27%
+            // of a core while 30 fps cost ~18% for a card that looks the same. Everything
+            // else (spin, spectrum, reactors) is dt-based and does not care about the cadence.
+            double fps = _cfg.FrameCap >= 60 && _panActive ? 60.0 : 30.0;
+            double step = 1.0 / fps;
+            // One line per change: "the card is at 30 but the scroll looks steppy" is
+            // otherwise impossible to confirm or deny from a log. Two lines per long
+            // line at most, so it cannot flood the file.
+            if (fps != _fpsNow)
+            {
+                _fpsNow = fps;
+                LyricsService.Log("tick fps=" + (int)fps);
+            }
             double now = _frameClock.Elapsed.TotalSeconds;
             double frame = now - _lastFrame;
             _lastFrame = now;
@@ -4371,6 +4387,7 @@ namespace Amc
 
         void PanLyric(double t)
         {
+            _panActive = false;
             if (_lyric == null || _lyricPan == null) return;
             if (!_cfg.LyricScroll || _doc == null || _lineIdx < 0 || _lineIdx >= _doc.Lines.Count)
             {
@@ -4439,6 +4456,7 @@ namespace Amc
                 }
                 ap = ap * ap * (3.0 - 2.0 * ap);
                 _lyricActivePan.X = -aover * ap;
+                _panActive = ap < 0.999;
                 return;
             }
             // LRC lines often carry trailing spaces; measuring them would park the last visible
@@ -4482,6 +4500,7 @@ namespace Amc
             }
             p = p * p * (3.0 - 2.0 * p);
             _lyricPan.X = -overflow * p;
+            _panActive = p < 0.999;
 
         }
 

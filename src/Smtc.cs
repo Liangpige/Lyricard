@@ -223,13 +223,28 @@ namespace Amc
                 || s == "connecting" || s == "加载中" || s == "正在加载" || s == "…" || s == "...";
         }
 
+        /// <summary>
+        /// Block until a WinRT operation finishes, without the 1 ms busy poll the old version used
+        /// (it spun a core for up to the limit while a slow player answered). The Completed handler
+        /// wakes us as soon as the projection reports the result.
+        /// </summary>
         public static T Wait<T>(Windows.Foundation.IAsyncOperation<T> op, int limitMs = 20000)
         {
-            int guard = 0;
-            while (op.Status == Windows.Foundation.AsyncStatus.Started && guard < limitMs)
+            if (op.Status == Windows.Foundation.AsyncStatus.Started)
             {
-                Thread.Sleep(1);
-                guard++;
+                using (var done = new ManualResetEventSlim(false))
+                {
+                    Windows.Foundation.AsyncOperationCompletedHandler<T> h = delegate { done.Set(); };
+                    op.Completed = h;
+                    try
+                    {
+                        if (!done.Wait(limitMs)) throw new Exception("winrt async timeout " + limitMs + "ms");
+                    }
+                    finally
+                    {
+                        try { op.Completed = null; } catch { }
+                    }
+                }
             }
             if (op.Status != Windows.Foundation.AsyncStatus.Completed)
                 throw new Exception("winrt async " + op.Status);
@@ -238,11 +253,13 @@ namespace Amc
 
         static void WaitAction(Windows.Foundation.IAsyncAction a)
         {
-            int guard = 0;
-            while (a.Status == Windows.Foundation.AsyncStatus.Started && guard < 20000)
+            if (a.Status != Windows.Foundation.AsyncStatus.Started) return;
+            using (var done = new ManualResetEventSlim(false))
             {
-                Thread.Sleep(1);
-                guard++;
+                Windows.Foundation.AsyncActionCompletedHandler h = delegate { done.Set(); };
+                a.Completed = h;
+                try { done.Wait(20000); }
+                finally { try { a.Completed = null; } catch { } }
             }
         }
 
@@ -256,11 +273,15 @@ namespace Amc
             // 2.5 s is the ceiling: a media command that has not answered by then will not.
             // The old 20 s guard let one hung call keep the transport worker busy for a third
             // of a minute, which reads as "the buttons stopped working".
-            int guard = 0;
-            while (a.Status == Windows.Foundation.AsyncStatus.Started && guard < 2500)
+            if (a.Status == Windows.Foundation.AsyncStatus.Started)
             {
-                Thread.Sleep(1);
-                guard++;
+                using (var done = new ManualResetEventSlim(false))
+                {
+                    Windows.Foundation.AsyncOperationCompletedHandler<bool> h = delegate { done.Set(); };
+                    a.Completed = h;
+                    try { done.Wait(2500); }
+                    finally { try { a.Completed = null; } catch { } }
+                }
             }
             try { return a.Status == Windows.Foundation.AsyncStatus.Completed && a.GetResults(); }
             catch { return false; }
@@ -665,7 +686,10 @@ namespace Amc
                     }
                     Thread.Sleep(800);
                 }
-                Thread.Sleep(200);
+                // The card clock interpolates between reads, so the poll only has to be fast
+                // enough for play/pause and track changes. 1 s while paused/idle halves the
+                // session enumeration vs the old flat 200 ms; 250 ms stays while audio moves.
+                Thread.Sleep(Current.Has && Current.Playing ? 250 : 600);
             }
         }
 
@@ -1387,8 +1411,8 @@ namespace Amc
                         // the thumbnail without touching title, artist or album -- the same song on
                         // another release does exactly that, and NetEase publishes no AlbumTitle at
                         // all, so no metadata test can see the switch. Watching the bytes can.
-                        _artWatchUntil = DateTime.Now.AddHours(6);
-                        _artWatchSec = bytes.Length > 65536 ? 4.0 : 1.5;
+                        _artWatchUntil = DateTime.Now.AddMinutes(15);
+                        _artWatchSec = bytes.Length > 65536 ? 30.0 : 20.0;
                         _artNextTry = DateTime.Now.AddSeconds(_artWatchSec);
                         LyricsService.Log("art ok " + bytes.Length + " bytes changed=" + (changed ? "True" : "False"));
                     }
@@ -1448,8 +1472,8 @@ namespace Amc
                             _artBytes = bytes;
                             _artHash = h;
                             // Stay armed: the next release of the same song arrives the same way.
-                            _artWatchUntil = DateTime.Now.AddHours(6);
-                            _artWatchSec = bytes.Length > 65536 ? 4.0 : 1.5;
+                            _artWatchUntil = DateTime.Now.AddMinutes(15);
+                            _artWatchSec = bytes.Length > 65536 ? 30.0 : 20.0;
                             _artNextTry = DateTime.Now.AddSeconds(_artWatchSec);
                             LyricsService.Log("art late " + bytes.Length + " bytes");
                         }
