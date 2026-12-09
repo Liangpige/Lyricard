@@ -88,6 +88,9 @@ namespace Amc
         readonly System.Diagnostics.Stopwatch _bassClock = new System.Diagnostics.Stopwatch();
         double _bassLast;
         int _visSeq;
+        // A hide is in flight: TickBody calls HideAnimated() every frame while paused, and
+        // restarting the fade on each call turns it into a slow, juddering tail.
+        bool _hiding;
         IntPtr _hwnd;
         int _topTicks;
         bool _menuOpen;
@@ -2997,10 +3000,12 @@ namespace Amc
         {
             EnsureIntroTransforms();
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            var easeIn = new CubicEase { EasingMode = EasingMode.EaseIn };
 
+            // EaseOut in both directions: the fade has to leave at once. EaseIn (the old
+            // choice for closing) held the card at full opacity for the first half, which is
+            // exactly the "slow version" feel.
             var fo = new DoubleAnimation(_shadowHost.Opacity, toOpacity, TimeSpan.FromMilliseconds(ms));
-            fo.EasingFunction = toOpacity > _shadowHost.Opacity ? ease : easeIn;
+            fo.EasingFunction = ease;
             _shadowHost.BeginAnimation(UIElement.OpacityProperty, fo);
 
             var fy = new DoubleAnimation(_inShift.Y, toShiftY, TimeSpan.FromMilliseconds(ms));
@@ -3017,6 +3022,7 @@ namespace Amc
         public void ShowAnimated()
         {
             EnsureIntroTransforms();
+            _hiding = false;
             ++_visSeq;
             if (!IsVisible)
             {
@@ -3044,6 +3050,8 @@ namespace Amc
         public void HideAnimated()
         {
             if (!IsVisible) return;
+            if (_hiding) return;   // already fading out; a second call would restart the tail
+            _hiding = true;
             // Freeze whatever the entrance left on screen into the base values first: clearing
             // an animation snaps back to the base, which would make the card vanish instantly.
             var curOp = _shadowHost.Opacity;
@@ -3055,10 +3063,11 @@ namespace Amc
             _inScale.ScaleY = curSc;
             _inShift.Y = curY;
             var seq = ++_visSeq;
-            // 47 ms: three times faster than the old 140 ms. Closing is something the user
-            // asked for, so it should feel instant -- only the entrance gets to take its time.
-            AnimateCard(0.0, 0.0, 0.990, 47, delegate
+            // Fast and flat on purpose: no vertical drift, only a hair of shrink, done well
+            // inside 100 ms. Closing is a user action and should read as instant.
+            AnimateCard(0.0, 0.0, 0.988, 70, delegate
             {
+                _hiding = false;
                 if (seq == _visSeq) Hide();
             });
         }
