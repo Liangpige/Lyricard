@@ -549,31 +549,14 @@ namespace Amc
 
         static string[] ReadConfigLines()
         {
-            string[] main = TryReadLines(ConfigPath);
-            if (IsUsable(main)) return main;
-            string[] bak = TryReadLines(ConfigPath + ".bak");
-            if (IsUsable(bak))
+            bool usedBackup;
+            string[] lines = ConfigStore.ReadConfig(ConfigPath, out usedBackup);
+            if (usedBackup)
             {
                 _loadedFromBak = true;
                 LyricsService.Log("config damaged, restored from config.ini.bak");
-                return bak;
             }
-            return main ?? new string[0];
-        }
-
-        static string[] TryReadLines(string path)
-        {
-            try { return File.Exists(path) ? File.ReadAllLines(path, Encoding.UTF8) : null; }
-            catch { return null; }
-        }
-
-        /// <summary>A real config always carries Scale=; a truncated or empty file does not.</summary>
-        static bool IsUsable(string[] lines)
-        {
-            if (lines == null) return false;
-            for (int i = 0; i < lines.Length; i++)
-                if (lines[i].StartsWith("Scale=", StringComparison.Ordinal)) return true;
-            return false;
+            return lines;
         }
 
         public static Config Load()
@@ -592,12 +575,8 @@ namespace Amc
                 }
                 foreach (string raw in ReadConfigLines())
                 {
-                    string line = raw.Trim();
-                    if (line.Length == 0 || line[0] == '#') continue;
-                    int eq = line.IndexOf('=');
-                    if (eq <= 0) continue;
-                    string k = line.Substring(0, eq).Trim();
-                    string v = line.Substring(eq + 1).Trim();
+                    string k, v;
+                    if (!ConfigStore.TryParse(raw, out k, out v)) continue;
                     if (k.StartsWith("MotionPreset", StringComparison.Ordinal))
                     {
                         if (!string.Equals(k, "MotionPresetCount", StringComparison.Ordinal))
@@ -1473,24 +1452,6 @@ namespace Amc
         /// written file when the process died (or a scanner held the handle), and the next start
         /// then silently fell back to defaults - the user lost every appearance setting.
         /// </summary>
-        static void WriteTextAtomic(string path, string text)
-        {
-            string tmp = path + ".tmp";
-            string bak = path + ".bak";
-            File.WriteAllText(tmp, text, Encoding.UTF8);
-            if (File.Exists(path))
-            {
-                try { if (File.Exists(bak)) File.Delete(bak); } catch { }
-                try { File.Replace(tmp, path, bak); return; } catch { }
-                // Replace needs the same volume and can be refused by real-time scanners; a
-                // delete+move still leaves a complete file, it is just not atomic.
-                try { File.Delete(path); File.Move(tmp, path); return; } catch { }
-            }
-            else
-            {
-                File.Move(tmp, path);
-            }
-        }
 
         static readonly object _saveLock = new object();
         static Timer _saveTimer;
@@ -1695,7 +1656,7 @@ namespace Amc
                 sb.AppendLine("PresetSeedRev=" + PresetSeedRevision.ToString(CultureInfo.InvariantCulture));
                 for (int i = 0; i < Presets.Count; i++)
                     sb.AppendLine("Preset" + i + "=" + Presets[i].Name + "|" + Presets[i].Data);
-                WriteTextAtomic(ConfigPath, sb.ToString());
+                ConfigStore.WriteAtomic(ConfigPath, sb.ToString());
             }
             catch { }
         }

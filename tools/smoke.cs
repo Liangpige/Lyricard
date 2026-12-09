@@ -46,6 +46,7 @@ static class Smoke
         Run("log rotates at 5 MB", LogRotation);
         Run("cache cap prunes the oldest files", CacheCap);
         Run("playback clock snaps, slews and latches", PlaybackClockWalk);
+        Run("config text parses and recovers from its backup", ConfigTextIo);
 
         Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
         Environment.Exit(fail == 0 ? 0 : 1);
@@ -279,6 +280,57 @@ static class Smoke
     static bool Near(double a, double b)
     {
         return Math.Abs(a - b) < 0.02;
+    }
+
+    static void ConfigTextIo()
+    {
+        Type t = asm.GetType("Amc.ConfigStore");
+        Expect(t != null, "ConfigStore type not found");
+        if (t == null) return;
+        MethodInfo parse = t.GetMethod("TryParse");
+        MethodInfo usable = t.GetMethod("IsUsable");
+        MethodInfo read = t.GetMethod("ReadConfig");
+        MethodInfo write = t.GetMethod("WriteAtomic");
+
+        object[] a = new object[] { "  Scale=0.73  ", null, null };
+        Expect((bool)parse.Invoke(null, a), "basic line was rejected");
+        Expect((string)a[1] == "Scale" && (string)a[2] == "0.73", "basic: " + a[1] + "=" + a[2]);
+
+        Expect(!(bool)parse.Invoke(null, new object[] { "# Scale=1", null, null }), "comment accepted");
+        Expect(!(bool)parse.Invoke(null, new object[] { "noequals", null, null }), "no '=' accepted");
+        Expect(!(bool)parse.Invoke(null, new object[] { "=value", null, null }), "'=value' accepted");
+
+        a = new object[] { "Preset0=name|a=b;c=d", null, null };
+        parse.Invoke(null, a);
+        Expect((string)a[1] == "Preset0" && (string)a[2] == "name|a=b;c=d",
+               "value with '=' got cut: " + a[2]);
+
+        Expect(!(bool)usable.Invoke(null, new object[] { new string[] { "Other=1" } }), "empty-looking config usable");
+        Expect((bool)usable.Invoke(null, new object[] { new string[] { "Scale=1" } }), "Scale line not usable");
+
+        string dir = Temp("cfg");
+        try
+        {
+            string path = Path.Combine(dir, "config.ini");
+            write.Invoke(null, new object[] { path, "Scale=0.5\r\nA=1\r\n" });
+            Expect(File.Exists(path) && !File.Exists(path + ".tmp"), "first write left no complete file");
+
+            write.Invoke(null, new object[] { path, "Scale=0.6\r\nA=2\r\n" });
+            Expect(File.Exists(path + ".bak"), "no .bak after the second write");
+            Expect(File.ReadAllLines(path)[0] == "Scale=0.6", "second write did not land");
+
+            File.WriteAllText(path, "");   // a cut-off write
+            object[] ra = new object[] { path, false };
+            string[] lines = (string[])read.Invoke(null, ra);
+            Expect((bool)ra[1], "did not fall back to .bak");
+            // The backup holds the previous generation, by design: a cut-off write loses at
+            // most the very last edit, never the whole file.
+            Expect(lines.Length > 0 && lines[0] == "Scale=0.5", "bak content: " + string.Join("|", lines));
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
     }
 
     // ---------- helpers ----------
