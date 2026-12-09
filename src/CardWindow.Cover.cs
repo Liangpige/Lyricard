@@ -344,5 +344,172 @@ namespace Amc
             th.IsBackground = true;
             th.Start();
         }
+
+        const double HiKnee = 0.62;
+
+        /// <summary>Opacity of the transport row when the pointer is not over the card.
+        /// Hovering animates it to 1.0. Was 0.62 before 2026-11-22 (+10 points).</summary>
+        const double ControlsIdle = 0.72;
+
+        /// <summary>Everything the cover needs to know about how it should look. One struct so the
+        /// pixel loop stays a single pass: adding a slider must not add another traversal.</summary>
+        struct ArtTune
+        {
+            public double Sat, FloorA, HiCut, Brightness, Contrast, Warmth, HueRad, Vignette;
+            public bool Tint;
+            public double TintDarkR, TintDarkG, TintDarkB, TintLightR, TintLightG, TintLightB, TintMix;
+        }
+
+        static bool ParseHex(string hex, out Color c)
+        {
+            c = Colors.Black;
+            if (string.IsNullOrEmpty(hex)) return false;
+            string h = hex.Trim().TrimStart('#');
+            // The palette writes #AARRGGBB, hand-typed values are usually #RRGGBB. Rejecting the
+            // 8-digit form silently dropped every colour picked from the swatches.
+            if (h.Length == 8)
+            {
+                try
+                {
+                    c = Color.FromArgb(Convert.ToByte(h.Substring(0, 2), 16),
+                                       Convert.ToByte(h.Substring(2, 2), 16),
+                                       Convert.ToByte(h.Substring(4, 2), 16),
+                                       Convert.ToByte(h.Substring(6, 2), 16));
+                    return true;
+                }
+                catch { return false; }
+            }
+            if (h.Length != 6) return false;
+            try
+            {
+                c = Color.FromRgb(Convert.ToByte(h.Substring(0, 2), 16),
+                                  Convert.ToByte(h.Substring(2, 2), 16),
+                                  Convert.ToByte(h.Substring(4, 2), 16));
+                return true;
+            }
+            catch { return false; }
+        }
+
+        /// <summary>Push the current tint stops through the same pipeline as a new cover.</summary>
+        public void SetArtTint(bool on)
+        {
+            _cfg.ArtTint = on;
+            _cfg.SaveDebounced();
+            RefreshArt();
+        }
+
+        static BitmapSource FadeArt(BitmapSource src, ArtTune t)
+        {
+            var bgra = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
+            int w = bgra.PixelWidth, h = bgra.PixelHeight, stride = w * 4;
+            var buf = new byte[stride * h];
+            bgra.CopyPixels(buf, stride, 0);
+            double maxIn = 0, maxOut = 0, sumIn = 0, sumOut = 0;
+            int npx = 0;
+            for (int i = 0; i < buf.Length; i += 4)
+            {
+                double b = buf[i], g = buf[i + 1], r = buf[i + 2], a = buf[i + 3];
+                double lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                if (lum > maxIn) maxIn = lum;
+
+                // Grading first, so saturation and the highlight knee work on the graded pixel.
+                // Brightness is a plain gain, contrast pivots on mid grey, warmth tilts red against
+                // blue, and hue rotates in YIQ (no lookup table needed, and it keeps luminance).
+                if (t.Brightness != 1.0)
+                {
+                    r *= t.Brightness; g *= t.Brightness; b *= t.Brightness;
+                }
+                if (t.Contrast != 1.0)
+                {
+                    r = (r - 128.0) * t.Contrast + 128.0;
+                    g = (g - 128.0) * t.Contrast + 128.0;
+                    b = (b - 128.0) * t.Contrast + 128.0;
+                }
+                if (t.Tint)
+                {
+                    double tl = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
+                    if (tl < 0.0) tl = 0.0; else if (tl > 1.0) tl = 1.0;
+                    // A slight gamma keeps the deep end from collapsing: a raw linear ramp spends
+                    // most of its range on the bright half and the shadow colour barely shows.
+                    double g2 = Math.Pow(tl, 0.85);
+                    double tr = t.TintDarkR + (t.TintLightR - t.TintDarkR) * g2;
+                    double tg = t.TintDarkG + (t.TintLightG - t.TintDarkG) * g2;
+                    double tb = t.TintDarkB + (t.TintLightB - t.TintDarkB) * g2;
+                    double mix = t.TintMix < 0 ? 0 : (t.TintMix > 1 ? 1 : t.TintMix);
+                    r = r + (tr - r) * mix;
+                    g = g + (tg - g) * mix;
+                    b = b + (tb - b) * mix;
+                }
+                if (t.Warmth != 0.0)
+                {
+                    r += t.Warmth * 26.0;
+                    b -= t.Warmth * 26.0;
+                }
+                if (t.HueRad != 0.0)
+                {
+                    double cs = Math.Cos(t.HueRad), sn = Math.Sin(t.HueRad);
+                    double y2 = 0.299 * r + 0.587 * g + 0.114 * b;
+                    double i2 = 0.596 * r - 0.274 * g - 0.322 * b;
+                    double q2 = 0.211 * r - 0.523 * g + 0.312 * b;
+                    double i3 = i2 * cs - q2 * sn;
+                    double q3 = i2 * sn + q2 * cs;
+                    r = y2 + 0.956 * i3 + 0.621 * q3;
+                    g = y2 - 0.272 * i3 - 0.647 * q3;
+                    b = y2 - 1.106 * i3 + 1.703 * q3;
+                }
+                if (r < 0) r = 0; else if (r > 255) r = 255;
+                if (g < 0) g = 0; else if (g > 255) g = 255;
+                if (b < 0) b = 0; else if (b > 255) b = 255;
+                lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                sumIn += lum;
+                // With a duotone ramp the hue is decided by the two stops, so the saturation slider is
+                // disabled in the UI and must not fight the ramp here either.
+                double satUse = t.Tint ? 1.0 : t.Sat;
+                r = lum + (r - lum) * satUse;
+                g = lum + (g - lum) * satUse;
+                b = lum + (b - lum) * satUse;
+                // Soft highlight rolloff: leave everything below the knee alone and pull the
+                // bright end down by up to hiCut (12% at pure white), so a bright cover stops
+                // glowing without looking dimmed.
+                if (t.HiCut > 0.0005)
+                {
+                    double lt = lum / 255.0;
+                    double kt = (lt - HiKnee) / (1.0 - HiKnee);
+                    if (kt > 0.0)
+                    {
+                        if (kt > 1.0) kt = 1.0;
+                        double f = 1.0 - t.HiCut * kt;
+                        r *= f; g *= f; b *= f;
+                        lum *= f;
+                    }
+                }
+                double lt2 = lum / 255.0;
+                if (t.Vignette > 0.0)
+                {
+                    int pix = i >> 2;
+                    double dx = ((pix % w) / (double)w) - 0.5;
+                    double dy = ((pix / w) / (double)h) - 0.5;
+                    double d = Math.Sqrt(dx * dx + dy * dy) * 1.4142;
+                    double f2 = 1.0 - t.Vignette * d * d;
+                    if (f2 < 0) f2 = 0;
+                    r *= f2; g *= f2; b *= f2;
+                    lt2 *= f2;
+                }
+                double alpha = 255.0 * (t.FloorA + (1.0 - t.FloorA) * Math.Pow(lt2, 0.85));
+                if (alpha > 255.0) alpha = 255.0;
+                if (alpha < 0.0) alpha = 0.0;
+                alpha = alpha * (a / 255.0);
+                if (lum > maxOut) maxOut = lum;
+                sumOut += lum; npx++;
+                buf[i] = (byte)(b < 0 ? 0 : (b > 255 ? 255 : b));
+                buf[i + 1] = (byte)(g < 0 ? 0 : (g > 255 ? 255 : g));
+                buf[i + 2] = (byte)(r < 0 ? 0 : (r > 255 ? 255 : r));
+                buf[i + 3] = (byte)alpha;
+            }
+            LyricsService.Log("fadeart sat=" + t.Sat + " floor=" + t.FloorA + " hi=" + t.HiCut + " bri=" + t.Brightness + " con=" + t.Contrast + " warm=" + t.Warmth + " hue=" + (t.HueRad * 180.0 / Math.PI).ToString("0") + " vig=" + t.Vignette + " maxLum=" + maxIn.ToString("0.0") + " -> " + maxOut.ToString("0.0") + " meanIn=" + (sumIn / Math.Max(1, npx)).ToString("0.0") + " meanOut=" + (sumOut / Math.Max(1, npx)).ToString("0.0"));
+            var res = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, buf, stride);
+            res.Freeze();
+            return res;
+        }
     }
 }

@@ -455,5 +455,50 @@ namespace Amc
             }
         }
 
+
+        double EdgeX0(FrameworkElement el)
+        {
+            try { return el.PointToScreen(new Point(0, 0)).X; }
+            catch { return -1; }
+        }
+
+        double EdgeX(FrameworkElement el)
+        {
+            try
+            {
+                return Math.Round(el.PointToScreen(new Point(el.ActualWidth, 0)).X, 1);
+            }
+            catch { return -1; }
+        }
+
+        double EdgeY(FrameworkElement el)
+        {
+            try
+            {
+                return Math.Round(el.PointToScreen(new Point(0, 0)).Y, 1);
+            }
+            catch { return -1; }
+        }
+
+        double DpiScale()
+        {
+            var src = PresentationSource.FromVisual(this);
+            if (src == null || src.CompositionTarget == null) return 1.0;
+            return src.CompositionTarget.TransformToDevice.M11;
+        }
+
+        double MeasureW(string text, double size, FontWeight weight, double pw)
+        {
+            return MeasureW(text, size, weight, pw, _title.FontFamily);
+        }
+
+        double MeasureW(string text, double size, FontWeight weight, double pw, FontFamily family)
+        {
+            if (string.IsNullOrEmpty(text)) return 0;
+            var ft = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+                                       new Typeface(family, FontStyles.Normal, weight, FontStretches.Normal),
+                                       size, Brushes.White, pw);
+            return ft.WidthIncludingTrailingWhitespace;
+        }
     }
 }

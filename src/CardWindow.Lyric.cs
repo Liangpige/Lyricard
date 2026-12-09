@@ -496,5 +496,49 @@ namespace Amc
             tt.BeginAnimation(TranslateTransform.YProperty, slide);
         }
 
+
+        bool GateHolds(int idx)
+        {
+            if (!AudioVoice.GateEnabled || _gateOffSong) return false;
+            if (_lineIdx < 0 || idx <= _lineIdx || idx - _lineIdx > 2) return false;
+            DateTime now = DateTime.Now;
+            if (_gateLine != idx)
+            {
+                _gateLine = idx;
+                _gateSince = now;
+                _gateLevel0 = AudioVoice.Now();
+                _gateLogged = false;
+            }
+            double held = (now - _gateSince).TotalMilliseconds;
+            // Release on either signal: back within 4 dB of the 1.2 s peak, or a clear +6 dB rise
+            // from where the hold started. The second one matters in dense mixes, where the level
+            // climbs but never gets near the peak (that is what produced a run of 450 ms caps).
+            bool up = AudioVoice.Recovered() || AudioVoice.Now() >= _gateLevel0 + 6.0;
+            if (!up && held < GateCapMs) return true;
+            if (!_gateLogged && held >= 80.0)
+            {
+                _gateLogged = true;
+                // `held` is wall time since the line came due, so a stalled UI thread (a 4.8 s
+                // freeze was logged once) inflates it far past the cap. Report the wait we could
+                // actually have produced, and do not let a stall masquerade as a cap in the brake.
+                bool stalled = held > GateCapMs + 1000.0;
+                bool capped = !stalled && held >= GateCapMs;
+                double waited = Math.Min(held, GateCapMs);
+                if (!stalled) _gateHeld++;
+                if (capped) _gateCaps++;
+                LyricsService.Log("lyr gate " + (stalled ? "stalled" : capped ? "cap" : "release")
+                    + " line=" + idx.ToString() + " waited=" + ((int)waited).ToString() + "ms");
+                // Brake on *caps*, not on holds: a song whose lyrics are early throughout is the
+                // one the gate exists for, and there every hold releases on the voice. Caps mean we
+                // waited the full window and nothing came -- instrumental break or wrong shape.
+                if (_gateLines >= 12 && _gateCaps * 3 > _gateLines)
+                {
+                    _gateOffSong = true;
+                    LyricsService.Log("lyr gate off for this song (capped " + _gateCaps.ToString()
+                        + " of " + _gateLines.ToString() + " lines)");
+                }
+            }
+            return false;
+        }
     }
 }
