@@ -136,6 +136,13 @@ namespace Amc
 
             if (args != null && args.Length >= 1 && args[0] == "--cdpeval")
             {
+                // Debug helper that runs arbitrary JS inside the player page. Local-only, but a
+                // shipped build should not carry an unrestricted "run this expression" entry.
+                if (Environment.GetEnvironmentVariable("AMC_DEV") != "1")
+                {
+                    try { Console.WriteLine("--cdpeval is disabled in release builds (set AMC_DEV=1)."); } catch { }
+                    return;
+                }
                 // Debug helper: run one expression on the player page and print the answer.
                 int evalPort = 9222;
                 if (args.Length >= 2) int.TryParse(args[1], out evalPort);

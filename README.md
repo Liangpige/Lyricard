@@ -167,6 +167,7 @@ Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询
 - 日志（`data\amc.log`）只记状态与计数，不记账号、不记曲库；本机路径在写入前会被替换成 `%APPDATA%` / `%APPDIR%` 这类占位符，超过 5 MB 自动轮转成 `amc.log.1`。
 - 注册表只写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Lyricard`（开机自启，可在主页关）。
 - 权限是 `asInvoker`：不需要管理员。
+- **exe 没有代码签名**：SmartScreen / 杀软可能对首次运行提示；请只从本仓库 Releases 下载，并用发行页的 sha256 自行校验。内置更新器只会覆盖 sha256 校验通过的文件，资产缺 digest 时直接拒绝并提示手动下载。
 - 第一次**手动**打开主页面时会提示一次「这是免费开源软件，付费购买请退款并举报商家」，之后不再弹（`--background` 自启不会弹）。
 
 ## 快速使用

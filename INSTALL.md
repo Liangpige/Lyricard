@@ -111,6 +111,10 @@ Lyricard.exe --uninstall --silent --purge-user-data :: 连你自己的歌词一�
 
 ## 九、常见问题
 
+### 首次运行被 SmartScreen / 杀软拦了？
+
+exe 没有代码签名，Windows 可能提示「未知发布者」。确认文件来自本仓库 Releases 后点「更多信息 → 仍要运行」；不想冒险就用发行页公布的 sha256 校验一遍再运行。
+
 ### 点「下载并安装」失败/卡住怎么办？
 
 - 报 `checksum mismatch`：下载被打断或文件被改过，重试一次；

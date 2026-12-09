@@ -86,6 +86,10 @@ namespace Amc
             try
             {
                 int me = Process.GetCurrentProcess().Id;
+                // Match by executable folder, not just by image name: a stranger's program that
+                // happens to be called Lyricard.exe must survive an uninstall.
+                string dir = null;
+                try { dir = NormDir(Path.GetDirectoryName(Process.GetCurrentProcess().MainModule.FileName)); } catch { }
                 string[] names = { "Lyricard", "AppleMusicCard" };
                 foreach (string nm in names)
                 {
@@ -95,6 +99,12 @@ namespace Amc
                         foreach (Process p in procs)
                         {
                             if (p.Id == me) continue;
+                            string path = null;
+                            try { path = p.MainModule.FileName; } catch { }
+                            string pdir = null;
+                            if (path != null) { try { pdir = NormDir(Path.GetDirectoryName(path)); } catch { } }
+                            if (dir == null || pdir == null || !string.Equals(pdir, dir, StringComparison.OrdinalIgnoreCase))
+                                continue;
                             try { p.Kill(); p.WaitForExit(3000); n++; }
                             catch { }
                         }
@@ -104,6 +114,17 @@ namespace Amc
             }
             catch { }
             return n;
+        }
+
+        /// <summary>
+        /// Full path, no trailing separator or dot-segment: MSYS-started processes report image
+        /// paths like "E:\tmp-shots\uninF\.\Lyricard.exe", which defeats a plain compare.
+        /// </summary>
+        static string NormDir(string d)
+        {
+            if (string.IsNullOrEmpty(d)) return null;
+            try { d = Path.GetFullPath(d); } catch { }
+            return d.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         }
 
         /// <summary>
@@ -153,7 +174,14 @@ namespace Amc
             {
                 string dir = Path.GetDirectoryName(exePath);
                 string cmd = "/c ping -n 2 127.0.0.1 >nul & del /f /q \"" + exePath + "\"";
-                if (!string.IsNullOrEmpty(dir)) cmd += " & rmdir \"" + dir + "\" 2>nul";
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    // The folder also holds the shortcut the app creates on first run; without
+                    // this the directory survives an uninstall because rmdir only removes empties.
+                    cmd += " & del /f /q \"" + Path.Combine(dir, "Lyricard.lnk") + "\" 2>nul";
+                    cmd += " & del /f /q \"" + Path.Combine(dir, "Make shortcut.cmd") + "\" 2>nul";
+                    cmd += " & rmdir \"" + dir + "\" 2>nul";
+                }
                 var psi = new ProcessStartInfo("cmd.exe", cmd);
                 psi.UseShellExecute = false;
                 psi.CreateNoWindow = true;

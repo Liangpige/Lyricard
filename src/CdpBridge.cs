@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Net;
-using System.Net.NetworkInformation;
 using System.Net.WebSockets;
 using System.Text;
 using System.Threading;
@@ -713,12 +712,8 @@ namespace Amc
                 _strategy = "9223";
                 return 9223;
             }
-            int scanned = ScanPorts();
-            if (scanned > 0)
-            {
-                _strategy = "scan";
-                return scanned;
-            }
+            // No blind port sweep: the configured port, DevToolsActivePort and 9222/9223 cover
+            // every player we support, and probing all of 9000-9999 trips security software.
             return 0;
         }
 
@@ -769,23 +764,6 @@ namespace Amc
             }
             catch { }
             return null;
-        }
-
-        static int ScanPorts()
-        {
-            try
-            {
-                var props = IPGlobalProperties.GetIPGlobalProperties();
-                var eps = props.GetActiveTcpListeners();
-                for (int i = 0; i < eps.Length; i++)
-                {
-                    int p = eps[i].Port;
-                    if (p < 9000 || p > 9999) continue;
-                    if (ProbePort(p)) return p;
-                }
-            }
-            catch { }
-            return 0;
         }
 
         static bool ProbePort(int port)
