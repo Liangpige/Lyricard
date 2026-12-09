@@ -384,8 +384,69 @@ namespace Amc
         // A transport failure is not the same answer as "the sources do not have this song":
         // the first is worth retrying, the second is worth remembering. Get() clears this flag,
         // and the negative cache is skipped whenever a lookup died on the wire.
-        static bool _netFail;
+        // Volatile: the parallel source threads set it, the lookup/card threads read it.
+        static volatile bool _netFail;
         public static bool LastLookupNetworkFail { get { return _netFail; } }
+
+        // 429/5xx/403 are "come back later", not "this song has no lyrics", but they used to fall
+        // into the same bucket as a 404 and were cached as "no lyrics" for six hours. Each host
+        // now gets a short exponential backoff (5s doubling to 2min, plus jitter) so a rate
+        // limited source cannot be hammered once per tick either.
+        static readonly Dictionary<string, DateTime> _hostRetry = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        static readonly Dictionary<string, int> _hostStrikes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        static readonly object _hostLock = new object();
+        static readonly Random _hostJitter = new Random();
+
+        static string HostOf(string url)
+        {
+            try { return new Uri(url).Host.ToLowerInvariant(); }
+            catch { return ""; }
+        }
+
+        static bool HostBackedOff(string url)
+        {
+            string host = HostOf(url);
+            if (host.Length == 0) return false;
+            lock (_hostLock)
+            {
+                DateTime until;
+                return _hostRetry.TryGetValue(host, out until) && until > DateTime.UtcNow;
+            }
+        }
+
+        /// <summary>Retryable answer: back the host off and mark the lookup transient so the
+        /// negative cache is not written. 404/410 does not come through here.</summary>
+        static void MarkHostStrike(string url, string why)
+        {
+            string host = HostOf(url);
+            if (host.Length == 0) return;
+            _netFail = true;
+            int strikes = 0;
+            int seconds = 5;
+            lock (_hostLock)
+            {
+                _hostStrikes.TryGetValue(host, out strikes);
+                strikes = Math.Min(strikes + 1, 5);
+                _hostStrikes[host] = strikes;
+                seconds = 5 << (strikes - 1);          // 5, 10, 20, 40, 80
+                if (seconds > 120) seconds = 120;
+                seconds += _hostJitter.Next(0, 2);     // spread retries of parallel sources
+                _hostRetry[host] = DateTime.UtcNow.AddSeconds(seconds);
+            }
+            Log("  host backoff " + host + " " + why + " " + seconds + "s");
+        }
+
+        static void ClearHostStrike(string url)
+        {
+            string host = HostOf(url);
+            if (host.Length == 0) return;
+            lock (_hostLock)
+            {
+                if (!_hostRetry.ContainsKey(host) && !_hostStrikes.ContainsKey(host)) return;
+                _hostRetry.Remove(host);
+                _hostStrikes.Remove(host);
+            }
+        }
 
         /// <summary>
         /// Search every source for the current track and hand back the ranked candidates instead
@@ -1612,9 +1673,9 @@ namespace Amc
                 // scorer decides - a mojibake title scores ~0 and is dropped, a good one is a
                 // source we would otherwise not have. (Until 0.4.8 Chinese titles skipped Kugou
                 // entirely, which cost one of four sources on exactly the songs that need them.)
-                string url = "http://mobiles.kugou.com/api/v3/search/song?format=json&showtype=1&page=1&pagesize=12&keyword="
+                string url = "https://mobiles.kugou.com/api/v3/search/song?format=json&showtype=1&page=1&pagesize=12&keyword="
                              + Uri.EscapeDataString(q);
-                byte[] bytes = GetBytes(url, "http://www.kugou.com/", 6);
+                byte[] bytes = GetBytes(url, "https://www.kugou.com/", 6);
                 if (bytes == null || bytes.Length == 0) return outp;
                 // The same endpoint answers UTF-8 for some songs and GB18030 for others, and a
                 // wrong guess turns every title into mojibake that scores 0. Decode both ways and
@@ -1855,9 +1916,9 @@ namespace Amc
                     // returns the LRC as base64 inside JSON.
                     string kw = Uri.EscapeDataString(c.Name + " - " + c.Artist);   // UTF-8, the GBK answer is on the way back
                     string ms = ((int)Math.Round(c.Dur * 1000)).ToString(CultureInfo.InvariantCulture);
-                    string s1 = "http://krcs.kugou.com/search?ver=1&man=yes&client=pc&keyword=" + kw +
+                    string s1 = "https://krcs.kugou.com/search?ver=1&man=yes&client=pc&keyword=" + kw +
                                 "&duration=" + ms + "&hash=" + Uri.EscapeDataString(c.Id);
-                    string b1 = GetFlexible(s1, "http://www.kugou.com/", 6);
+                    string b1 = GetFlexible(s1, "https://www.kugou.com/", 6);
                     if (string.IsNullOrEmpty(b1)) return null;
                     var r1 = J.Parse(b1);
                     var cands = r1.Arr("candidates");
@@ -1865,9 +1926,9 @@ namespace Amc
                     string kid = cands[0].Str("id");
                     string key = cands[0].Str("accesskey");
                     if (string.IsNullOrEmpty(kid) || string.IsNullOrEmpty(key)) return null;
-                    string s2 = "http://lyrics.kugou.com/download?ver=1&client=pc&fmt=lrc&charset=utf8&id=" +
+                    string s2 = "https://lyrics.kugou.com/download?ver=1&client=pc&fmt=lrc&charset=utf8&id=" +
                                 Uri.EscapeDataString(kid) + "&accesskey=" + Uri.EscapeDataString(key);
-                    string b2 = GetFlexible(s2, "http://www.kugou.com/", 6);
+                    string b2 = GetFlexible(s2, "https://www.kugou.com/", 6);
                     if (string.IsNullOrEmpty(b2)) return null;
                     var r2 = J.Parse(b2);
                     string b64 = r2.Str("content");
@@ -2104,6 +2165,13 @@ namespace Amc
             // proxied attempt fails; other sources keep the normal one-retry behaviour.
             bool direct = IsNeteaseHost(url);
             int retries = 0;
+            if (HostBackedOff(url))
+            {
+                // The host told us "come back later" a moment ago; asking again would only add
+                // another 429 and another stack of transient noise to the log.
+                _netFail = true;
+                return null;
+            }
             for (;;)
             {
                 try
@@ -2120,6 +2188,7 @@ namespace Amc
                     using (var ms = new System.IO.MemoryStream())
                     {
                         using (var st = resp.GetResponseStream()) st.CopyTo(ms);
+                        ClearHostStrike(url);
                         return ms.ToArray();
                     }
                 }
@@ -2128,10 +2197,21 @@ namespace Amc
                     var we = ex as WebException;
                     bool protocol = we != null && we.Status == WebExceptionStatus.ProtocolError;
                     // A 404/410 is an answer ("this source does not have it"), not a broken
-                    // network. Only transport failures may suppress the negative cache.
+                    // network, so it may be cached. Everything else that is still an HTTP status
+                    // - 403 (referer/risk control), 429 (rate limit), 5xx - means "try later":
+                    // mark the lookup transient and back the host off, or the negative cache
+                    // turns a rate limit into six hours of "no lyrics".
                     if (protocol)
                     {
-                        Log("  http status " + ex.GetType().Name + " " + url);
+                        int code = 0;
+                        try { code = (int)((HttpWebResponse)we.Response).StatusCode; } catch { }
+                        if (code == 404 || code == 410)
+                        {
+                            Log("  http " + code + " (no result) " + HostOf(url));
+                            return null;
+                        }
+                        MarkHostStrike(url, "http " + (code > 0 ? code.ToString() : "status"));
+                        Log("  http " + (code > 0 ? code.ToString() : "status") + " (retry later) " + url);
                         return null;
                     }
                     if (IsNeteaseHost(url) && direct)
@@ -2148,7 +2228,7 @@ namespace Amc
                         System.Threading.Thread.Sleep(250);
                         continue;
                     }
-                    _netFail = true;
+                    MarkHostStrike(url, ex.GetType().Name);
                     Log("  http fail " + ex.GetType().Name + " " + url);
                     return null;
                 }
