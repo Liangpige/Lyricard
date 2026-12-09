@@ -95,6 +95,7 @@ namespace Amc
         int _topTicks;
         bool _menuOpen;
         Border _card;
+        Border _outline;   // sibling stroke overlay, see BuildUi
         Canvas _root;
         // Step 4: the card is a canvas of module hosts; LayoutEngine decides the rectangles and
         // ModuleRenderer pushes them onto these hosts (keeping the elements alive across passes).
@@ -1370,7 +1371,16 @@ namespace Amc
             var root = new Canvas { ClipToBounds = false };
             _root = root;
             _canvas = root;
-            _card.Child = root;
+            // The outline is a sibling overlay: BorderThickness is a layout property, so a
+            // thicker stroke drawn by the card itself would inset the content. The overlay
+            // fills the same box, so the stroke grows inward and nothing ever moves.
+            _outline = new Border
+            {
+                IsHitTestVisible = false,
+                BorderBrush = null,
+                BorderThickness = new Thickness(1)
+            };
+            _card.Child = new Grid { Children = { root, _outline } };
 
             // --- title + artist on one line: title bold, artist dimmer and smaller ---
             var titleHost = new Grid { ClipToBounds = true };
@@ -1723,6 +1733,7 @@ namespace Amc
                 // keep BorderThickness at 1 here: it is a layout property, dropping it to 0
                 // would shift the inner content (and the card height) when the option is toggled
                 _card.BorderBrush = null;
+                if (_outline != null) _outline.BorderBrush = null;
                 _shadowHost.Effect = null;
                 // halo goes on the static host, not on _artEllipse: the ellipse carries the
                 // spin transform, so an effect there would rotate the shadow with the cover
@@ -1740,7 +1751,14 @@ namespace Amc
             else
             {
                 Background = null;
-                _card.BorderBrush = _cfg.BgBorder ? White(0.10) : null;
+                _card.BorderBrush = null;   // the stroke lives on _outline (see BuildUi)
+                if (_outline != null)
+                {
+                    double r = Math.Max(0, Math.Min(40, _cfg.BgRadius));
+                    _outline.CornerRadius = new CornerRadius(r);
+                    _outline.BorderThickness = new Thickness(_cfg.BgBorder ? Math.Max(1.0, Math.Min(4.0, _cfg.BgBorderWidth)) : 0);
+                    _outline.BorderBrush = _cfg.BgBorder ? White(0.10) : null;
+                }
                 _shadowHost.Effect = null;
                 _artEllipse.Effect = null;
                 _artHost.Effect = null;   // the glow is gone: it bled over the neighbouring text

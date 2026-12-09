@@ -100,6 +100,9 @@ namespace Amc
         /// <summary>Hairline around the panel. Off draws no outline at all, which also stops
         /// the sub-pixel 1 px stroke from crawling while reactors rotate the card.</summary>
         public bool BgBorder = true;
+        /// <summary>Outline stroke width in DIP (1..4). Drawn as an overlay inside the card so
+        /// the layout (BorderThickness is a layout property) never moves.</summary>
+        public double BgBorderWidth = 1;
         /// <summary>Panel alpha (0..1). The default is 238/255 -- the exact alpha every version
         /// up to v0.5.9 baked into the brushes in code, so untouched configs look identical.</summary>
         public double BgOpacity = 238.0 / 255.0;
@@ -371,6 +374,7 @@ namespace Amc
             ClearBg = true;
             BgMargin = 0;
             BgBorder = true;
+            BgBorderWidth = 1;
             BgOpacity = 238.0 / 255.0;
             BgSource = "art";
             BgColor = "";
@@ -756,6 +760,10 @@ namespace Amc
                                 BgMargin = Math.Max(0.0, Math.Min(40.0, d));
                             break;
                         case "BgBorder": if (bool.TryParse(v, out b)) BgBorder = b; break;
+                        case "BgBorderWidth":
+                            if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d))
+                                BgBorderWidth = Math.Max(1.0, Math.Min(4.0, d));
+                            break;
                         case "BgOpacity":
                             if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d))
                                 BgOpacity = Math.Max(0.0, Math.Min(1.0, d));
@@ -926,6 +934,7 @@ namespace Amc
             l.Add("ClearBg=" + ClearBg);
             l.Add("BgMargin=" + BgMargin.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("BgBorder=" + BgBorder);
+            l.Add("BgBorderWidth=" + BgBorderWidth.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("BgOpacity=" + BgOpacity.ToString("0.####", CultureInfo.InvariantCulture));
             l.Add("BgSource=" + BgSource);
             l.Add("BgColor=" + BgColor);
@@ -1442,6 +1451,7 @@ namespace Amc
                 sb.AppendLine("ClearBg=" + ClearBg);
                 sb.AppendLine("BgMargin=" + BgMargin.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("BgBorder=" + BgBorder);
+                sb.AppendLine("BgBorderWidth=" + BgBorderWidth.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("BgOpacity=" + BgOpacity.ToString("0.####", CultureInfo.InvariantCulture));
                 sb.AppendLine("BgSource=" + BgSource);
                 sb.AppendLine("BgColor=" + BgColor);

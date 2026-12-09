@@ -206,9 +206,15 @@ namespace Amc
             box.Children.Add(marginRow);
             box.Children.Add(Hint(Strings.T("look.bgMargin.hint")));
             // Optional hairline: at scale 0.75 the 1 px stroke is sub-pixel and its coverage
-            // crawls while the card rotates, so the outline is a per-user choice.
-            box.Children.Add(Row(Strings.T("lbl.bgBorder"), Toggle(_cfg.BgBorder, delegate(bool v)
-            { _cfg.BgBorder = v; _card.ApplyBackdropNow(); _cfg.Save(); })));
+            // crawls while the card rotates, so the outline is a per-user choice. The width
+            // is drawn by an overlay (CardWindow._outline) so it never insets the content.
+            FrameworkElement borderWidthRow = Row(Strings.T("lbl.bgBorderWidth"), Stepper(_cfg.BgBorderWidth, 1, 4, 0.5, "0.0", delegate(double v)
+            { _cfg.BgBorderWidth = v; _card.ApplyBackdropNow(); _cfg.Save(); }));
+            FrameworkElement borderRow = Row(Strings.T("lbl.bgBorder"), Toggle(_cfg.BgBorder, delegate(bool v)
+            { _cfg.BgBorder = v; _card.ApplyBackdropNow(); _cfg.Save(); DimRows(new FrameworkElement[] { borderWidthRow }, !v); }));
+            box.Children.Add(borderRow);
+            box.Children.Add(borderWidthRow);
+            DimRows(new FrameworkElement[] { borderWidthRow }, !_cfg.BgBorder);
             DimRows(new FrameworkElement[] { marginRow }, _cfg.ClearBg);
             // Text shadow is a whole-card treatment (light wallpapers need it), so it sits with
             // the other card-wide switches instead of on one of the text stops.
