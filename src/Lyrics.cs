@@ -1103,51 +1103,11 @@ namespace Amc
             return v.ToString("0.00", CultureInfo.InvariantCulture);
         }
 
-        // One source's attempt: the winner doc (>=3 lines) or an "instrumental" marker.
-        class SrcResult
-        {
-            public string Src = "";
-            public LyricDoc Doc;
-            public double Score;
-            public LyricDoc Instr;
-            public bool Passed { get { return Doc != null; } }
-
-            /// <summary>How many lines the densest 3 s of this document holds.</summary>
-            public int Cluster { get { return LyricsService.MaxCluster(Doc); } }
-
-            /// <summary>
-            /// Score used to choose between sources. A document that stuffs three or more lines
-            /// into three seconds is usually a bad copy (a different verse pasted in, or a
-            /// translation merged on the same timestamps): it starts every line on time but the
-            /// next one arrives immediately, which reads as "the lyrics run ahead of the voice".
-            /// The penalty is mild on purpose - fast songs and rap exist - but it lets a calmer
-            /// copy of the same song win the race.
-            /// </summary>
-            /// <summary>
-            /// True when this sheet is written in Traditional Chinese. A reader of Simplified
-            /// text gains nothing from 們/這/說, and the copy usually exists in both scripts, so
-            /// a Traditional one has to lose the race to an equally good Simplified one.
-            /// </summary>
-            public bool Trad { get { return ZhScript.LooksTraditional(Doc == null ? null : Doc.Lines); } }
-
-            public double Effective
-            {
-                get
-                {
-                    int over = MaxCluster(Doc) - 2;
-                    double penalty = over <= 0 ? 0.0 : Math.Min(0.60, 0.20 * over);
-                    // Traditional copy: always behind a Simplified one, even at a better score.
-                    if (Trad) penalty += 0.14;
-                    return Score - penalty;
-                }
-            }
-        }
-
-        /// <summary>Largest number of lines found inside any 3 s window of this document.</summary>
         /// <summary>Keys whose cached Traditional copy already got one re-search this run.</summary>
         static readonly HashSet<string> _tradRetried = new HashSet<string>();
 
-        static int MaxCluster(LyricDoc doc)
+        /// <summary>Largest number of lines found inside any 3 s window of this document.</summary>
+        internal static int MaxCluster(LyricDoc doc)
         {
             if (doc == null || doc.Lines == null) return 0;
             var lines = doc.Lines;
@@ -1162,11 +1122,6 @@ namespace Amc
             }
             return best;
         }
-
-        // Sources are queried in parallel; the first one that clears the match threshold wins,
-        // but we wait a short grace window so a later (better scoring) hit can still take it.
-        const int SourceTimeoutMs = 6000;
-        const int GraceMs = 700;
 
         static bool HasCjk(string s)
         {
@@ -1359,54 +1314,22 @@ namespace Amc
             LyricDoc localInstr = (local != null && local.Instrumental) ? local : null;
 
             var prefs = PreferredSources(title);
-            var results = new List<SrcResult>();
-            var gate = new object();
-            var threads = new List<Thread>();
-            foreach (string src in prefs)
-            {
-                if (src == skipSrc) { Log("  skip source " + src + " (user asked for another one)"); continue; }
-                string s2 = src;
-                var t = new Thread(delegate()
-                {
-                    SrcResult r = TrySource(s2, title, artist, duration);
-                    lock (gate) { results.Add(r); }
-                });
-                t.IsBackground = true;
-                t.Start();
-                threads.Add(t);
-            }
-            if (threads.Count == 0)
+            // The race itself (parallel launch, earliest passing copy, grace window, best copy
+            // by Effective score) lives in LyricResolver so it can be tested without a network.
+            // TrySource stays here: it is the per-source protocol, not scheduling.
+            List<SrcResult> results;
+            int started;
+            SrcResult best = LyricResolver.Race(prefs, skipSrc,
+                delegate(string src) { return TrySource(src, title, artist, duration); },
+                Log, out started, out results);
+            if (started == 0)
             {
                 // the user asked for "another source" on every source: start over from scratch
                 return Pick(title, artist, duration, null);
             }
 
-            DateTime started = DateTime.Now;
-            SrcResult best = null;
-            while (best == null)
-            {
-                lock (gate) { best = BestOf(results); }
-                if (best != null) break;
-                if ((DateTime.Now - started).TotalMilliseconds > SourceTimeoutMs) break;
-                bool alive = false;
-                for (int i = 0; i < threads.Count; i++) if (threads[i].IsAlive) alive = true;
-                if (!alive) break;
-                Thread.Sleep(35);
-            }
-
             if (best != null)
             {
-                DateTime until = DateTime.Now.AddMilliseconds(GraceMs);
-                while (DateTime.Now < until)
-                {
-                    SrcResult better;
-                    lock (gate) { better = BestOf(results); }
-                    if (better != null && better.Effective > best.Effective + 0.02) best = better;
-                    bool alive = false;
-                    for (int i = 0; i < threads.Count; i++) if (threads[i].IsAlive) alive = true;
-                    if (!alive) break;
-                    Thread.Sleep(30);
-                }
                 best.Doc.Score = best.Score;
                 Log("  take " + best.Doc.Source + " " + best.Doc.Matched + " score=" + F2(best.Score)
                     + " burst=" + MaxCluster(best.Doc).ToString(CultureInfo.InvariantCulture)
@@ -1422,12 +1345,9 @@ namespace Amc
                 return localInstr;
             }
 
-            lock (gate)
-            {
-                LyricDoc instr = null;
-                for (int i = 0; i < results.Count; i++) if (results[i].Instr != null) { instr = results[i].Instr; break; }
-                return instr;
-            }
+            LyricDoc instr = null;
+            for (int i = 0; i < results.Count; i++) if (results[i].Instr != null) { instr = results[i].Instr; break; }
+            return instr;
         }
 
         // A player can refuse to publish the length of the song it is playing (KuGou does:
@@ -1564,17 +1484,6 @@ namespace Amc
             return 0.0;
         }
 
-        static SrcResult BestOf(List<SrcResult> results)
-        {
-            SrcResult best = null;
-            for (int i = 0; i < results.Count; i++)
-            {
-                var r = results[i];
-                if (!r.Passed) continue;
-                if (best == null || r.Effective > best.Effective) best = r;
-            }
-            return best;
-        }
 
         // Search + fetch inside one source. Stops at the first candidate that survives the
         // "same song" gate AND yields >= 3 lyric lines.

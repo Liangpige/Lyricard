@@ -48,12 +48,55 @@ static class Smoke
         Run("playback clock snaps, slews and latches", PlaybackClockWalk);
         Run("config text parses and recovers from its backup", ConfigTextIo);
         Run("lyric cache keys, markers and pruning", LyricCacheIo);
+        Run("source race prefers the calmer, simplified copy", SourceRaceBestOf);
 
         Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
         Environment.Exit(fail == 0 ? 0 : 1);
     }
 
     // ---------- tests ----------
+
+    /// <summary>
+    /// The race must not be won by the loudest sheet: a copy that crams lines together (verse
+    /// pasted in / translation merged on the same stamps) is penalised, and a Traditional copy
+    /// loses to an equally scored Simplified one. This is selection logic only - no network.
+    /// </summary>
+    static void SourceRaceBestOf()
+    {
+        object calm = Parse("[00:01.00]alpha\r\n[00:04.00]beta\r\n[00:07.00]gamma\r\n", "unit");
+        object burst = Parse("[00:01.00]a\r\n[00:01.40]b\r\n[00:01.80]c\r\n[00:02.20]d\r\n[00:02.60]e\r\n[00:03.00]f\r\n[00:03.40]g\r\n[00:03.80]h\r\n", "unit");
+        object trad = Parse("[00:01.00]\u6211\u5011\r\n[00:04.00]\u9019\u6a23\r\n[00:07.00]\u8aac\u8a71\r\n", "unit");
+
+        Type resT = asm.GetType("Amc.LyricResolver");
+        Type srcT = asm.GetType("Amc.SrcResult");
+        var list = (System.Collections.IList)Activator.CreateInstance(
+            typeof(System.Collections.Generic.List<>).MakeGenericType(srcT));
+
+        Func<object, double, object> add = delegate(object doc, double score)
+        {
+            object r = Activator.CreateInstance(srcT);
+            srcT.GetField("Score").SetValue(r, score);
+            srcT.GetField("Doc").SetValue(r, doc);
+            list.Add(r);
+            return r;
+        };
+
+        object calmRes = add(calm, 0.90);
+        object burstRes = add(burst, 0.90);
+        object tradRes = add(trad, 0.90);
+        object emptyRes = add(null, 0.99);
+
+        object best = resT.GetMethod("BestOf").Invoke(null, new object[] { list });
+        Expect(ReferenceEquals(best, calmRes),
+            "calm copy should win over a bursty one at the same score");
+        Expect(!ReferenceEquals(best, tradRes), "traditional copy must lose at the same score");
+        Expect(!ReferenceEquals(best, emptyRes), "a source without a document must be ignored");
+
+        // Removing the calm copy leaves the traditional one: it still beats the bursty sheet.
+        list.Remove(calmRes);
+        object best2 = resT.GetMethod("BestOf").Invoke(null, new object[] { list });
+        Expect(ReferenceEquals(best2, tradRes), "traditional copy should beat the bursty one");
+    }
 
     static void ParseDropsUntimed()
     {
