@@ -259,10 +259,10 @@ namespace Amc
         }
 
         static readonly Regex TimeRx = new Regex(@"\[(\d{1,3}):(\d{1,2})(?:[\\.:](\d{1,3}))?\]", RegexOptions.Compiled);
-        static readonly Regex MetaRx = new Regex("^[\\w\\s\\.\\-]{0,20}?(作词|作曲|编曲|制作人|制作|混音|母带|录音|监制|出品|词|曲|演唱|原唱|和声|吉他|贝斯|鼓|键盘|弦乐|OP|SP|Lyrics?|Song|Composed|Arranged|Produced|Producer|Written|Mixed|Mastered|Performed|Vocals|Guitar|Bass|Drums|Piano|Strings)\\s*[:：]", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        static readonly Regex MetaRx = new Regex("^[\\w\\s\\.\\-]{0,20}?(作词|作詞|作曲|编曲|編曲|制作人|制作|混音|母带|录音|监制|出品|词|詞|曲|演唱|原唱|和声|吉他|贝斯|鼓|键盘|弦乐|OP|SP|Lyrics?|Lyricist|Song|Composed|Composer|Arranged|Produced|Producer|Written|Mixed|Mastered|Performed|Vocals|Guitar|Bass|Drums|Piano|Strings)\\s*[:：]", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         // trailing credit blocks that show up as the last "line" of an LRC file
         static readonly Regex CreditRx = new Regex("(recorded (at|by)|engineered|published by|under license|courtesy of|released on|label\\s*[:：]|℗|©)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        static readonly Regex CreditWordRx = new Regex("(作词|作曲|编曲|制作|混音|母带|录音|监制|出品|演唱|和声|吉他|贝斯|弦乐|鼓|键盘|词|曲|Vocals|Guitar|Bass|Drums|Timpani|Gong|Piano|Strings|Percussion|Engineer|Producer|Composed|Arranged|Written|Performed|Mixed|Mastered|Lyrics)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        static readonly Regex CreditWordRx = new Regex("(作词|作詞|作曲|编曲|編曲|制作|混音|母带|录音|监制|出品|演唱|和声|吉他|贝斯|弦乐|鼓|键盘|词|詞|曲|Album|Label|Copyright|Vocals|Guitar|Bass|Drums|Timpani|Gong|Piano|Strings|Percussion|Engineer|Producer|Composed|Arranged|Written|Performed|Mixed|Mastered|Lyrics)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         // "Operatic Vocals : Freddie Mercury" style credit lines
         static bool IsCredit(string body)
         {
@@ -684,6 +684,10 @@ namespace Amc
             if (string.IsNullOrEmpty(text)) return doc;
             double offset = 0;
             var list = new List<LyricLine>();
+            // Counters for the one diagnostic line at the end: a translated file is the
+            // common shape, and knowing how many rows each rule ate turns a report of
+            // "the first line is missing" into something we can check against the .lrc.
+            int untimedDrop = 0, tagDrop = 0;
             foreach (string rawLine in text.Replace("\r", "").Split('\n'))
             {
                 string line = rawLine.Trim();
@@ -708,9 +712,21 @@ namespace Amc
                     continue;
                 }
                 var ms = TimeRx.Matches(line);
-                if (ms.Count == 0) continue;
+                if (ms.Count == 0)
+                {
+                    // Metadata looks like "[ar:…]"; a bare row with no stamp is a continuation
+                    // line -- most often the translation of the line above.
+                    if (line[0] != '[') untimedDrop++;
+                    continue;
+                }
                 string body = TimeRx.Replace(line, "").Trim();
                 if (body.Length == 0) continue;
+                // Extended LRC ("A2 extension") sub-lines carry the translation/romanization
+                // right after the original's stamp -- "[00:12.34][>zh]译文" or a bare
+                // "[>zh]译文". The card shows one row per sung line, so drop them whole.
+                if (body.IndexOf("[>") >= 0 || body.IndexOf("[<") >= 0) { tagDrop++; continue; }
+                // A body that is nothing but a bracketed tag ("[ar:…]", "[ti:…]") is metadata.
+                if (body[0] == '[' && body[body.Length - 1] == ']') continue;
                 if (MetaRx.IsMatch(body))
                 {
                     continue;
@@ -723,12 +739,10 @@ namespace Amc
                 {
                     continue;
                 }
-                // credit blocks at the head of a lyric file ("Album : ...", "合声：...")
-                double t0 = Stamp(ms[0]);
-                if (t0 <= 45 && body.Length <= 40 && (body.IndexOf('：') >= 0 || body.IndexOf(':') >= 0))
-                {
-                    continue;
-                }
+                // Credit blocks at the head of a lyric file ("Album : ...", "合声：...") are
+                // caught by IsCredit above. A blanket "an early line with a colon is a credit"
+                // rule used to live here and silently ate real first lines -- "Third line: with
+                // a colon" was a test case that reproduced it.
                 foreach (Match m in ms)
                 {
                     double t = Stamp(m);
@@ -747,6 +761,17 @@ namespace Amc
             var sorted = new List<LyricLine>(list.Count);
             foreach (int i in order) sorted.Add(list[i]);
             list = sorted;
+
+            // A repeated stamp is the signature of a file that keeps the originals in one
+            // block and the translation block after it (or of a karaoke file that prints a
+            // line twice). Those are resolved by the duplicate pass alone: the first row on
+            // a stamp is the song's own line. The script pairing below exists for the other
+            // shape, where the translation sits on its own, slightly later stamp; running it
+            // on a repeated-stamp file mistakes a genuinely mixed-language original for a
+            // translation and eats the English rows of a Japanese/English rap.
+            bool repeated = false;
+            for (int i = 1; i < list.Count; i++)
+                if (list[i].Time - list[i - 1].Time <= DupWindow) { repeated = true; break; }
 
             // Bilingual LRC files put the translation (or the romanization) on its own row:
             // same stamp, a fraction of a second later, or a couple of seconds later when the
@@ -785,6 +810,12 @@ namespace Amc
             // the next row must be measured against.
             var filtered = new List<LyricLine>();
             var filteredKind = new List<int>();
+            if (repeated)
+            {
+                filtered = list;
+                filteredKind.AddRange(kinds);
+            }
+            else
             for (int i = 0; i < list.Count; i++)
             {
                 LyricLine cur = list[i];
@@ -813,14 +844,26 @@ namespace Amc
                 filtered.Add(cur);
                 filteredKind.Add(ck);
             }
-            // Drop duplicate timestamps (karaoke files often repeat a line) so the display
-            // cannot flip between two entries that share a time stamp.
+            // Drop repeated stamps: on a translated file everything after the first row on a
+            // stamp is the translation, so keeping the first copy keeps the original. The
+            // window also catches files whose translation block is a hundredth of a second
+            // off, and stays far below the tightest real gap between two sung lines.
             var uniq = new List<LyricLine>();
+            int dupDrop = 0;
             for (int i = 0; i < filtered.Count; i++)
             {
-                if (uniq.Count > 0 && Math.Abs(uniq[uniq.Count - 1].Time - filtered[i].Time) < 0.001) continue;
+                if (uniq.Count > 0 && filtered[i].Time - uniq[uniq.Count - 1].Time <= DupWindow)
+                {
+                    dupDrop++;
+                    continue;
+                }
                 uniq.Add(filtered[i]);
             }
+            if (dupDrop + untimedDrop + tagDrop > 0)
+                Log("  lrc parse kept=" + uniq.Count.ToString(CultureInfo.InvariantCulture)
+                    + " same-stamp=" + dupDrop.ToString(CultureInfo.InvariantCulture)
+                    + " untimed=" + untimedDrop.ToString(CultureInfo.InvariantCulture)
+                    + " tags=" + tagDrop.ToString(CultureInfo.InvariantCulture));
             doc.Lines = uniq;
             return doc;
         }
@@ -850,6 +893,10 @@ namespace Amc
         // sung line. Translators key the translation to the moment the line ends, so the
         // gap is routinely 1.5-3 s; anything wider starts merging real lines.
         const double PairWindow = 5.0;
+
+        // Two rows closer than this are the same stamp: an original and its translation are
+        // written by the same generator, sometimes a hundredth of a second apart.
+        const double DupWindow = 0.05;
 
         /// <summary>The script the song itself is written in. Kana is decisive for Japanese:
         /// a Chinese song borrowing one Japanese phrase must not flip a whole file, so a lone
