@@ -1137,6 +1137,43 @@ namespace Amc
             return Encoding.UTF8.GetString(raw);
         }
 
+        // Apple Music sometimes reports "Artist — Album"; only the artist half identifies a song.
+        static string ArtistOnly(string artist)
+        {
+            string a = artist ?? "";
+            string album;
+            TextUtil.SplitArtistAlbum(a, out a, out album);
+            return a;
+        }
+
+        // "A, B" / "A feat. B" / "A & B" -> "A": the lead artist. A file name often carries just
+        // the lead while the player lists every collaborator (and vice versa).
+        static string PrimaryArtist(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return "";
+            string[] marks = new string[] { ",", "、", " feat", " ft.", " & ", " / ", " vs ", " x " };
+            int cut = raw.Length;
+            foreach (string m in marks)
+            {
+                int i = raw.IndexOf(m, StringComparison.OrdinalIgnoreCase);
+                if (i > 0 && i < cut) cut = i;
+            }
+            return raw.Substring(0, cut);
+        }
+
+        // Position of the " - " / " – " / " — " separator in a raw file name, -1 when absent.
+        // Kind is 3 chars for all three spellings.
+        static int FindSep(string name, out int len)
+        {
+            len = 3;
+            int i = name.IndexOf(" - ", StringComparison.Ordinal);
+            if (i > 0) return i;
+            i = name.IndexOf(" – ", StringComparison.Ordinal);
+            if (i > 0) return i;
+            i = name.IndexOf(" — ", StringComparison.Ordinal);
+            return i;
+        }
+
         static LyricDoc TryLocal(string title, string artist, double duration)
         {
             try
@@ -1145,22 +1182,71 @@ namespace Amc
                 if (!Directory.Exists(dir)) return null;
                 string want = TextUtil.Clean(TextUtil.StripBrackets(title));
                 if (want.Length == 0) return null;
+                // The playing artist, with the "Artist — Album" tail Apple Music sometimes puts
+                // in the artist field removed. Used to tell two same-titled songs apart.
+                string rawArtist = TextUtil.StripBrackets(ArtistOnly(artist));
+                string wantArtist = TextUtil.Clean(rawArtist);
+                string wantLead = TextUtil.Clean(PrimaryArtist(rawArtist));
                 string bestPath = null;
                 double bestSim = 0;
+                double bestArtistSim = -1;
                 foreach (string f in Directory.GetFiles(dir, "*.lrc"))
                 {
                     string name = Path.GetFileNameWithoutExtension(f);
                     string n = TextUtil.Clean(name);
                     double sim = TextUtil.Similar(want, n);
-                    // "Title - Artist.lrc" or "Artist - Title.lrc"
-                    int dash = n.IndexOf(" - ", StringComparison.Ordinal);
-                    if (dash > 0)
+                    // "Title - Artist.lrc" or "Artist - Title.lrc": score both halves, treating
+                    // the one that matches the title as the title and the other as the artist.
+                    // Clean() turns the separator into a space, so the split has to happen on the
+                    // raw file name -- matching on `n` alone never finds " - " at all.
+                    string artistPart = null;
+                    string artistRaw = null;
+                    int sepLen;
+                    int cut = FindSep(name, out sepLen);
+                    if (cut > 0)
                     {
-                        sim = Math.Max(sim, TextUtil.Similar(want, n.Substring(0, dash)));
-                        sim = Math.Max(sim, TextUtil.Similar(want, n.Substring(dash + 3)));
+                        string rawLeft = TextUtil.StripBrackets(name.Substring(0, cut));
+                        string rawRight = TextUtil.StripBrackets(name.Substring(cut + sepLen));
+                        string left = TextUtil.Clean(rawLeft);
+                        string right = TextUtil.Clean(rawRight);
+                        double sl = TextUtil.Similar(want, left);
+                        double sr = TextUtil.Similar(want, right);
+                        if (sl >= sr) { sim = Math.Max(sim, sl); artistPart = right; artistRaw = rawRight; }
+                        else { sim = Math.Max(sim, sr); artistPart = left; artistRaw = rawLeft; }
                     }
-                    if (n.StartsWith(want)) sim = Math.Max(sim, 0.95);
-                    if (sim > bestSim) { bestSim = sim; bestPath = f; }
+                    else if (n.StartsWith(want, StringComparison.Ordinal))
+                    {
+                        // Bare "Title (Live).lrc" carries no artist: keep the prefix shortcut,
+                        // but stay below the 1.0 a file naming the right artist scores.
+                        sim = Math.Max(sim, 0.90);
+                    }
+                    double asim = -1;
+                    if (artistPart != null && artistPart.Length > 0 && wantArtist.Length > 0)
+                    {
+                        asim = TextUtil.Similar(wantArtist, artistPart);
+                        // Collabs: "A, B" vs "A feat. B" share only the lead name, so compare the
+                        // leading artist too (the edit distance punishes the extra names).
+                        string leadPart = TextUtil.Clean(PrimaryArtist(artistRaw));
+                        if (wantLead.Length > 0 && leadPart.Length > 0)
+                            asim = Math.Max(asim, TextUtil.Similar(wantLead, leadPart));
+                        if (wantArtist.Length >= 2 && artistPart.Length >= 2 &&
+                            (artistPart.Contains(wantArtist) || wantArtist.Contains(artistPart)))
+                            asim = Math.Max(asim, 0.95);
+                        if (asim < 0.45 && sim >= 0.80)
+                        {
+                            // Same title, a different artist: this file belongs to another song.
+                            // Without this the two files tie at 0.95 and directory order decides.
+                            sim = 0.60;
+                            Log("  local skip same-title other artist " +
+                                Path.GetFileName(f) + " asim=" + F2(asim));
+                        }
+                    }
+                    // Equal scores: prefer the file whose artist half actually matches.
+                    if (sim > bestSim + 1e-6 ||
+                        (Math.Abs(sim - bestSim) <= 1e-6 && asim > bestArtistSim))
+                    {
+                        bestSim = sim; bestPath = f; bestArtistSim = asim;
+                    }
                 }
                 if (bestPath == null || bestSim < 0.80) return null;
                 var doc = Parse(ReadTextSmart(bestPath), "local", title, artist);
