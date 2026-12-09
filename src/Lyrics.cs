@@ -242,17 +242,70 @@ namespace Amc
     public class LyricsService
     {
         static readonly object LogLock = new object();
+        const long LogMaxBytes = 5L * 1024 * 1024;   // rotate once at 5 MB
+        const string LogRotated = "amc.log.1";
+
+        // Log lines end up pasted into public issues, so knock out the machine layout
+        // (drive paths, user folder, addresses) before they hit the disk.
+        static readonly Regex UserPathRx = new Regex(@"[A-Za-z]:\\Users\\[^\\\s""'<>|]+", RegexOptions.Compiled);
+        static readonly Regex EmailRx = new Regex(@"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", RegexOptions.Compiled);
+        static readonly Regex DrivePathRx = new Regex(@"[A-Za-z]:\\(?:[^\s\\""<>|:*?;,)]+\\)*[^\s\\""<>|:*?;,)]+", RegexOptions.Compiled);
+
+        public static string Redact(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return s;
+            try
+            {
+                string dir = Config.Dir;
+                if (!string.IsNullOrEmpty(dir)) s = s.Replace(dir, "%APPDIR%");
+                // longest first: %APPDATA% lives under %USERPROFILE%
+                ReplaceFolder(ref s, Environment.SpecialFolder.ApplicationData, "%APPDATA%");
+                ReplaceFolder(ref s, Environment.SpecialFolder.LocalApplicationData, "%LOCALAPPDATA%");
+                ReplaceFolder(ref s, Environment.SpecialFolder.CommonApplicationData, "%PROGRAMDATA%");
+                ReplaceFolder(ref s, Environment.SpecialFolder.Desktop, "%DESKTOP%");
+                ReplaceFolder(ref s, Environment.SpecialFolder.MyMusic, "%MUSIC%");
+                ReplaceFolder(ref s, Environment.SpecialFolder.UserProfile, "%USERPROFILE%");
+                s = UserPathRx.Replace(s, "%USERPROFILE%");
+                s = EmailRx.Replace(s, "[email]");
+                // anything still looking like "X:\a\b\c" keeps only its leaf name
+                s = DrivePathRx.Replace(s, delegate(Match m)
+                {
+                    string p = m.Value;
+                    int cut = p.LastIndexOf('\\');
+                    return cut > 0 && cut + 1 < p.Length ? "...\\" + p.Substring(cut + 1) : "...";
+                });
+                return s;
+            }
+            catch { return s; }
+        }
+
+        static void ReplaceFolder(ref string s, Environment.SpecialFolder which, string token)
+        {
+            string p = Environment.GetFolderPath(which);
+            // skip drive roots and empty results: replacing "E:\" would wreck the line
+            if (!string.IsNullOrEmpty(p) && p.Length > 3) s = s.Replace(p, token);
+        }
 
         public static void Log(string s)
         {
             try
             {
                 string f = Path.Combine(Config.Dir, "amc.log");
+                string line = DateTime.Now.ToString("HH:mm:ss.fff") + "  " + Redact(s) + "\r\n";
                 lock (LogLock)
                 {
-                    var fi = new FileInfo(f);
-                    if (fi.Exists && fi.Length > 300000) File.Delete(f);
-                    File.AppendAllText(f, DateTime.Now.ToString("HH:mm:ss.fff") + "  " + s + "\r\n", Encoding.UTF8);
+                    try
+                    {
+                        var fi = new FileInfo(f);
+                        if (fi.Exists && fi.Length > LogMaxBytes)
+                        {
+                            string old = Path.Combine(Config.Dir, LogRotated);
+                            try { if (File.Exists(old)) File.Delete(old); } catch { }
+                            try { File.Move(f, old); } catch { }
+                        }
+                    }
+                    catch { }
+                    File.AppendAllText(f, line, Encoding.UTF8);
                 }
             }
             catch { }

@@ -42,6 +42,8 @@ static class Smoke
         Run("multi-line window", MultiLineWindow);
         Run("user data is preserved", UserDataPreserved);
         Run("updater swap", UpdaterSwap);
+        Run("log redacts user paths", LogRedact);
+        Run("log rotates at 5 MB", LogRotation);
 
         Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
         Environment.Exit(fail == 0 ? 0 : 1);
@@ -174,6 +176,62 @@ static class Smoke
         Expect(refused, "a truncated exe was accepted");
         Expect(Sha(self) == before, "the installed exe changed after a refused swap");
         TryDelete(root);
+    }
+
+    static void LogRedact()
+    {
+        Type t = asm.GetType("Amc.LyricsService");
+        MethodInfo m = t.GetMethod("Redact", BindingFlags.Public | BindingFlags.Static);
+        Expect(m != null, "LyricsService.Redact is missing");
+        string user = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string appdata = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
+        string r1 = (string)m.Invoke(null, new object[] { user + "\\Documents\\foo.lrc" });
+        Expect(r1.StartsWith("%USERPROFILE%"), "user folder survived: " + r1);
+        Expect(r1.EndsWith("foo.lrc"), "leaf name was lost: " + r1);
+
+        string r2 = (string)m.Invoke(null, new object[] { appdata + "\\lx-music-desktop\\x.json" });
+        Expect(r2.StartsWith("%APPDATA%"), "appdata survived: " + r2);
+
+        string r3 = (string)m.Invoke(null, new object[] { "D:\\games\\steam\\library.vdf" });
+        Expect(r3 == "...\\library.vdf", "generic drive path became '" + r3 + "'");
+
+        string r4 = (string)m.Invoke(null, new object[] { "mail me at somebody@example.com" });
+        Expect(r4 == "mail me at [email]", "email survived: " + r4);
+
+        // ordinary log text has to come through untouched
+        string r5 = (string)m.Invoke(null, new object[] { "tick fps=60 pos=12.3" });
+        Expect(r5 == "tick fps=60 pos=12.3", "plain text changed: " + r5);
+    }
+
+    static void LogRotation()
+    {
+        Type svc = asm.GetType("Amc.LyricsService");
+        Type cfg = asm.GetType("Amc.Config");
+        FieldInfo dirField = cfg.GetField("_dir", BindingFlags.NonPublic | BindingFlags.Static);
+        Expect(dirField != null, "Config._dir is missing");
+        object oldDir = dirField.GetValue(null);
+        string dir = Path.Combine(TempRoot(), "logrot");
+        try
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            Directory.CreateDirectory(dir);
+            dirField.SetValue(null, dir);
+
+            File.WriteAllText(Path.Combine(dir, "amc.log"), new string('x', 5 * 1024 * 1024 + 512));
+            svc.GetMethod("Log").Invoke(null, new object[] { "rotation probe" });
+
+            string cur = Path.Combine(dir, "amc.log");
+            string old = Path.Combine(dir, "amc.log.1");
+            Expect(File.Exists(old), "the 5 MB log was not rotated");
+            Expect(File.ReadAllText(old).Length >= 5 * 1024 * 1024, "the rotated copy lost content");
+            Expect(new FileInfo(cur).Length < 4096, "the fresh log is " + new FileInfo(cur).Length + " bytes");
+            Expect(File.ReadAllText(cur).Contains("rotation probe"), "the probe line is missing");
+        }
+        finally
+        {
+            dirField.SetValue(null, oldDir);
+        }
     }
 
     // ---------- helpers ----------
