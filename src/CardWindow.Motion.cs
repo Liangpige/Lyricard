@@ -318,5 +318,93 @@ namespace Amc
             }
             return "…";
         }
+
+        /// <summary>
+        /// Sends play/pause and shows the result straight away. Several clients (NetEase) need a
+        /// moment before their SMTC state catches up, and the 200 ms poll would otherwise flip the
+        /// icon back to the stale value - which read as "the button does nothing".
+        /// </summary>
+        void CommandPlayPause()
+        {
+            _playCmdWant = !_playingShown;
+            _playCmdAt = DateTime.Now;
+            _playCmdActive = true;
+            SetPlayIcon(_playCmdWant, true);
+            _smtc.PlayPause();
+        }
+
+        void SetPlayIcon(bool playing, bool animate)
+        {
+            if (_btnPlay == null) return;
+            _playingShown = playing;
+            FillGlyph(_btnPlay.Glyph, playing ? "pause" : "play");
+            if (animate) PopIn(_btnPlay.IconScale);
+        }
+
+        void PopIn(ScaleTransform st)
+        {
+            var a = new DoubleAnimation(0.84, 1.0, TimeSpan.FromMilliseconds(190));
+            a.EasingFunction = new BackEase { Amplitude = 0.7, EasingMode = EasingMode.EaseOut };
+            st.BeginAnimation(ScaleTransform.ScaleXProperty, a);
+            st.BeginAnimation(ScaleTransform.ScaleYProperty, a);
+        }
+
+        void AnimScale(ScaleTransform st, double to, int ms)
+        {
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            var ax = new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms));
+            var ay = new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms));
+            ax.EasingFunction = ease;
+            ay.EasingFunction = ease;
+            st.BeginAnimation(ScaleTransform.ScaleXProperty, ax);
+            st.BeginAnimation(ScaleTransform.ScaleYProperty, ay);
+        }
+
+        void FadeIn(UIElement el, int ms)
+        {
+            el.Opacity = 1.0;
+            var a = new DoubleAnimation(0.0, 1.0, TimeSpan.FromMilliseconds(ms));
+            a.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
+            el.BeginAnimation(UIElement.OpacityProperty, a);
+        }
+
+        void FadeInTo(UIElement el, double to, int ms)
+        {
+            el.Opacity = to;
+            var a = new DoubleAnimation(0.0, to, TimeSpan.FromMilliseconds(ms));
+            a.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
+            el.BeginAnimation(UIElement.OpacityProperty, a);
+        }
+
+        void AnimOpacity(UIElement el, double to, int ms)
+        {
+            var a = new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms));
+            a.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
+            el.BeginAnimation(UIElement.OpacityProperty, a);
+        }
+
+        void Ripple(Border ring)
+        {
+            var st = (ScaleTransform)ring.RenderTransform;
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            var sx = new DoubleAnimation(0.6, 1.5, TimeSpan.FromMilliseconds(430));
+            var sy = new DoubleAnimation(0.6, 1.5, TimeSpan.FromMilliseconds(430));
+            var op = new DoubleAnimation(0.5, 0.0, TimeSpan.FromMilliseconds(430));
+            sx.EasingFunction = ease;
+            sy.EasingFunction = ease;
+            op.EasingFunction = ease;
+            st.BeginAnimation(ScaleTransform.ScaleXProperty, sx);
+            st.BeginAnimation(ScaleTransform.ScaleYProperty, sy);
+            ring.BeginAnimation(UIElement.OpacityProperty, op);
+        }
+
+        void Nudge(TranslateTransform tr, double to)
+        {
+            var a = new DoubleAnimationUsingKeyFrames();
+            a.Duration = TimeSpan.FromMilliseconds(280);
+            a.KeyFrames.Add(new LinearDoubleKeyFrame(to, KeyTime.FromPercent(0.32)));
+            a.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(1.0)));
+            tr.BeginAnimation(TranslateTransform.XProperty, a);
+        }
     }
 }
