@@ -163,8 +163,6 @@ namespace Amc
         readonly List<Btn> _buttons = new List<Btn>();
 
         LyricDoc _doc;
-        // Document whose lead clamp was already logged (one line per song).
-        LyricDoc _leadClampDoc;
         string _docKey = "";
         // What the *first* lookup actually had to work with. SMTC often publishes the title a beat
         // before the artist and the duration, and a lookup made with half a snapshot happily picks
@@ -3952,30 +3950,10 @@ namespace Amc
                 return;
             }
             // Lead offset: larger = subtitles arrive earlier. A song that starts singing at
-            // 0:00 has its first stamp *below* the lead, so line 0's window falls entirely
-            // before 0 s and playback opens on line 1 -- the "first line skipped" report.
-            // With the clamp on, the lead is capped at that first stamp so line 0 is on
-            // screen from the very start; the rest of the song then runs with the smaller
-            // lead (accepted trade-off, documented in AGENTS.md).
+            // 0:00 has its first stamp below the lead, so line 0's window falls entirely
+            // before 0 s and playback opens on line 1. That is accepted behaviour -- the
+            // "keep the first line" clamp was tried, then removed on 2026-12-09.
             double lead = _cfg.LyricOffset;
-            if (_cfg.LyricKeepFirstLine && lead > 0 && _doc.Lines.Count > 0)
-            {
-                double first = _doc.Lines[0].Time;
-                if (first < 0) first = 0;
-                if (lead > first)
-                {
-                    lead = first;
-                    // One line per such document: enough to confirm the clamp from a user's
-                    // log without spamming the file once per frame.
-                    if (!ReferenceEquals(_leadClampDoc, _doc))
-                    {
-                        _leadClampDoc = _doc;
-                        LyricsService.Log("lyr lead clamped " + _cfg.LyricOffset.ToString("0.00", CultureInfo.InvariantCulture)
-                            + " -> " + lead.ToString("0.00", CultureInfo.InvariantCulture)
-                            + " (first stamp " + first.ToString("0.00", CultureInfo.InvariantCulture) + ")");
-                    }
-                }
-            }
             double t = _pos + lead;
             var lines = _doc.Lines;
             int idx = -1;

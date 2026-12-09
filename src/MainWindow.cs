@@ -1749,15 +1749,6 @@ namespace Amc
             timingRow.Children.Add(Pill(Strings.T("lyr.late05"), delegate { nudge(-0.5); }, false));
             box.Children.Add(timingRow);
             box.Children.Add(offsetText);
-            // Songs that sing from 0:00 lose their opening line when the lead is bigger than
-            // the first stamp; this switch caps the lead at that stamp instead.
-            box.Children.Add(Row(Strings.T("lbl.keepfirst"), Toggle(_cfg.LyricKeepFirstLine, delegate(bool v)
-            {
-                _cfg.LyricKeepFirstLine = v;
-                _cfg.Save();
-                LyricsService.Log("keep first line " + (v ? "on" : "off"));
-            })));
-            box.Children.Add(Hint(Strings.T("page.lyr.keepfirst.hint")));
 
             // cache stats: count the .lrc files and add up their bytes
             int count = 0;

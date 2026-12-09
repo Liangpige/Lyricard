@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // Strings.cs
 //
 /// Every user-visible string, in Chinese and English, behind one lookup. Language is
@@ -408,8 +408,6 @@ namespace Amc
             Both("upd.navTip", "发现新版本 v{0}", "Version {0} is available");
             Both("upd.auto", "启动时检查更新", "Check for updates at startup");
             Both("page.lyr.timing", "时间轴微调", "Timing");
-            Both("lbl.keepfirst", "首句不被提前量跳过", "Never skip the first line");
-            Both("page.lyr.keepfirst.hint", "打开后，如果提前量比第一句的时间戳还大，就用第一句的时间封顶，让首句从 0 秒开始显示。这首歌后面的歌词会整体按更小的偏移走 —— 只影响「没有前奏、开口就唱」的歌。", "On: when the lead is larger than the first line's stamp, the lead is capped at that stamp so line 0 is visible from 0 s. The rest of that song then runs with the smaller lead; only songs that sing from the very start are affected.");
             Both("lyr.early05", "提前 0.5s", "-0.5s");
             Both("lyr.early01", "提前 0.1s", "-0.1s");
             Both("lyr.late01", "延后 0.1s", "+0.1s");
