@@ -5,7 +5,7 @@
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](#快速使用)
-[![Version](https://img.shields.io/badge/version-v0.5.8-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
+[![Version](https://img.shields.io/badge/version-v0.5.9-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-success.svg)](#自己编译)
 
 ![](docs/card.png)
@@ -42,7 +42,8 @@ v0.3 起，卡片的版式不再是写死的，而是**一份可编辑的模板*
 | 分组 | 可调 |
 | --- | --- |
 | 画板 | 模块几何、长度上限、封面大小、进度条长度、按钮大小、频谱尺寸、封面样式 |
-| 卡片 | 整体缩放、整体不透明度、透明背景、文字阴影 |
+| 卡片 | 整体缩放、整体不透明度、透明背景、文字阴影、**背景边缘余量**（面板到内容的空白）、**背景描边开关与粗细**（1–4 DIP，加粗不挤内容） |
+| 面板 | **背景不透明度**、**背景样式**（跟随封面 / 纯色 / 双色渐变）、**圆角大小**、**跟随程度**、底色、渐变末端、渐变角度（0–360°） |
 | 进度条 | 样式（细线/胶囊/发光/分段）、圆角、粗细、填充色、轨道色、背景明暗自适应 |
 | 文字 | 歌名 / 艺人 / 歌词各自：字号、**粗细（细/常规/中等/半粗/粗五档）**、**字体族（系统字体，带预览和搜索）**、颜色（可开**文字渐变**：尾色 + 0–360° 角度）、对齐（居左/居中/居右）；歌词另有**多行歌词**（1–5 行、在唱行固定，可调非在唱颜色/不透明度、在唱字号倍率、行距；开启后卡片和画板模块自动变高）；**长歌词横向滚动**（单行超出框宽时不再用省略号截断，随本行进度从左侧平移到右侧，末尾正好露出最后一句）；歌名另有「歌名与艺人同框」 |
 | 进度条 | 粗细、轨道色、填充色 |
@@ -183,7 +184,7 @@ Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询
 
 ```bash
 LYRICARD_INSTALL="/path/to/your/install" bash build.sh   # 编译 + 部署（不设变量只编译）
-bash build.sh dist       # 另外生成 dist/Lyricard-v0.5.8.zip（并复制到桌面、清掉桌面上其它版本的 zip）
+bash build.sh dist       # 另外生成 dist/Lyricard-v0.5.9.zip（并复制到桌面、清掉桌面上其它版本的 zip）
 bash build.sh desktop    # 同 dist
 ```
 
