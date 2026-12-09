@@ -2026,7 +2026,8 @@ namespace Amc
             box.Children.Add(Section(Strings.T("sec.uninstall")));
             box.Children.Add(Body(Strings.T("page.about.uninstall"), 11.5));
             var unRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 4) };
-            unRow.Children.Add(Pill(Strings.T("about.uninstall"), delegate { Uninstall.Run(true, true); }, false));
+            // confirm=true (silent=false): the About page must ask before it deletes anything.
+            unRow.Children.Add(Pill(Strings.T("about.uninstall"), delegate { Uninstall.Run(true, false, false); }, false));
             box.Children.Add(unRow);
 
             // Last card on the page: the one thing a user should see before filing a complaint.

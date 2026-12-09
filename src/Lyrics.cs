@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // Lyrics.cs
 //
 /// Lyric fetching, parsing and matching: local .lrc first, then QQ / NetEase / lrclib
@@ -394,11 +394,14 @@ namespace Amc
         /// </summary>
         public List<LyricChoice> Candidates(string title, string artist, double duration)
         {
-            // Both sources are queried in parallel: each one may need a second, looser attempt,
+            // Every source is queried in parallel: each one may need a second, looser attempt,
             // and doing them one after another kept the picker on "searching" for ~8 seconds.
-            var results = new List<Cand>[2];
-            var threads = new System.Threading.Thread[2];
+            // The slot arrays must follow the list length: they were hard-coded to two while the
+            // third source was added, so the loop threw IndexOutOfRangeException on "kugou" and
+            // the candidate list stayed empty (v0.5.9 and earlier).
             string[] sources = new string[] { "qq", "netease", "kugou" };
+            var results = new List<Cand>[sources.Length];
+            var threads = new System.Threading.Thread[sources.Length];
             for (int i = 0; i < sources.Length; i++)
             {
                 int slot = i;

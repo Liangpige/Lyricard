@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // Program.cs
 //
 /// Entry point: single-instance mutex, command-line switches, and the tray/card/main
@@ -152,8 +152,10 @@ namespace Amc
             if (args != null && args.Length >= 1 && args[0] == "--uninstall")
             {
                 bool silent = HasArg(args, "--silent");
+                // --silent keeps the user's own lyrics; only --purge-user-data deletes them.
+                bool purge = HasArg(args, "--purge-user-data");
                 try { Config c0 = Config.Load(); Strings.Resolve(c0.Lang); } catch { }
-                Uninstall.Run(false, silent);
+                Uninstall.Run(false, silent, purge);
                 return;
             }
 

@@ -22,8 +22,12 @@ namespace Amc
     /// </summary>
     public static class Uninstall
     {
-        /// <summary>Run the whole routine. With confirm=true the user sees a Yes/No box first.</summary>
-        public static void Run(bool confirm, bool silent)
+        /// <summary>
+        /// Run the whole routine. With confirm=true the user sees a Yes/No box first.
+        /// Unless <paramref name="purgeUser"/> is set, data\lrc and data\lrc-export are moved
+        /// to a "Lyricard-Backup-…" folder before data\ is deleted.
+        /// </summary>
+        public static void Run(bool confirm, bool silent, bool purgeUser)
         {
             if (confirm && !silent)
             {
@@ -37,6 +41,7 @@ namespace Amc
 
             int killed = KillOtherCopies();
             bool regCleared = false;
+            string kept = null;
             try
             {
                 AutoStart.Set(false);
@@ -44,23 +49,34 @@ namespace Amc
             }
             catch { }
 
-            int removed = DeleteDataFolders();
-
             string exe = System.Reflection.Assembly.GetExecutingAssembly().Location;
+            string exeDir = null;
+            try { exeDir = Path.GetDirectoryName(exe); } catch { }
+
+            int removed = DeleteDataFolders(purgeUser, exeDir, out kept);
+
             LyricsService.Log("uninstall: killed=" + killed + " regCleared=" + regCleared
-                + " removedDirs=" + removed + " exe=" + exe);
+                + " removedDirs=" + removed + " keptUserData=" + (kept ?? "-") + " exe=" + exe);
 
             if (!silent)
             {
+                string msg = Strings.F("uninst.done", killed, regCleared ? 1 : 0, removed);
+                if (!string.IsNullOrEmpty(kept)) msg += "\n\n" + Strings.F("uninst.kept", kept);
                 MessageBox.Show(
-                    Strings.F("uninst.done", killed, regCleared ? 1 : 0, removed),
+                    msg,
                     Strings.T("uninst.title"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
             }
 
             ScheduleSelfDelete(exe);
-            Application.Current.Shutdown();
+
+            // The --uninstall switch runs before any Application is created (Program.cs), so
+            // Application.Current is null there and the old call threw right after the data
+            // folder was already gone.
+            Application app = Application.Current;
+            if (app != null) app.Shutdown();
+            else Environment.Exit(0);
         }
 
         /// <summary>Kill every other AppleMusicCard.exe so the files can be removed.</summary>
@@ -90,32 +106,40 @@ namespace Amc
             return n;
         }
 
-        /// <summary>Delete the data folder next to the exe plus the two AppData fallbacks.</summary>
-        static int DeleteDataFolders()
+        /// <summary>
+        /// Delete data\ next to the exe. data\lrc and data\lrc-export are first moved to a
+        /// timestamped backup folder (unless the caller asked for a full purge); when the move
+        /// fails, data\ is left in place rather than deleting files we could not rescue.
+        /// Legacy %APPDATA% folders from pre-portable versions are left alone: they are not this
+        /// install's data, and deleting them would be a surprise.
+        /// </summary>
+        static int DeleteDataFolders(bool purgeUser, string exeDir, out string kept)
         {
-            var dirs = new List<string>();
+            kept = null;
+            if (string.IsNullOrEmpty(exeDir)) return 0;
+
+            string data = Path.Combine(exeDir, "data");
+            int removed = 0;
             try
             {
-                string exeDir = Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location);
-                if (!string.IsNullOrEmpty(exeDir)) dirs.Add(Path.Combine(exeDir, "data"));
-            }
-            catch { }
-            try { dirs.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AppleMusicCard")); }
-            catch { }
-            try { dirs.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AppleMusicCard")); }
-            catch { }
+                if (!Directory.Exists(data)) return 0;
 
-            int removed = 0;
-            foreach (string d in dirs)
-            {
-                try
+                if (!purgeUser)
                 {
-                    if (!Directory.Exists(d)) continue;
-                    Directory.Delete(d, true);
-                    removed++;
+                    string root = UserData.Preserve(data, exeDir);
+                    if (root != null) kept = root;
+                    else if (UserData.HasUserFiles(data))
+                    {
+                        // Nothing could be moved: keeping data\ is the only way to keep the lyrics.
+                        LyricsService.Log("uninstall: user lyrics could not be moved, keeping " + data);
+                        return 0;
+                    }
                 }
-                catch { }
+
+                Directory.Delete(data, true);
+                removed++;
             }
+            catch (Exception ex) { LyricsService.Log("uninstall: delete failed " + ex.Message); }
             return removed;
         }
 

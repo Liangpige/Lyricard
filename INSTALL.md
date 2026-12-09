@@ -93,13 +93,14 @@
 ## 七、卸载
 
 **方法一（推荐）**：双击托盘图标打开主页面 →「关于」页最底下「卸载 Lyricard…」→ 确认。
-它会：关掉所有正在运行的副本 → 删除开机自启项 → 删除 `data\` 目录 → 删除 exe 本身（最后一步交给一个临时 cmd 进程，所以窗口会先消失）。
+它会：关掉所有正在运行的副本 → 删除开机自启项 → **把你自己的歌词移到旁边的 `Lyricard-Backup-年月日-时分\` 里**（`data\lrc` 与 `data\lrc-export`；这一步在你自己的文件夹里做不到时，宁可整个 `data\` 都不删）→ 删除 `data\` 里的配置、预设与歌词缓存 → 删除 exe 本身（最后一步交给一个临时 cmd 进程，所以窗口会先消失）。
 
 **方法二（命令行）**：
 
 ```bat
-Lyricard.exe --uninstall          :: 带确认框
-Lyricard.exe --uninstall --silent :: 静默卸载
+Lyricard.exe --uninstall                    :: 带确认框，保留你的歌词
+Lyricard.exe --uninstall --silent           :: 静默卸载，保留你的歌词
+Lyricard.exe --uninstall --silent --purge-user-data :: 连你自己的歌词一起删（想彻底清干净再用）
 ```
 
 **方法三（手动）**：退出程序 → 删掉整个目录 → 如果之前开过开机自启，再删掉注册表 `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` 下的 `Lyricard`。
@@ -157,7 +158,7 @@ Requirements: Windows 10 1809+ / Windows 11, .NET Framework 4.6.2+ (bundled with
 
 Other players: the card reads the Windows media session (SMTC). Any player that publishes a session works, but Apple Music always wins while it has a session - quit Apple Music (not just pause) and enable "Listen to all players" to follow something else.
 
-Uninstall: tray icon → "Uninstall…", or run `Lyricard.exe --uninstall`. It removes the startup entry, the `data\` folder and the exe itself.
+Uninstall: tray icon → "Uninstall…", or run `Lyricard.exe --uninstall`. It removes the startup entry, deletes `data\` (config, presets, lyric cache) and the exe itself. Your own lyrics in `data\lrc` and `data\lrc-export` are first moved to a `Lyricard-Backup-YYYYMMDD-HHmm\` folder next to the exe; add `--purge-user-data` to delete them too.
 
 License: MIT - see `LICENSE` in the package (also `README.md` for features and known limits). Not affiliated with Apple; lyrics come from public endpoints and belong to their respective owners.
 
