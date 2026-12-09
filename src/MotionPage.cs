@@ -117,7 +117,7 @@ namespace Amc
             var masterToggle = (FrameworkElement)Toggle(_cfg.MotionEnabled, delegate(bool v)
             {
                 _cfg.MotionEnabled = v;
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 test.IsEnabled = v;
                 test.Opacity = v ? 1.0 : 0.45;
                 UpdateMotionPerf();
@@ -198,7 +198,7 @@ namespace Amc
                 r.Open = true;
                 r.SecTrigger = true;
                 _cfg.Reactors.Add(r);
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 LyricsService.Log("reactor add target=" + r.Target);
                 RebuildAll();
             }, false);
@@ -242,7 +242,7 @@ namespace Amc
                 if (nm.Length > 14) nm = nm.Substring(0, 14);
                 if (_cfg.MotionPresets.Count >= 10) _cfg.MotionPresets.RemoveAt(0);
                 _cfg.MotionPresets.Add(_cfg.CaptureMotion(nm));
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 RebuildAll();
             }, false);
             save.Margin = new Thickness(8, 0, 0, 0);
@@ -264,13 +264,13 @@ namespace Amc
             var kc = UiKit.Chip(_kit, preset.Name, delegate
             {
                 _cfg.MotionPresets.Remove(preset);
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 RebuildAll();
             });
             kc.MouseLeftButtonUp += delegate
             {
                 _cfg.ApplyMotionPreset(preset);
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 RebuildAll();
             };
             kc.Margin = new Thickness(0, 0, 6, 6);
@@ -294,7 +294,7 @@ namespace Amc
             UIElement on = Toggle(r.On, delegate(bool v)
             {
                 r.On = v;
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 RebuildAll();
             });
             right.Children.Add(on);
@@ -302,7 +302,7 @@ namespace Amc
             var del = Pill("\u00d7", delegate
             {
                 _cfg.Reactors.RemoveAt(idx);
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 LyricsService.Log("reactor delete");
                 RebuildAll();
             }, false);
@@ -405,7 +405,7 @@ namespace Amc
                     if (r.StartFreq < 20.0 || r.EndFreq <= r.StartFreq) { r.StartFreq = 100.0; r.EndFreq = 2000.0; }
                 }
                 else { r.StartFreq = lo; r.EndFreq = hi; }
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 RebuildAll();
             })));
 
@@ -441,7 +441,7 @@ namespace Amc
             {
                 ReactorTarget first = ReactorCatalog.ForModule(mods[i])[0];
                 ApplyTargetDefaults(r, first);
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 RebuildAll();
             })));
 
@@ -456,7 +456,7 @@ namespace Amc
             box.Children.Add(LineRow(Strings.T("reactor.prop"), Segmented(propLabels, pi, delegate(int i)
             {
                 ApplyTargetDefaults(r, props[i]);
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 RebuildAll();
             })));
 
@@ -465,7 +465,7 @@ namespace Amc
                 box.Children.Add(SliderRow(Strings.T("reactor.angle"), 0.0, 360.0, r.Angle, 1.0,
                     delegate(double v) { return Num(v, "0") + "\u00b0"; },
                     delegate(double v) { r.Angle = v; refresh(); },
-                    delegate { summary.Text = ReactorSummary(r, ReactorCatalog.Get(r.Target)); _cfg.Save(); }));
+                    delegate { summary.Text = ReactorSummary(r, ReactorCatalog.Get(r.Target)); _cfg.SaveDebounced(); }));
                 TextBlock angleHint = Hint(Strings.T("reactor.angleHint"));
                 angleHint.Margin = new Thickness(0, 4, 0, 0);
                 box.Children.Add(angleHint);
@@ -483,7 +483,7 @@ namespace Amc
                     r.Mode == "scale" ? 1 : 0, delegate(int i)
                     {
                         r.Mode = i == 1 ? "scale" : "add";
-                        _cfg.Save(); refresh();
+                        _cfg.SaveDebounced(); refresh();
                     })));
             }
             else
@@ -517,49 +517,49 @@ namespace Amc
                     r.Attack = 0.004; r.Release = 0.060; r.Freq = 4.0; r.Zeta = 0.70;
                     r.Threshold = 0.06; r.Gain = 1.6; r.Curve = 1.25; r.Smoothing = 0.05;
                 }
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 RebuildAll();
             })));
 
             box.Children.Add(SliderRow(Strings.T("reactor.threshold"), 0.0, 1.0, r.Threshold, 0.01,
                 delegate(double v) { return Num(v, "0.00"); },
                 delegate(double v) { r.Threshold = v; },
-                delegate { _cfg.Save(); }));
+                delegate { _cfg.SaveDebounced(); }));
 
             box.Children.Add(SliderRow(Strings.T("reactor.gain"), 0.1, 5.0, r.Gain, 0.05,
                 delegate(double v) { return Num(v, "0.00"); },
                 delegate(double v) { r.Gain = v; },
-                delegate { _cfg.Save(); }));
+                delegate { _cfg.SaveDebounced(); }));
 
             box.Children.Add(SliderRow(Strings.T("reactor.curve"), 0.1, 2.0, r.Curve, 0.05,
                 delegate(double v) { return Num(v, "0.00"); },
                 delegate(double v) { r.Curve = v; },
-                delegate { _cfg.Save(); }));
+                delegate { _cfg.SaveDebounced(); }));
 
             box.Children.Add(SliderRow(Strings.T("reactor.smoothing"), 0.0, 0.95, r.Smoothing, 0.05,
                 delegate(double v) { return Num(v, "0.00"); },
                 delegate(double v) { r.Smoothing = v; },
-                delegate { _cfg.Save(); }));
+                delegate { _cfg.SaveDebounced(); }));
 
             box.Children.Add(SliderRow(Strings.T("lbl.bassattack"), 2, 60, r.Attack * 1000.0, 1,
                 delegate(double v) { return Num(v, "0") + " ms"; },
                 delegate(double v) { r.Attack = v / 1000.0; },
-                delegate { _cfg.Save(); }));
+                delegate { _cfg.SaveDebounced(); }));
 
             box.Children.Add(SliderRow(Strings.T("lbl.bassrelease"), 30, 500, r.Release * 1000.0, 5,
                 delegate(double v) { return Num(v, "0") + " ms"; },
                 delegate(double v) { r.Release = v / 1000.0; },
-                delegate { _cfg.Save(); }));
+                delegate { _cfg.SaveDebounced(); }));
 
             box.Children.Add(SliderRow(Strings.T("motion.stiffness"), 60, 1600, r.Stiffness, 10,
                 delegate(double v) { return Num(v, "0"); },
                 delegate(double v) { r.Stiffness = v; summary.Text = ReactorSummary(r, ReactorCatalog.Get(r.Target)); },
-                delegate { _cfg.Save(); }));
+                delegate { _cfg.SaveDebounced(); }));
 
             box.Children.Add(SliderRow(Strings.T("lbl.basszeta"), 0.10, 2.00, r.Zeta, 0.05,
                 delegate(double v) { return Num(v, "0.00"); },
                 delegate(double v) { r.Zeta = v; },
-                delegate { _cfg.Save(); }));
+                delegate { _cfg.SaveDebounced(); }));
 
             return box;
         }
@@ -578,17 +578,17 @@ namespace Amc
             box.Children.Add(SliderRow(Strings.T("motion.base"), t.BaseMin, t.BaseMax, r.Base, t.BaseStep,
                 delegate(double v) { return ValueText(t, v); },
                 delegate(double v) { r.Base = v; r.HasBase = true; },
-                delegate { summary.Text = ReactorSummary(r, t); _cfg.Save(); }));
+                delegate { summary.Text = ReactorSummary(r, t); _cfg.SaveDebounced(); }));
 
             box.Children.Add(SliderRow(Strings.T("motion.amount"), 0, t.AmountMax, r.Amount, t.AmountStep,
                 delegate(double v) { return AmountText(t, v); },
                 delegate(double v) { r.Amount = v; },
-                delegate { summary.Text = ReactorSummary(r, t); _cfg.Save(); }));
+                delegate { summary.Text = ReactorSummary(r, t); _cfg.SaveDebounced(); }));
 
             box.Children.Add(LineRow(Strings.T("motion.invert"), Toggle(r.Invert, delegate(bool v)
             {
                 r.Invert = v;
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 summary.Text = ReactorSummary(r, t);
             })));
 
@@ -665,7 +665,7 @@ namespace Amc
                 }
                 sync();
             });
-            slider.MouseLeftButtonUp += delegate { _cfg.Save(); };
+            slider.MouseLeftButtonUp += delegate { _cfg.SaveDebounced(); };
             wrap.Children.Add(slider);
             wrap.Children.Add(read);
             return LineRow(Strings.T(start ? "reactor.startFreq" : "reactor.endFreq"), wrap);
@@ -767,7 +767,7 @@ namespace Amc
                             marks[k].Background = new SolidColorBrush(sel ? Color.FromRgb(246, 247, 249) : Color.FromArgb(60, 255, 255, 255));
                             marks[k].BorderBrush = new SolidColorBrush(Color.FromArgb((byte)(sel ? 220 : 30), 255, 255, 255));
                         }
-                        _cfg.Save();
+                        _cfg.SaveDebounced();
                     };
                 }
             }

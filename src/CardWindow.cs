@@ -2149,7 +2149,7 @@ namespace Amc
             {
                 ClampToScreen();
                 RememberPosition();
-                _cfg.Save();
+                _cfg.SaveDebounced();
             }), DispatcherPriority.Loaded);
         }
 
@@ -2531,14 +2531,14 @@ namespace Amc
             if (!double.IsNaN(Left)) Left = Left + (oldW - newW);
             ClampToScreen();
             RememberPosition();
-            _cfg.Save();
+            _cfg.SaveDebounced();
         }
 
         public void NudgeOpacity(double delta)
         {
             _cfg.Opacity = Config.Clamp(_cfg.Opacity + delta, 0.25, 1.0);
             Opacity = _cfg.Opacity;
-            _cfg.Save();
+            _cfg.SaveDebounced();
         }
 
         public void NudgeOffset(double delta)
@@ -2546,7 +2546,7 @@ namespace Amc
             // Keep the nudge inside a sane band: +/-10s is already far beyond any plausible
             // reporting lag, and it stops a stuck key from walking the value to absurdity.
             _cfg.LyricOffset = Config.Clamp(_cfg.LyricOffset + delta, -10.0, 10.0);
-            _cfg.Save();
+            _cfg.SaveDebounced();
             // A nudge is an explicit instruction, so it has to be visible *now*: the line only
             // changes when the position crosses the next timestamp, and a long line can sit six
             // seconds away -- which made these buttons feel dead. Drop the anti-bounce guard (a
@@ -2711,7 +2711,7 @@ namespace Amc
         public void SetArtShape(string shape)
         {
             _cfg.ArtShape = string.Equals(shape, "square", StringComparison.OrdinalIgnoreCase) ? "square" : "circle";
-            _cfg.Save();
+            _cfg.SaveDebounced();
             ApplyArtShape();
             ApplyLook();
         }
@@ -2719,7 +2719,7 @@ namespace Amc
         public void SetArtSpin(bool on)
         {
             _cfg.ArtSpin = on;
-            _cfg.Save();
+            _cfg.SaveDebounced();
             if (!on) SpinStop();
         }
 
@@ -2732,7 +2732,7 @@ namespace Amc
         {
             _cfg.ClearBg = on;
             ApplyBackdrop();
-            _cfg.Save();
+            _cfg.SaveDebounced();
         }
 
         /// <summary>
@@ -2947,7 +2947,7 @@ namespace Amc
         public void Quit()
         {
             RememberPosition();
-            _cfg.Save();
+            _cfg.FlushSave();   // a debounced save may still be waiting; write it before shutdown
             // Fade the card out first, then shut down: a window that vanishes instantly reads
             // as a crash, not as "quit".
             var seq = ++_visSeq;
@@ -4563,7 +4563,7 @@ namespace Amc
         public void SetArtTint(bool on)
         {
             _cfg.ArtTint = on;
-            _cfg.Save();
+            _cfg.SaveDebounced();
             RefreshArt();
         }
 

@@ -116,7 +116,7 @@ namespace Amc
                     LyricsService.Log("artsize=" + v.ToString("0") + " saved=" + (okSize ? 1 : 0));
                 }
                 _card.ApplyLook();
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 // patch the draft instead of re-copying the model, so a drag the user has not
                 // applied yet survives the stepper; only fall back when there is no module
                 if (cov != null) _preview.ResizeModule(ModuleKind.Cover, cov.X, cov.Y, cov.W, cov.H);
@@ -152,7 +152,7 @@ namespace Amc
                     _card.SaveModel();
                 }
                 _card.ApplyLook();
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 if (pr != null) _preview.ResizeModule(ModuleKind.Progress, pr.X, pr.Y, pr.W, pr.H);
                 else _preview.RefreshFromCard();
             })));
@@ -169,13 +169,13 @@ namespace Amc
             {
                 _cfg.BarsLength = v;
                 BarsModule(v, -1);
-                _cfg.Save();
+                _cfg.SaveDebounced();
             })));
             box.Children.Add(Row(Strings.T("lbl.barsHeight"), Stepper(_cfg.BarsMaxHeight, 8, 90, 2, "0", delegate(double v)
             {
                 _cfg.BarsMaxHeight = v;
                 BarsModule(-1, v);
-                _cfg.Save();
+                _cfg.SaveDebounced();
             })));
 
             // The board edits a draft template: nothing above this line touches the card until
@@ -196,13 +196,13 @@ namespace Amc
         {
             box.Children.Add(Section(Strings.T("rail.card")));
             box.Children.Add(Row(Strings.T("lbl.scale"), Stepper(_cfg.Scale, 0.55, 2.2, 0.05, "0.00", delegate(double v)
-            { _cfg.Scale = v; _card.ApplyCurrentScale(); _cfg.Save(); })));
+            { _cfg.Scale = v; _card.ApplyCurrentScale(); _cfg.SaveDebounced(); })));
             box.Children.Add(Row(Strings.T("lbl.opacity"), Stepper(_cfg.Opacity, 0.25, 1.0, 0.02, "0.00", delegate(double v)
-            { _cfg.Opacity = v; _card.ApplyCurrentOpacity(); _cfg.Save(); })));
+            { _cfg.Opacity = v; _card.ApplyCurrentOpacity(); _cfg.SaveDebounced(); })));
             // Text shadow is a whole-card treatment (light wallpapers need it), so it sits with
             // the other card-wide settings instead of on one of the text stops.
             box.Children.Add(Row(Strings.T("lbl.textShadow"), Toggle(_cfg.TextShadow, delegate(bool v)
-            { _cfg.TextShadow = v; _card.ApplyBackdropNow(); _cfg.Save(); })));
+            { _cfg.TextShadow = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); })));
 
             // ---- 面板: master switch first, the rest of the card paints the panel ----
             box.Children.Add(Section(Strings.T("sec.bg")));
@@ -213,7 +213,7 @@ namespace Amc
                 Border card = CardOf(panelToggle);
                 _cfg.ClearBg = v;
                 _card.SetClearBg(v);
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 List<FrameworkElement> units = new List<FrameworkElement>();
                 for (int i = 0; i < panelRows.Count; i++) units.Add(UnitOf(panelRows[i], panelToggle));
                 if (v)
@@ -242,7 +242,7 @@ namespace Amc
             // 背景边缘余量 resizes the panel instead of the content, so it belongs to this card
             // and collapses with it while the background is transparent.
             FrameworkElement marginRow = Row(Strings.T("lbl.bgMargin"), Stepper(_cfg.BgMargin, 0, 40, 2, "0", delegate(double v)
-            { _card.SetBgMargin(v); _cfg.Save(); }));
+            { _card.SetBgMargin(v); _cfg.SaveDebounced(); }));
             box.Children.Add(marginRow); panelRows.Add(marginRow);
             FrameworkElement marginHint = Hint(Strings.T("look.bgMargin.hint"));
             box.Children.Add(marginHint); panelRows.Add(marginHint);
@@ -251,9 +251,9 @@ namespace Amc
             // crawls while the card rotates, so the outline is a per-user choice. The width
             // is drawn by an overlay (CardWindow._outline) so it never insets the content.
             FrameworkElement borderWidthRow = Row(Strings.T("lbl.bgBorderWidth"), Stepper(_cfg.BgBorderWidth, 1, 4, 0.5, "0.0", delegate(double v)
-            { _cfg.BgBorderWidth = v; _card.ApplyBackdropNow(); _cfg.Save(); }));
+            { _cfg.BgBorderWidth = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); }));
             FrameworkElement borderRow = Row(Strings.T("lbl.bgBorder"), Toggle(_cfg.BgBorder, delegate(bool v)
-            { _cfg.BgBorder = v; _card.ApplyBackdropNow(); _cfg.Save(); DimRows(new FrameworkElement[] { borderWidthRow }, !v); }));
+            { _cfg.BgBorder = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); DimRows(new FrameworkElement[] { borderWidthRow }, !v); }));
             box.Children.Add(borderRow); panelRows.Add(borderRow);
             box.Children.Add(borderWidthRow); panelRows.Add(borderWidthRow);
             DimRows(new FrameworkElement[] { borderWidthRow }, !_cfg.BgBorder);
@@ -262,26 +262,26 @@ namespace Amc
             // tints it.
             var bgRows = new List<FrameworkElement>();
             bgRows.Add(Row(Strings.T("lbl.bgOpacity"), Stepper(_cfg.BgOpacity, 0.20, 1.0, 0.02, "0.00", delegate(double v)
-            { _cfg.BgOpacity = v; _card.ApplyBackdropNow(); _cfg.Save(); })));
+            { _cfg.BgOpacity = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); })));
             bgRows.Add(Row(Strings.T("lbl.bgSource"), Segmented(
                 new string[] { Strings.T("opt.bgArt"), Strings.T("opt.bgSolid"), Strings.T("opt.bgGrad") },
                 _cfg.BgSource == "solid" ? 1 : (_cfg.BgSource == "gradient" ? 2 : 0), delegate(int i)
                 {
                     _cfg.BgSource = i == 1 ? "solid" : (i == 2 ? "gradient" : "art");
                     _card.ApplyBackdropNow();
-                    _cfg.Save();
+                    _cfg.SaveDebounced();
                     RebuildAll();
                 })));
             bgRows.Add(Row(Strings.T("lbl.bgRadius"), Stepper(_cfg.BgRadius, 0, 40, 2, "0", delegate(double v)
-            { _cfg.BgRadius = v; _card.ApplyBackdropNow(); _cfg.Save(); })));
+            { _cfg.BgRadius = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); })));
             bgRows.Add(Row(Strings.T("lbl.bgFollow"), Stepper(_cfg.BgFollow, 0, 1, 0.05, "0.00", delegate(double v)
-            { _cfg.BgFollow = v; _card.ApplyBackdropNow(); _cfg.Save(); })));
+            { _cfg.BgFollow = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); })));
             bgRows.Add(ColorRow(Strings.T("lbl.bgColor"), _cfg.BgColor, delegate(string v)
-            { _cfg.BgColor = v; _card.ApplyBackdropNow(); _cfg.Save(); }));
+            { _cfg.BgColor = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); }));
             bgRows.Add(ColorRow(Strings.T("lbl.bgGradColor"), _cfg.BgGradColor, delegate(string v)
-            { _cfg.BgGradColor = v; _card.ApplyBackdropNow(); _cfg.Save(); }));
+            { _cfg.BgGradColor = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); }));
             bgRows.Add(Row(Strings.T("lbl.bgGradAngle"), Stepper(_cfg.BgGradAngle, 0, 360, 15, "0", delegate(double v)
-            { _cfg.BgGradAngle = v; _card.ApplyBackdropNow(); _cfg.Save(); })));
+            { _cfg.BgGradAngle = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); })));
             foreach (FrameworkElement r in bgRows) { box.Children.Add(r); panelRows.Add(r); }
             FrameworkElement bgHint = Hint(Strings.T("look.bg.hint"));
             box.Children.Add(bgHint); panelRows.Add(bgHint);
@@ -328,7 +328,7 @@ namespace Amc
                 {
                     set(fam ?? "");
                     _card.ApplyLook();
-                    _cfg.Save();
+                    _cfg.SaveDebounced();
                     RebuildAll();
                 });
             }, false);
@@ -351,9 +351,9 @@ namespace Amc
         {
             box.Children.Add(Section(Strings.T("rail.title")));
             box.Children.Add(Row(Strings.T("lbl.titleSize"), Stepper(_cfg.TitleScale, 0.6, 1.6, 0.05, "0.00", delegate(double v)
-            { _cfg.TitleScale = v; _card.ApplyLook(); _cfg.Save(); })));
+            { _cfg.TitleScale = v; _card.ApplyLook(); _cfg.SaveDebounced(); })));
             box.Children.Add(WeightRow(Strings.T("lbl.titleWeight"), _cfg.TitleWeight, delegate(int w)
-            { _cfg.TitleWeight = w; _card.ApplyLook(); _cfg.Save(); }));
+            { _cfg.TitleWeight = w; _card.ApplyLook(); _cfg.SaveDebounced(); }));
             box.Children.Add(FontRow(Strings.T("lbl.titleFont"), _cfg.TitleFont, delegate(string v) { _cfg.TitleFont = v; }));
 
             // Alignment lives on the module (layout.ini), not on the appearance settings: the box is
@@ -361,7 +361,7 @@ namespace Amc
             box.Children.Add(Row(Strings.T("lbl.alignTitle"), Segmented(new string[] { Strings.T("align.left"), Strings.T("align.center"), Strings.T("align.right") },
                 AlignIndex(ModuleKind.Title), delegate(int idx) { SetModuleAlign(ModuleKind.Title, idx); })));
             FrameworkElement titleColorRow = ColorRow(Strings.T("lbl.titleColor"), _cfg.TitleColor, delegate(string v)
-            { _cfg.TitleColor = v; _card.ApplyLook(); _cfg.Save(); });
+            { _cfg.TitleColor = v; _card.ApplyLook(); _cfg.SaveDebounced(); });
             box.Children.Add(titleColorRow);
             GradientBlock(box, _cfg.TitleGradient, delegate(bool v) { _cfg.TitleGradient = v; },
                 _cfg.TitleGradientColor, delegate(string v) { _cfg.TitleGradientColor = v; },
@@ -398,14 +398,14 @@ namespace Amc
                 if (v && string.IsNullOrEmpty(color)) setColor("#FF8FB3FF");
                 setOn(v);
                 _card.ApplyLook();
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 RebuildAll();
             })));
             if (!on) return;
             box.Children.Add(ColorRow(Strings.T("lbl.gradientEnd"), color, delegate(string v)
-            { setColor(v); _card.ApplyLook(); _cfg.Save(); }));
+            { setColor(v); _card.ApplyLook(); _cfg.SaveDebounced(); }));
             box.Children.Add(Row(Strings.T("lbl.gradientAngle"), Stepper(angle, 0, 360, 15, "0",
-                delegate(double v) { setAngle(v); _card.ApplyLook(); _cfg.Save(); })));
+                delegate(double v) { setAngle(v); _card.ApplyLook(); _cfg.SaveDebounced(); })));
             box.Children.Add(Hint(Strings.T("gradient.hint")));
         }
 
@@ -420,7 +420,7 @@ namespace Amc
                 DimRows(dependents, on);
                 DimRows(adaptive, !on);
                 Backdrop.Reset();          // decide again from scratch (the old verdict may be stale)
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 _card.ApplyLook();
                 if (_preview != null) _preview.RefreshMetrics();
             }));
@@ -506,8 +506,8 @@ namespace Amc
         {
             return new FrameworkElement[]
             {
-                ColorRow(lightLabel, light, delegate(string v) { setLight(v); _cfg.Save(); _card.ApplyLook(); }),
-                ColorRow(darkLabel, dark, delegate(string v) { setDark(v); _cfg.Save(); _card.ApplyLook(); })
+                ColorRow(lightLabel, light, delegate(string v) { setLight(v); _cfg.SaveDebounced(); _card.ApplyLook(); }),
+                ColorRow(darkLabel, dark, delegate(string v) { setDark(v); _cfg.SaveDebounced(); _card.ApplyLook(); })
             };
         }
 
@@ -538,7 +538,7 @@ namespace Amc
                 DimRows(manual, m != "off");
                 DimRows(adaptive, m == "off");
                 Backdrop.Reset();
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 _card.ApplyLook();
                 if (_preview != null) _preview.RefreshMetrics();
             }));
@@ -553,15 +553,15 @@ namespace Amc
         {
             box.Children.Add(Section(Strings.T("rail.artist")));
             box.Children.Add(Row(Strings.T("lbl.artistSize"), Stepper(_cfg.ArtistScale, 0.6, 1.6, 0.05, "0.00", delegate(double v)
-            { _cfg.ArtistScale = v; _card.ApplyLook(); _cfg.Save(); })));
+            { _cfg.ArtistScale = v; _card.ApplyLook(); _cfg.SaveDebounced(); })));
             box.Children.Add(WeightRow(Strings.T("lbl.artistWeight"), _cfg.ArtistWeight, delegate(int w)
-            { _cfg.ArtistWeight = w; _card.ApplyLook(); _cfg.Save(); }));
+            { _cfg.ArtistWeight = w; _card.ApplyLook(); _cfg.SaveDebounced(); }));
             box.Children.Add(FontRow(Strings.T("lbl.artistFont"), _cfg.ArtistFont, delegate(string v) { _cfg.ArtistFont = v; }));
             box.Children.Add(Row(Strings.T("lbl.alignArtist"), Segmented(new string[] { Strings.T("align.left"), Strings.T("align.center"), Strings.T("align.right") },
                 AlignIndex(ModuleKind.Artist), delegate(int idx) { SetModuleAlign(ModuleKind.Artist, idx); })));
             // the artist length cap now lives on the module itself (MaxChars in layout.ini)
             FrameworkElement artistColorRow = ColorRow(Strings.T("lbl.artistColor"), _cfg.ArtistColor, delegate(string v)
-            { _cfg.ArtistColor = v; _card.ApplyLook(); _cfg.Save(); });
+            { _cfg.ArtistColor = v; _card.ApplyLook(); _cfg.SaveDebounced(); });
             box.Children.Add(artistColorRow);
             GradientBlock(box, _cfg.ArtistGradient, delegate(bool v) { _cfg.ArtistGradient = v; },
                 _cfg.ArtistGradientColor, delegate(string v) { _cfg.ArtistGradientColor = v; },
@@ -576,14 +576,14 @@ namespace Amc
         {
             box.Children.Add(Section(Strings.T("rail.lyrics")));
             box.Children.Add(Row(Strings.T("lbl.lyricSize"), Stepper(_cfg.LyricScale, 0.6, 1.6, 0.05, "0.00", delegate(double v)
-            { _cfg.LyricScale = v; _card.ApplyLook(); _cfg.Save(); })));
+            { _cfg.LyricScale = v; _card.ApplyLook(); _cfg.SaveDebounced(); })));
             box.Children.Add(WeightRow(Strings.T("lbl.lyricWeight"), _cfg.LyricWeight, delegate(int w)
-            { _cfg.LyricWeight = w; _card.ApplyLook(); _cfg.Save(); }));
+            { _cfg.LyricWeight = w; _card.ApplyLook(); _cfg.SaveDebounced(); }));
             box.Children.Add(FontRow(Strings.T("lbl.lyricFont"), _cfg.LyricFont, delegate(string v) { _cfg.LyricFont = v; }));
             box.Children.Add(Row(Strings.T("lbl.alignLyrics"), Segmented(new string[] { Strings.T("align.left"), Strings.T("align.center"), Strings.T("align.right") },
                 AlignIndex(ModuleKind.Lyrics), delegate(int idx) { SetModuleAlign(ModuleKind.Lyrics, idx); })));
             FrameworkElement lyricColorRow = ColorRow(Strings.T("lbl.lyricColor"), _cfg.LyricColor, delegate(string v)
-            { _cfg.LyricColor = v; _card.ApplyLook(); _cfg.Save(); });
+            { _cfg.LyricColor = v; _card.ApplyLook(); _cfg.SaveDebounced(); });
             box.Children.Add(lyricColorRow);
             GradientBlock(box, _cfg.LyricGradient, delegate(bool v) { _cfg.LyricGradient = v; },
                 _cfg.LyricGradientColor, delegate(string v) { _cfg.LyricGradientColor = v; },
@@ -603,7 +603,7 @@ namespace Amc
                 _card.ApplyLook();
                 _card.NotifyLayoutChanged();
                 _card.RefreshLyricGeometry();
-                _cfg.Save();
+                _cfg.SaveDebounced();
             })));
             box.Children.Add(Hint(Strings.T("scroll.hint")));
 
@@ -616,7 +616,7 @@ namespace Amc
                 Border card = CardOf(multiToggle);
                 _cfg.LyricMulti = v;
                 _card.ApplyLook();
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 List<FrameworkElement> units = new List<FrameworkElement>();
                 for (int i = 0; i < multiRows.Count; i++) units.Add(UnitOf(multiRows[i], multiToggle));
                 if (v)
@@ -646,7 +646,7 @@ namespace Amc
                 _cfg.LyricRows = LyricWindow.ClampRows((int)Math.Round(v));
                 _cfg.LyricActiveRow = LyricWindow.ClampActive(_cfg.LyricActiveRow, _cfg.LyricRows);
                 _card.ApplyLook();
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 RebuildAll();
             }));
             box.Children.Add(rowsRow); multiRows.Add(rowsRow);
@@ -654,28 +654,28 @@ namespace Amc
             {
                 _cfg.LyricActiveRow = LyricWindow.ClampActive((int)Math.Round(v), LyricWindow.ClampRows(_cfg.LyricRows));
                 _card.ApplyLook();
-                _cfg.Save();
+                _cfg.SaveDebounced();
             }));
             box.Children.Add(activeRow); multiRows.Add(activeRow);
             FrameworkElement inactiveColor = Row(Strings.T("lbl.lyricInactiveColor"), ColorRow("", _cfg.LyricInactiveColor, delegate(string v)
             {
                 _cfg.LyricInactiveColor = v;
                 _card.ApplyLook();
-                _cfg.Save();
+                _cfg.SaveDebounced();
             }));
             box.Children.Add(inactiveColor); multiRows.Add(inactiveColor);
             FrameworkElement inactiveOpacity = Row(Strings.T("lbl.lyricInactiveOpacity"), Stepper(_cfg.LyricInactiveOpacity, 0.1, 1.0, 0.05, "0.00", delegate(double v)
             {
                 _cfg.LyricInactiveOpacity = v;
                 _card.ApplyLook();
-                _cfg.Save();
+                _cfg.SaveDebounced();
             }));
             box.Children.Add(inactiveOpacity); multiRows.Add(inactiveOpacity);
             FrameworkElement activeScale = Row(Strings.T("lbl.lyricActiveScale"), Stepper(_cfg.LyricActiveScale, 1.0, 2.0, 0.05, "0.00", delegate(double v)
             {
                 _cfg.LyricActiveScale = v;
                 _card.ApplyLook();
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 RebuildAll();
             }));
             box.Children.Add(activeScale); multiRows.Add(activeScale);
@@ -683,7 +683,7 @@ namespace Amc
             {
                 _cfg.LyricLineGap = v;
                 _card.ApplyLook();
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 RebuildAll();
             }));
             box.Children.Add(lineGap); multiRows.Add(lineGap);
@@ -735,19 +735,19 @@ namespace Amc
                 {
                     _cfg.ProgressBarStyle = BarStyleAt(i);
                     _card.ApplyLook();
-                    _cfg.Save();
+                    _cfg.SaveDebounced();
                     RebuildAll();
                 })));
             if (_cfg.ProgressBarStyle == ProgressBar.Line || _cfg.ProgressBarStyle == ProgressBar.Segment)
                 box.Children.Add(Row(Strings.T("lbl.barRadius"), Stepper(_cfg.ProgressBarRadius, 0, 20, 1, "0", delegate(double v)
-                { _cfg.ProgressBarRadius = v; _card.ApplyLook(); _cfg.Save(); })));
+                { _cfg.ProgressBarRadius = v; _card.ApplyLook(); _cfg.SaveDebounced(); })));
             box.Children.Add(Row(Strings.T("lbl.barThickness"), Stepper(_cfg.BarThickness, 2, 8, 0.5, "0.0", delegate(double v)
-            { _cfg.BarThickness = v; _card.ApplyLook(); _cfg.Save(); })));
+            { _cfg.BarThickness = v; _card.ApplyLook(); _cfg.SaveDebounced(); })));
             FrameworkElement barColorRow = ColorRow(Strings.T("lbl.barColor"), _cfg.BarColor, delegate(string v)
-            { _cfg.BarColor = v; _card.ApplyLook(); _cfg.Save(); });
+            { _cfg.BarColor = v; _card.ApplyLook(); _cfg.SaveDebounced(); });
             box.Children.Add(barColorRow);
             FrameworkElement barFillRow = ColorRow(Strings.T("lbl.barFill"), _cfg.BarFillColor, delegate(string v)
-            { _cfg.BarFillColor = v; _card.ApplyLook(); _cfg.Save(); });
+            { _cfg.BarFillColor = v; _card.ApplyLook(); _cfg.SaveDebounced(); });
             box.Children.Add(barFillRow);
             FrameworkElement[] barFillAdapt = AdaptPairRows(Strings.T("lbl.adaptFillLight"), _cfg.BarFillLight, delegate(string v) { _cfg.BarFillLight = v; },
                 Strings.T("lbl.adaptFillDark"), _cfg.BarFillDark, delegate(string v) { _cfg.BarFillDark = v; });
@@ -764,7 +764,7 @@ namespace Amc
         {
             box.Children.Add(Section(Strings.T("rail.buttons")));
             FrameworkElement controlsColorRow = ColorRow(Strings.T("lbl.controlsColor"), _cfg.ControlsColor, delegate(string v)
-            { _cfg.ControlsColor = v; _card.ApplyLook(); _cfg.Save(); });
+            { _cfg.ControlsColor = v; _card.ApplyLook(); _cfg.SaveDebounced(); });
             box.Children.Add(controlsColorRow);
             FrameworkElement[] btnAdapt = AdaptPairRows(Strings.T("lbl.adaptLight"), _cfg.ControlsLight, delegate(string v) { _cfg.ControlsLight = v; },
                 Strings.T("lbl.adaptDark"), _cfg.ControlsDark, delegate(string v) { _cfg.ControlsDark = v; });
@@ -779,34 +779,34 @@ namespace Amc
             {
                 _cfg.BarsCount = (int)Math.Round(v);
                 _card.ApplyLook();
-                _cfg.Save();
+                _cfg.SaveDebounced();
             })));
             box.Children.Add(Row(Strings.T("lbl.barsThickness"), Stepper(_cfg.BarsThickness, 2, 14, 1, "0", delegate(double v)
             {
                 _cfg.BarsThickness = v;
                 _card.ApplyLook();
-                _cfg.Save();
+                _cfg.SaveDebounced();
             })));
             box.Children.Add(Row(Strings.T("lbl.minHeight"), Stepper(_cfg.BarsMinHeight, 0, 10, 0.5, "0.0", delegate(double v)
             {
                 _cfg.BarsMinHeight = v;
-                _cfg.Save();
+                _cfg.SaveDebounced();
             })));
             box.Children.Add(Row(Strings.T("lbl.barsAttack"), Stepper(_cfg.BarsAttack, 0.05, 1.0, 0.05, "0.00", delegate(double v)
             {
                 _cfg.BarsAttack = v;
-                _cfg.Save();
+                _cfg.SaveDebounced();
             })));
             box.Children.Add(Row(Strings.T("lbl.barsRelease"), Stepper(_cfg.BarsRelease, 0.02, 1.0, 0.02, "0.00", delegate(double v)
             {
                 _cfg.BarsRelease = v;
-                _cfg.Save();
+                _cfg.SaveDebounced();
             })));
             FrameworkElement barsColorRow = ColorRow(Strings.T("lbl.barsColor"), _cfg.BarsColor, delegate(string v)
             {
                 _cfg.BarsColor = v;
                 _card.ApplyLook();
-                _cfg.Save();
+                _cfg.SaveDebounced();
             });
             box.Children.Add(barsColorRow);
             box.Children.Add(Row(Strings.T("lbl.barsGradient"), Toggle(_cfg.BarsGradient, delegate(bool v)
@@ -814,7 +814,7 @@ namespace Amc
                 _cfg.BarsGradient = v;
                 if (v && string.IsNullOrEmpty(_cfg.BarsColor2)) _cfg.BarsColor2 = "#FF8FB3FF";
                 _card.ApplyLook();
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 RebuildAll();
             })));
             if (_cfg.BarsGradient)
@@ -822,7 +822,7 @@ namespace Amc
                 {
                     _cfg.BarsColor2 = v;
                     _card.ApplyLook();
-                    _cfg.Save();
+                    _cfg.SaveDebounced();
                 }));
             FrameworkElement[] barsAdapt = AdaptPairRows(Strings.T("lbl.adaptLight"), _cfg.BarsLight, delegate(string v) { _cfg.BarsLight = v; },
                 Strings.T("lbl.adaptDark"), _cfg.BarsDark, delegate(string v) { _cfg.BarsDark = v; });
@@ -835,16 +835,16 @@ namespace Amc
             box.Children.Add(Section(Strings.T("rail.art")));
             // 封面形状 moved to the board (the place where you watch the disc turn into a sleeve).
             box.Children.Add(Row(Strings.T("lbl.spin"), Toggle(_cfg.ArtSpin, delegate(bool v)
-            { _card.SetArtSpin(v); _cfg.Save(); })));
+            { _card.SetArtSpin(v); _cfg.SaveDebounced(); })));
             box.Children.Add(Row(Strings.T("lbl.artBlur"), Stepper(_cfg.ArtBlur, 0, 40, 2, "0", delegate(double v)
-            { _cfg.ArtBlur = v; _card.RefreshArt(); _cfg.Save(); })));
+            { _cfg.ArtBlur = v; _card.RefreshArt(); _cfg.SaveDebounced(); })));
             if (_cfg.ArtTint)
                 box.Children.Add(Label(Strings.T("artSat.off"), 11.5, TextDim, FontWeights.Normal));
             else
                 box.Children.Add(Row(Strings.T("lbl.artSat"), Stepper(_cfg.ArtSat, 0, 1, 0.05, "0.00", delegate(double v)
-                { _cfg.ArtSat = v; _card.RefreshArt(); _cfg.Save(); })));
+                { _cfg.ArtSat = v; _card.RefreshArt(); _cfg.SaveDebounced(); })));
             box.Children.Add(Row(Strings.T("lbl.artHiCut"), Stepper(_cfg.ArtHiCut, 0, 0.6, 0.02, "0.00", delegate(double v)
-            { _cfg.ArtHiCut = v; _card.RefreshArt(); _cfg.Save(); })));
+            { _cfg.ArtHiCut = v; _card.RefreshArt(); _cfg.SaveDebounced(); })));
             // Duotone sits right above the grading sliders: it decides the hue, they shape the tone.
             box.Children.Add(Row(Strings.T("lbl.artTint"), Toggle(_cfg.ArtTint, delegate(bool v)
             { _card.SetArtTint(v); RebuildAll(); })));
@@ -858,21 +858,21 @@ namespace Amc
                     else { _cfg.ArtTintDark = "#1A0A2E"; _cfg.ArtTintLight = "#D9B8FF"; }
                     _cfg.ArtTint = true;
                     _card.SetArtTint(true);
-                    _cfg.Save();
+                    _cfg.SaveDebounced();
                     RebuildAll();
                 })));
             box.Children.Add(Row(Strings.T("lbl.artTintMix"), Stepper(_cfg.ArtTintMix, 0, 1, 0.05, "0.00", delegate(double v)
-            { _cfg.ArtTintMix = v; _cfg.Save(); _card.RefreshArt(); })));
+            { _cfg.ArtTintMix = v; _cfg.SaveDebounced(); _card.RefreshArt(); })));
             box.Children.Add(Row(Strings.T("lbl.artBright"), Stepper(_cfg.ArtBrightness, 0.5, 1.6, 0.02, "0.00", delegate(double v)
-            { _cfg.ArtBrightness = v; _card.RefreshArt(); _cfg.Save(); })));
+            { _cfg.ArtBrightness = v; _card.RefreshArt(); _cfg.SaveDebounced(); })));
             box.Children.Add(Row(Strings.T("lbl.artContrast"), Stepper(_cfg.ArtContrast, 0.5, 1.8, 0.02, "0.00", delegate(double v)
-            { _cfg.ArtContrast = v; _card.RefreshArt(); _cfg.Save(); })));
+            { _cfg.ArtContrast = v; _card.RefreshArt(); _cfg.SaveDebounced(); })));
             box.Children.Add(Row(Strings.T("lbl.artWarmth"), Stepper(_cfg.ArtWarmth, -1, 1, 0.05, "0.00", delegate(double v)
-            { _cfg.ArtWarmth = v; _card.RefreshArt(); _cfg.Save(); })));
+            { _cfg.ArtWarmth = v; _card.RefreshArt(); _cfg.SaveDebounced(); })));
             box.Children.Add(Row(Strings.T("lbl.artHue"), Stepper(_cfg.ArtHue, -180, 180, 5, "0", delegate(double v)
-            { _cfg.ArtHue = v; _card.RefreshArt(); _cfg.Save(); })));
+            { _cfg.ArtHue = v; _card.RefreshArt(); _cfg.SaveDebounced(); })));
             box.Children.Add(Row(Strings.T("lbl.artVignette"), Stepper(_cfg.ArtVignette, 0, 0.8, 0.02, "0.00", delegate(double v)
-            { _cfg.ArtVignette = v; _card.RefreshArt(); _cfg.Save(); })));
+            { _cfg.ArtVignette = v; _card.RefreshArt(); _cfg.SaveDebounced(); })));
 
             // ---- cover radial spectrum (a look feature of the cover, not a layout module) ----
             box.Children.Add(Section(Strings.T("page.look.radial")));
@@ -881,7 +881,7 @@ namespace Amc
             radialToggleRow = Row(Strings.T("lbl.radialOn"), Toggle(_cfg.RadialOn, delegate(bool v)
             {
                 Border card = CardOf(radialToggleRow);
-                _cfg.RadialOn = v; _card.ApplyLook(); _cfg.Save();
+                _cfg.RadialOn = v; _card.ApplyLook(); _cfg.SaveDebounced();
                 List<FrameworkElement> units = new List<FrameworkElement>();
                 for (int i = 0; i < radialRows.Count; i++) units.Add(UnitOf(radialRows[i], radialToggleRow));
                 if (v)
@@ -910,16 +910,16 @@ namespace Amc
             {
             box.Children.Add(Row(Strings.T("lbl.radialPlace"), Segmented(new string[] { Strings.T("radial.outside"), Strings.T("radial.inside") },
                 _cfg.RadialInside ? 1 : 0, delegate(int idx)
-                { _cfg.RadialInside = idx == 1; _card.ApplyLook(); _cfg.Save(); })));
+                { _cfg.RadialInside = idx == 1; _card.ApplyLook(); _cfg.SaveDebounced(); })));
             box.Children.Add(Row(Strings.T("lbl.radialReverse"), Toggle(_cfg.RadialReverse, delegate(bool v)
-            { _cfg.RadialReverse = v; _card.ApplyLook(); _cfg.Save(); })));
+            { _cfg.RadialReverse = v; _card.ApplyLook(); _cfg.SaveDebounced(); })));
             bool square = !_card.IsRoundArt;
             if (!square)
             {
                 int bandIdx = _cfg.RadialBandsMode == "bands64" ? 0 : (_cfg.RadialBandsMode == "center" ? 2 : 1);
                 box.Children.Add(Row(Strings.T("lbl.radialBands"), Segmented(new string[] { Strings.T("radial.b64"), Strings.T("radial.mirror"), Strings.T("radial.center") },
                     bandIdx, delegate(int idx)
-                    { _cfg.RadialBandsMode = idx == 0 ? "bands64" : (idx == 2 ? "center" : "mirror"); _card.ApplyLook(); _cfg.Save(); })));
+                    { _cfg.RadialBandsMode = idx == 0 ? "bands64" : (idx == 2 ? "center" : "mirror"); _card.ApplyLook(); _cfg.SaveDebounced(); })));
             }
             else
             {
@@ -928,7 +928,7 @@ namespace Amc
                     edgeIdx, delegate(int idx)
                     {
                         _cfg.RadialEdgeStyle = idx == 1 ? "bottom" : (idx == 2 ? "topbottom" : (idx == 3 ? "left" : (idx == 4 ? "right" : (idx == 5 ? "leftright" : "top"))));
-                        _card.ApplyLook(); _cfg.Save(); RebuildAll();
+                        _card.ApplyLook(); _cfg.SaveDebounced(); RebuildAll();
                     }));
                 edgeRow.Tag = null;
                 box.Children.Add(edgeRow);
@@ -937,27 +937,27 @@ namespace Amc
                     int symIdx = _cfg.RadialDualSymmetry == "center" ? 1 : 0;
                     box.Children.Add(Row(Strings.T("lbl.radialDual"), Segmented(new string[] { Strings.T("radial.dual.mirror"), Strings.T("radial.dual.center") },
                         symIdx, delegate(int idx)
-                        { _cfg.RadialDualSymmetry = idx == 1 ? "center" : "mirror"; _card.ApplyLook(); _cfg.Save(); })));
+                        { _cfg.RadialDualSymmetry = idx == 1 ? "center" : "mirror"; _card.ApplyLook(); _cfg.SaveDebounced(); })));
                 }
             }
             FrameworkElement followRow = Row(Strings.T("lbl.radialFollow"), Toggle(_cfg.RadialFollowSpin, delegate(bool v)
-            { _cfg.RadialFollowSpin = v; _card.ApplyLook(); _cfg.Save(); }));
+            { _cfg.RadialFollowSpin = v; _card.ApplyLook(); _cfg.SaveDebounced(); }));
             if (!square) box.Children.Add(followRow);
             box.Children.Add(Row(Strings.T("lbl.radialLength"), Stepper(_cfg.RadialLength, 0, 80, 2, "0", delegate(double v)
-            { _cfg.RadialLength = v; _card.ApplyLook(); _cfg.Save(); })));
+            { _cfg.RadialLength = v; _card.ApplyLook(); _cfg.SaveDebounced(); })));
             box.Children.Add(Row(Strings.T("lbl.minHeight"), Stepper(_cfg.RadialMinLength, 0, 10, 0.5, "0.0", delegate(double v)
-            { _cfg.RadialMinLength = v; _card.ApplyLook(); _cfg.Save(); })));
+            { _cfg.RadialMinLength = v; _card.ApplyLook(); _cfg.SaveDebounced(); })));
             box.Children.Add(Row(Strings.T("lbl.radialThick"), Stepper(_cfg.RadialThickness, 0.5, 6, 0.5, "0.0", delegate(double v)
-            { _cfg.RadialThickness = v; _card.ApplyLook(); _cfg.Save(); })));
+            { _cfg.RadialThickness = v; _card.ApplyLook(); _cfg.SaveDebounced(); })));
             box.Children.Add(Row(Strings.T("lbl.radialGap"), Stepper(_cfg.RadialGap, 0, 40, 2, "0", delegate(double v)
-            { _cfg.RadialGap = v; _card.ApplyLook(); _cfg.Save(); })));
+            { _cfg.RadialGap = v; _card.ApplyLook(); _cfg.SaveDebounced(); })));
             box.Children.Add(Row(Strings.T("lbl.radialGain"), Stepper(_cfg.RadialGain, 0.2, 3, 0.05, "0.00", delegate(double v)
-            { _cfg.RadialGain = v; _card.ApplyLook(); _cfg.Save(); })));
+            { _cfg.RadialGain = v; _card.ApplyLook(); _cfg.SaveDebounced(); })));
             FrameworkElement radialColorRow = ColorRow(Strings.T("lbl.radialColor"), _cfg.RadialColor, delegate(string v)
-            { _cfg.RadialColor = v; _card.ApplyLook(); _cfg.Save(); });
+            { _cfg.RadialColor = v; _card.ApplyLook(); _cfg.SaveDebounced(); });
             box.Children.Add(radialColorRow);
-            FrameworkElement radialLightRow = ColorRow(Strings.T("lbl.toneLight"), _cfg.RadialLight, delegate(string v) { _cfg.RadialLight = v; _card.ApplyLook(); _cfg.Save(); });
-            FrameworkElement radialDarkRow = ColorRow(Strings.T("lbl.toneDark"), _cfg.RadialDark, delegate(string v) { _cfg.RadialDark = v; _card.ApplyLook(); _cfg.Save(); });
+            FrameworkElement radialLightRow = ColorRow(Strings.T("lbl.toneLight"), _cfg.RadialLight, delegate(string v) { _cfg.RadialLight = v; _card.ApplyLook(); _cfg.SaveDebounced(); });
+            FrameworkElement radialDarkRow = ColorRow(Strings.T("lbl.toneDark"), _cfg.RadialDark, delegate(string v) { _cfg.RadialDark = v; _card.ApplyLook(); _cfg.SaveDebounced(); });
             ToneRow(box, _cfg.RadialAdaptMode, delegate(string m) { _cfg.RadialAdaptMode = m; },
                 new FrameworkElement[] { radialLightRow, radialDarkRow }, radialColorRow);
             box.Children.Add(Hint(Strings.T(square ? "radial.squareHint" : "radial.hint")));
@@ -1011,7 +1011,7 @@ namespace Amc
                 string tmpl = ReadTemplateText();
                 if (tmpl != null) np.Data += ";Template=" + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(tmpl));
                 _cfg.Presets.Add(np);
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 SetPage("look");
             }, false);
             savePill.Margin = new Thickness(8, 0, 0, 0);
@@ -1021,7 +1021,7 @@ namespace Amc
             var resetPill = Pill(Strings.T("preset.reset"), delegate
             {
                 _cfg.ResetLookDefaults();
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 _card.ApplyLook();
                 _card.ApplyCurrentScale();
                 _card.ApplyCurrentOpacity();
@@ -1093,12 +1093,12 @@ namespace Amc
                 if (nm.Length > 14) nm = nm.Substring(0, 14);
                 if (nm == p.Name) return;
                 p.Name = nm;
-                _cfg.Save();
+                _cfg.SaveDebounced();
             };
             name.KeyDown += delegate(object s, KeyEventArgs e)
             {
                 if (e.Key != Key.Enter) return;
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 Keyboard.ClearFocus();
                 e.Handled = true;
             };
@@ -1111,7 +1111,7 @@ namespace Amc
             var del = Pill("×", delegate
             {
                 _cfg.Presets.Remove(p);
-                _cfg.Save();
+                _cfg.SaveDebounced();
                 SetPage("look");
             }, false);
             del.HorizontalAlignment = HorizontalAlignment.Right;

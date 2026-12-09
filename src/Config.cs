@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Threading;
 
 namespace Amc
 {
@@ -536,12 +537,48 @@ namespace Amc
             CdpBridge.Apply();
         }
 
+        /// <summary>
+        /// Read the config, falling back to <c>config.ini.bak</c> when the main file is missing or
+        /// truncated. A cut-off write used to make Load quietly return every default (all the
+        /// user's appearance settings gone), so the previous copy is the safer answer.
+        /// </summary>
+        static bool _loadedFromBak;
+
+        static string[] ReadConfigLines()
+        {
+            string[] main = TryReadLines(ConfigPath);
+            if (IsUsable(main)) return main;
+            string[] bak = TryReadLines(ConfigPath + ".bak");
+            if (IsUsable(bak))
+            {
+                _loadedFromBak = true;
+                LyricsService.Log("config damaged, restored from config.ini.bak");
+                return bak;
+            }
+            return main ?? new string[0];
+        }
+
+        static string[] TryReadLines(string path)
+        {
+            try { return File.Exists(path) ? File.ReadAllLines(path, Encoding.UTF8) : null; }
+            catch { return null; }
+        }
+
+        /// <summary>A real config always carries Scale=; a truncated or empty file does not.</summary>
+        static bool IsUsable(string[] lines)
+        {
+            if (lines == null) return false;
+            for (int i = 0; i < lines.Length; i++)
+                if (lines[i].StartsWith("Scale=", StringComparison.Ordinal)) return true;
+            return false;
+        }
+
         public static Config Load()
         {
             var c = new Config();
             try
             {
-                if (!File.Exists(ConfigPath))
+                if (!File.Exists(ConfigPath) && !File.Exists(ConfigPath + ".bak"))
                 {
                     c.SeedBuiltInPresets();
                     PresetSeed.Apply(c);
@@ -550,7 +587,7 @@ namespace Amc
                     c.Save();          // write the seeds out, so the presets exist before the first edit
                     return c;
                 }
-                foreach (string raw in File.ReadAllLines(ConfigPath, Encoding.UTF8))
+                foreach (string raw in ReadConfigLines())
                 {
                     string line = raw.Trim();
                     if (line.Length == 0 || line[0] == '#') continue;
@@ -594,6 +631,14 @@ namespace Amc
             c.FinishReactors();
             c.ClampAll();
             c.PinFollowedColours();
+            // We booted on the backup because the main file was cut short. Write the recovered
+            // settings back out now, otherwise the damaged file stays behind and every launch
+            // pays the fallback again.
+            if (_loadedFromBak)
+            {
+                _loadedFromBak = false;
+                c.Save();
+            }
             TtmlSource.Enabled = c.TtmlLyrics || c.LyricScroll;
             c.CdpProgress_Apply();
             // 0.4.8: builds before c1325dd cached "no lyrics" even when the fetch died on the
@@ -1413,6 +1458,70 @@ namespace Amc
             return 700;
         }
 
+        /// <summary>
+        /// Write the config through a temp file and swap it in, keeping the previous copy as
+        /// <c>config.ini.bak</c>. The old plain <c>File.WriteAllText</c> could leave a half
+        /// written file when the process died (or a scanner held the handle), and the next start
+        /// then silently fell back to defaults - the user lost every appearance setting.
+        /// </summary>
+        static void WriteTextAtomic(string path, string text)
+        {
+            string tmp = path + ".tmp";
+            string bak = path + ".bak";
+            File.WriteAllText(tmp, text, Encoding.UTF8);
+            if (File.Exists(path))
+            {
+                try { if (File.Exists(bak)) File.Delete(bak); } catch { }
+                try { File.Replace(tmp, path, bak); return; } catch { }
+                // Replace needs the same volume and can be refused by real-time scanners; a
+                // delete+move still leaves a complete file, it is just not atomic.
+                try { File.Delete(path); File.Move(tmp, path); return; } catch { }
+            }
+            else
+            {
+                File.Move(tmp, path);
+            }
+        }
+
+        static readonly object _saveLock = new object();
+        static Timer _saveTimer;
+
+        /// <summary>
+        /// Coalesce a burst of edits into one write. The appearance page calls Save() from every
+        /// slider/stepper callback, so dragging one slider used to rewrite the whole file dozens
+        /// of times a second. Call <see cref="FlushSave"/> before exiting.
+        /// </summary>
+        public void SaveDebounced()
+        {
+            lock (_saveLock)
+            {
+                if (_saveTimer != null) _saveTimer.Dispose();
+                _saveTimer = new Timer(delegate
+                {
+                    lock (_saveLock)
+                    {
+                        if (_saveTimer != null) { _saveTimer.Dispose(); _saveTimer = null; }
+                    }
+                    Save();
+                }, null, 400, Timeout.Infinite);
+            }
+        }
+
+        /// <summary>Drop a pending debounced save and write now (app exit, uninstall).</summary>
+        public void FlushSave()
+        {
+            Timer pending = null;
+            lock (_saveLock)
+            {
+                if (_saveTimer != null) { pending = _saveTimer; _saveTimer = null; }
+            }
+            if (pending != null)
+            {
+                try { pending.Dispose(); } catch { }
+            }
+            Save();
+        }
+
         public void Save()
         {
             try
@@ -1576,7 +1685,7 @@ namespace Amc
                 sb.AppendLine("PresetSeedRev=" + PresetSeedRevision.ToString(CultureInfo.InvariantCulture));
                 for (int i = 0; i < Presets.Count; i++)
                     sb.AppendLine("Preset" + i + "=" + Presets[i].Name + "|" + Presets[i].Data);
-                File.WriteAllText(ConfigPath, sb.ToString(), Encoding.UTF8);
+                WriteTextAtomic(ConfigPath, sb.ToString());
             }
             catch { }
         }
