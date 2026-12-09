@@ -42,7 +42,9 @@ namespace Amc
         public bool HideFullscreen = false;
 
         /// <summary>Hide the card while the current player is paused; show it again on play.</summary>
-        public bool HidePaused = false;
+        // Default on since 2026-12-09 (the author's own preference): pausing the player
+        // takes the card off the desktop instead of leaving a frozen card behind.
+        public bool HidePaused = true;
 
         /// <summary>
         /// NetEase fallback: when its SMTC publisher is broken, read the track from the client's
