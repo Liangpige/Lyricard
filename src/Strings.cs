@@ -375,12 +375,6 @@ namespace Amc
                 "发现了 BUG？或者有什么建议？欢迎到 GitHub 的 issue 区反馈，附上复现步骤和 data\\amc.log 会更快定位。",
                 "Found a bug, or have an idea? Open an issue on GitHub; steps to reproduce and data\\amc.log help a lot.");
             Both("about.github", "前往 GitHub", "Open GitHub");
-            Both("sec.roast", "吐槽（实验性）", "Roast (experimental)");
-            Both("page.about.roast",
-                "这玩意谁做的？HYJLiang？做的什么垃圾玩意？我要撕烂他的肛门！！！",
-                "Who made this? HYJLiang? What is this garbage? I am going to tear his anus apart!!!");
-            Both("about.roast", "撕烂HYJLiang的肛门", "Tear HYJLiang a new one");
-            Both("about.roastWait", "此功能暂未开放，请耐心等待", "This feature is not available yet. Please wait.");
             Both("sec.uninstall", "卸载", "Uninstall");
             Both("page.about.uninstall", "卸载会结束程序、删除 data\\（配置、预设与歌词缓存）以及 exe 本身。你自己放在 data\\lrc 与 data\\lrc-export 的歌词会先移到 Lyricard-Backup-… 文件夹，不会被删。", "Uninstalling stops the app, deletes data\\ (settings, presets and the lyric cache) and removes the exe itself. Your own lyrics in data\\lrc and data\\lrc-export are moved to a Lyricard-Backup-… folder first, not deleted.");
             Both("about.uninstall", "卸载 Lyricard…", "Uninstall Lyricard…");
