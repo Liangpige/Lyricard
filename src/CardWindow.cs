@@ -104,6 +104,9 @@ namespace Amc
         CardElements _elem;
         // Step 5: every hit test asks the layout where the modules are, not the visual tree.
         LayoutResult _layout;
+        /// <summary>Last margin baked into the layout; NaN until the first render. Comparing
+        /// against it is what lets a margin change grow the panel instead of sliding the text.</summary>
+        double _marginShown = double.NaN;
 
         // Step 6: while the card is being dragged we only move content around; the window
         // size is committed once the mouse comes back up, so a transparent window does not
@@ -535,6 +538,7 @@ namespace Amc
         {
             CardMetrics m = new CardMetrics();
             m.ArtSize = _cfg.ArtSize;
+            m.Margin = _cfg.BgMargin > 0 ? _cfg.BgMargin : 0;
             m.BarThickness = _cfg.BarThickness;
             m.TitleFont = _baseTitleSize * _cfg.TitleScale;
             m.ArtistFont = _baseArtistSize * _cfg.ArtistScale;
@@ -564,6 +568,21 @@ namespace Amc
             CardConfig effective = model.Clone();
             effective.ResolveMaxCharsWidths();
             LayoutResult lay = LayoutEngine.Compute(effective, Metrics());
+            // 背景边缘余量: LayoutEngine grows the card and pushes the boxes inward by the
+            // margin. Move the window back by the same delta so the outer edge expands and the
+            // text stays put. The very first pass only records the value -- the window has not
+            // been placed yet and its saved position already matches this margin.
+            double marginNow = _cfg.BgMargin > 0 ? _cfg.BgMargin : 0;
+            if (!double.IsNaN(_marginShown))
+            {
+                double dm = marginNow - _marginShown;
+                if (Math.Abs(dm) > 0.001 && !double.IsNaN(Left) && !double.IsNaN(Top))
+                {
+                    Left -= dm;
+                    Top -= dm;
+                }
+            }
+            _marginShown = marginNow;
             if (_suspendSize)
             {
                 // content only; CommitCardSize() runs when the drag ends
@@ -2640,6 +2659,20 @@ namespace Amc
             _cfg.ClearBg = on;
             ApplyBackdrop();
             _cfg.Save();
+        }
+
+        /// <summary>
+        /// 背景边缘余量: the panel keeps empty space around the content. LayoutEngine bakes the
+        /// margin into the card size and pushes the boxes inward; all this method has to do is
+        /// move the window back by the same delta, so the *outer* edge grows instead of the text
+        /// sliding down-right, and repaint. The caller writes the config.
+        /// </summary>
+        public void SetBgMargin(double v)
+        {
+            if (v < 0) v = 0;
+            if (v > 40) v = 40;
+            _cfg.BgMargin = v;
+            Render();   // Render() moves the window by the delta, so only the panel grows
         }
 
         void RememberPosition()

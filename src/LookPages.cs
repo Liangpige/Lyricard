@@ -197,8 +197,15 @@ namespace Amc
             { _cfg.Scale = v; _card.ApplyCurrentScale(); _cfg.Save(); })));
             box.Children.Add(Row(Strings.T("lbl.opacity"), Stepper(_cfg.Opacity, 0.25, 1.0, 0.02, "0.00", delegate(double v)
             { _cfg.Opacity = v; _card.ApplyCurrentOpacity(); _cfg.Save(); })));
+            // 背景边缘余量 only means something while there *is* a panel, so the row greys
+            // out (and stops hit-testing) as soon as 透明背景 is on. The value is kept.
+            FrameworkElement marginRow = Row(Strings.T("lbl.bgMargin"), Stepper(_cfg.BgMargin, 0, 40, 2, "0", delegate(double v)
+            { _card.SetBgMargin(v); _cfg.Save(); }));
             box.Children.Add(Row(Strings.T("lbl.clearBg"), Toggle(_cfg.ClearBg, delegate(bool v)
-            { _card.SetClearBg(v); _cfg.Save(); })));
+            { _card.SetClearBg(v); _cfg.Save(); DimRows(new FrameworkElement[] { marginRow }, v); })));
+            box.Children.Add(marginRow);
+            box.Children.Add(Hint(Strings.T("look.bgMargin.hint")));
+            DimRows(new FrameworkElement[] { marginRow }, _cfg.ClearBg);
             // Text shadow is a whole-card treatment (light wallpapers need it), so it sits with
             // the other card-wide switches instead of on one of the text stops.
             box.Children.Add(Row(Strings.T("lbl.textShadow"), Toggle(_cfg.TextShadow, delegate(bool v)

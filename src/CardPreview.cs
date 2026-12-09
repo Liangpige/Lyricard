@@ -42,6 +42,10 @@ namespace Amc
         double _padX, _padY;
 
         ModuleKind? _drag;
+        /// <summary>Background margin baked into the current board layout. Dragging an
+        /// auto-placed module seeds from its rect, so the rect has to lose this first or
+        /// every drag would write the margin into the template and it would drift.</summary>
+        double _margin;
         bool _started;
         Point _grab;
         double _seedX, _seedY, _startX, _startY;
@@ -189,6 +193,7 @@ namespace Amc
             // same number of pixels as the card, and the panel scrolls when a template is wide.
 
             _s = Math.Max(0.05, s);
+            _margin = baseMetrics.Margin > 0 ? baseMetrics.Margin : 0;
             _lay = lay;
             // The card's own Border padding is where content really starts; the board must use the
             // same origin or every box sits (16,12) model units away from where the card draws it.
@@ -463,8 +468,8 @@ namespace Amc
             if (mc == null) return;
 
             // seed lazily: a click that never moves must leave the draft untouched
-            _seedX = double.IsNaN(mc.X) ? r.X : mc.X;
-            _seedY = double.IsNaN(mc.Y) ? r.Y : mc.Y;
+            _seedX = double.IsNaN(mc.X) ? Math.Max(0.0, r.X - _margin) : mc.X;
+            _seedY = double.IsNaN(mc.Y) ? Math.Max(0.0, r.Y - _margin) : mc.Y;
             _startX = _seedX;
             _startY = _seedY;
             _started = false;

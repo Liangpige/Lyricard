@@ -46,6 +46,9 @@ namespace Amc
         public double ColGap = 20;        // space between the text column and the cover
         public double ArtSize = 96;
         public double CardW = 470;        // nominal width the column is measured against
+        /// <summary>Extra space around the module union, in DIP, added to the card box
+        /// alone: the boxes move inward by this much, the panel grows by twice.</summary>
+        public double Margin = 0;
 
         public double TitleFont = 15.5;
         public double ArtistFont = 11.5;
@@ -140,6 +143,7 @@ namespace Amc
             r.ColGap = m.ColGap * s;
             r.ArtSize = m.ArtSize * s;
             r.CardW = m.CardW * s;
+            r.Margin = m.Margin * s;
             r.TitleFont = m.TitleFont * s;
             r.ArtistFont = m.ArtistFont * s;
             r.LyricFont = m.LyricFont * s;
@@ -319,10 +323,25 @@ namespace Amc
             // on the card, and nothing is translated to the origin. The card size is either what
             // the editor pinned (CardW/CardH > 0) or, by default, exactly the box the modules
             // occupy -- so dragging a module outward grows the card and dragging it back shrinks it.
+            // "Background margin" (外观 -> 卡片): the panel keeps M DIP of empty space on
+            // every side. The boxes are translated inwards rather than scaled, so a template's
+            // internal spacing is untouched; only the outer edge moves. The caller shifts the
+            // window back by -M when the value changes, so the content does not slide on screen.
+            double margin = m.Margin > 0 ? m.Margin : 0;
+            if (margin > 0)
+            {
+                for (int i = 0; i < result.Rects.Count; i++)
+                {
+                    ModuleRect mr = result.Rects[i];
+                    mr.X += margin;
+                    mr.Y += margin;
+                    result.Rects[i] = mr;
+                }
+            }
             result.BoundsX = 0;
             result.BoundsY = 0;
-            result.BoundsW = cfg.CardW > 0 ? cfg.CardW : Math.Max(0.0, maxX);
-            result.BoundsH = cfg.CardH > 0 ? cfg.CardH : Math.Max(0.0, maxY);
+            result.BoundsW = (cfg.CardW > 0 ? cfg.CardW : Math.Max(0.0, maxX)) + margin * 2;
+            result.BoundsH = (cfg.CardH > 0 ? cfg.CardH : Math.Max(0.0, maxY)) + margin * 2;
             result.CardW = result.BoundsW;
             result.CardH = result.BoundsH;
             return result;
