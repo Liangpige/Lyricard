@@ -343,19 +343,8 @@ namespace Amc
         /// the manual button on the Lyrics page and the scheduled cleanup below.</summary>
         public static int ClearCache()
         {
-            int n = 0;
-            try
-            {
-                string dir = CacheDir;
-                if (Directory.Exists(dir))
-                {
-                    foreach (string f in Directory.GetFiles(dir))
-                    {
-                        try { File.Delete(f); n++; } catch { }
-                    }
-                }
-            }
-            catch (Exception ex) { Log("cache clear failed: " + ex.Message); }
+            int n = LyricCache.Clear();
+            if (n > 0) Log("cache cleared " + n + " files");
             return n;
         }
 
@@ -386,21 +375,7 @@ namespace Amc
         }
 
         /// <summary>Total bytes currently held by the network lyric cache (answers and .miss markers).</summary>
-        public static long CacheBytes()
-        {
-            long total = 0;
-            try
-            {
-                string dir = CacheDir;
-                if (!Directory.Exists(dir)) return 0;
-                foreach (string f in Directory.GetFiles(dir))
-                {
-                    try { total += new FileInfo(f).Length; } catch { }
-                }
-            }
-            catch { }
-            return total;
-        }
+        public static long CacheBytes() { return LyricCache.Bytes(); }
 
         /// <summary>
         /// Keeps <c>data\lyrics</c> under <see cref="Config.CacheMaxMb"/> by deleting the oldest
@@ -409,30 +384,10 @@ namespace Amc
         /// </summary>
         public static int EnforceCacheCap(Config cfg)
         {
-            if (cfg == null || cfg.CacheMaxMb <= 0) return 0;
-            long cap = (long)cfg.CacheMaxMb * 1024L * 1024L;
-            try
-            {
-                string dir = CacheDir;
-                if (!Directory.Exists(dir)) return 0;
-                var files = new List<FileInfo>();
-                long total = 0;
-                foreach (string f in Directory.GetFiles(dir))
-                {
-                    try { FileInfo fi = new FileInfo(f); total += fi.Length; files.Add(fi); } catch { }
-                }
-                if (total <= cap) return 0;
-                files.Sort(delegate(FileInfo a, FileInfo b) { return a.LastWriteTimeUtc.CompareTo(b.LastWriteTimeUtc); });
-                int removed = 0;
-                foreach (FileInfo fi in files)
-                {
-                    if (total <= cap) break;
-                    try { long len = fi.Length; fi.Delete(); total -= len; removed++; } catch { }
-                }
-                if (removed > 0) Log("cache cap " + cfg.CacheMaxMb + "MB: removed " + removed + " files");
-                return removed;
-            }
-            catch (Exception ex) { Log("cache cap failed: " + ex.Message); return 0; }
+            if (cfg == null) return 0;
+            int removed = LyricCache.EnforceCap(cfg.CacheMaxMb);
+            if (removed > 0) Log("cache cap " + cfg.CacheMaxMb + "MB: removed " + removed + " files");
+            return removed;
         }
 
         /// <summary>
@@ -441,45 +396,11 @@ namespace Amc
         /// network blip used to buy a song six hours of silence - clearing them once after an
         /// upgrade is cheaper than asking the user to wait it out.
         /// </summary>
-        public static int PurgeMisses()
-        {
-            int n = 0;
-            try
-            {
-                string dir = CacheDir;
-                if (!Directory.Exists(dir)) return 0;
-                foreach (string f in Directory.GetFiles(dir, "*.miss"))
-                {
-                    try { File.Delete(f); n++; }
-                    catch { }
-                }
-            }
-            catch { }
-            return n;
-        }
+        public static int PurgeMisses() { return LyricCache.PurgeMisses(); }
 
-        public static string CacheDir
-        {
-            get
-            {
-                string d = Path.Combine(Config.Dir, "lyrics");
-                try { if (!Directory.Exists(d)) Directory.CreateDirectory(d); }
-                catch { return Config.Dir; }
-                return d;
-            }
-        }
+        public static string CacheDir { get { return LyricCache.Dir; } }
 
-        static string KeyFor(string title, string artist, double dur)
-        {
-            string k = TextUtil.Clean(title) + "|" + TextUtil.Clean(artist) + "|" + ((int)(dur / 5)).ToString(CultureInfo.InvariantCulture);
-            using (var md5 = System.Security.Cryptography.MD5.Create())
-            {
-                byte[] h = md5.ComputeHash(Encoding.UTF8.GetBytes(k));
-                var sb = new StringBuilder();
-                for (int i = 0; i < 8; i++) sb.Append(h[i].ToString("x2"));
-                return sb.ToString();
-            }
-        }
+        static string KeyFor(string title, string artist, double dur) { return LyricCache.KeyFor(title, artist, dur); }
 
         // Set by the "换一个歌词源" menu item: one-shot, ignored after this call.
         public static string SkipSource;
@@ -638,8 +559,6 @@ namespace Amc
             // otherwise the network copy would shadow the user's own file forever.
             bool skipLocal = (skipSrc == "local");
             string key = KeyFor(title, artist, duration);
-            string file = Path.Combine(CacheDir, key + ".lrc");
-            string miss = Path.Combine(CacheDir, key + ".miss");
 
             // The user's own folder wins over everything: cache, "no lyrics" markers, network.
             // A hand-made .lrc is trusted as-is, so a short one is not thrown away as a fragment.
@@ -658,11 +577,12 @@ namespace Amc
 
             if (!force)
             {
-                if (File.Exists(file))
+                string cached = LyricCache.ReadLrc(key);
+                if (cached != null)
                 {
                     try
                     {
-                        var doc = Parse(File.ReadAllText(file, Encoding.UTF8), Path.GetFileNameWithoutExtension(file));
+                        var doc = Parse(cached, key);
                         if (doc.Lines.Count > 0 || doc.Instrumental)
                         {
                             // A cache entry is only as good as the decision that produced it. Older
@@ -691,15 +611,8 @@ namespace Amc
                     }
                     catch { }
                 }
-                if (File.Exists(miss))
-                {
-                    try
-                    {
-                        var age = DateTime.Now - File.GetLastWriteTime(miss);
-                        if (age.TotalHours < 6) return null;
-                    }
-                    catch { }
-                }
+                // A marker is only good while it is fresh; an expired one just means "ask again".
+                if (LyricCache.MissFresh(key)) return null;
             }
 
             var found = Pick(title, artist, duration, skipSrc);
@@ -740,15 +653,15 @@ namespace Amc
             {
                 if (found != null && (found.Lines.Count > 0 || found.Instrumental))
                 {
-                    if (!skipLocal) SaveLrc(file, found);
-                    if (File.Exists(miss)) File.Delete(miss);
+                    if (!skipLocal) LyricCache.WriteLrc(key, FormatLrc(found));
+                    LyricCache.ClearMiss(key);
                     RememberDoc(title, artist, found);
                     return found;
                 }
                 // Only remember a real answer. If the sources died on the wire, the next tick
                 // (or the next play of this song) deserves another try instead of six hours of
                 // "no lyrics available".
-                if (!_netFail) File.WriteAllText(miss, DateTime.Now.ToString("o"));
+                if (!_netFail) LyricCache.WriteMiss(key);
                 else Log("  no negative cache (network failure) " + key);
             }
             catch { }
@@ -823,7 +736,7 @@ namespace Amc
             return s;
         }
 
-        static void SaveLrc(string file, LyricDoc doc)
+        static string FormatLrc(LyricDoc doc)
         {
             var sb = new StringBuilder();
             sb.AppendLine("#src=" + doc.Source);
@@ -836,7 +749,7 @@ namespace Amc
                 double sec = l.Time - min * 60;
                 sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "[{0:00}:{1:00.00}]{2}", min, sec, l.Text));
             }
-            File.WriteAllText(file, sb.ToString(), Encoding.UTF8);
+            return sb.ToString();
         }
 
         public static LyricDoc Parse(string text, string source)

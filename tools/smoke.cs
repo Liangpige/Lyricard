@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // smoke.cs — runnable smoke tests for the shipped exe (no NuGet, no test runner).
 //
 // Loads bin\Lyricard.exe by reflection and checks the parts that are pure logic:
@@ -47,6 +47,7 @@ static class Smoke
         Run("cache cap prunes the oldest files", CacheCap);
         Run("playback clock snaps, slews and latches", PlaybackClockWalk);
         Run("config text parses and recovers from its backup", ConfigTextIo);
+        Run("lyric cache keys, markers and pruning", LyricCacheIo);
 
         Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
         Environment.Exit(fail == 0 ? 0 : 1);
@@ -280,6 +281,52 @@ static class Smoke
     static bool Near(double a, double b)
     {
         return Math.Abs(a - b) < 0.02;
+    }
+
+    static void LyricCacheIo()
+    {
+        Type cache = asm.GetType("Amc.LyricCache");
+        Expect(cache != null, "Amc.LyricCache is missing");
+        string dir = Temp("lyriccache");
+        cache.GetMethod("UseDirForTests").Invoke(null, new object[] { dir });
+        try
+        {
+            MethodInfo key = cache.GetMethod("KeyFor");
+            string a = (string)key.Invoke(null, new object[] { "Song A", "Artist", 200.1 });
+            string same = (string)key.Invoke(null, new object[] { "Song A", "Artist", 203.9 });
+            string next = (string)key.Invoke(null, new object[] { "Song A", "Artist", 210.1 });
+            Expect(a.Length == 16, "key length is " + a.Length);
+            Expect(a == same, "a 4 second wobble rolled the cache key");
+            Expect(a != next, "a 10 second jump kept the cache key");
+
+            cache.GetMethod("WriteLrc").Invoke(null, new object[] { a, "[00:01.00]hi" });
+            Expect((string)cache.GetMethod("ReadLrc").Invoke(null, new object[] { a }) == "[00:01.00]hi",
+                "cached lyric did not round-trip");
+            Expect(cache.GetMethod("ReadLrc").Invoke(null, new object[] { "nope" }) == null,
+                "a missing entry did not read as null");
+
+            cache.GetMethod("WriteMiss").Invoke(null, new object[] { a });
+            Expect((bool)cache.GetMethod("MissFresh").Invoke(null, new object[] { a }),
+                "a fresh marker was not accepted");
+            string missFile = (string)cache.GetMethod("MissPath").Invoke(null, new object[] { a });
+            File.SetLastWriteTime(missFile, DateTime.Now.AddHours(-7));
+            Expect(!(bool)cache.GetMethod("MissFresh").Invoke(null, new object[] { a }),
+                "a 7 hour old marker was still trusted");
+
+            cache.GetMethod("WriteMiss").Invoke(null, new object[] { next });
+            int purged = (int)cache.GetMethod("PurgeMisses").Invoke(null, null);
+            Expect(purged == 2, "purged " + purged + " markers, expected 2");
+
+            Expect((long)cache.GetMethod("Bytes").Invoke(null, null) > 0, "cache bytes read 0");
+            int cleared = (int)cache.GetMethod("Clear").Invoke(null, null);
+            Expect(cleared >= 1, "clear removed nothing");
+            Expect((long)cache.GetMethod("Bytes").Invoke(null, null) == 0, "cache was not empty after clear");
+        }
+        finally
+        {
+            cache.GetMethod("UseDirForTests").Invoke(null, new object[] { null });
+            TryDelete(dir);
+        }
     }
 
     static void ConfigTextIo()
