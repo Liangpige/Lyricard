@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // Smtc.cs
 //
 /// Thin wrapper over the WinRT SystemMediaTransportControls session manager. Marshals
@@ -1194,6 +1194,11 @@ namespace Amc
                 // the position is actually stuck, and a 1 ms epsilon made every tick look like
                 // fresh data -- the clock then kept re-syncing to the stale value and the bar
                 // visibly snapped backwards every few seconds.
+                // Did the player actually give us a new number this poll? A chunked timeline
+                // (Apple Music: whole seconds, refreshed every 3-8 s) repeats the same value for
+                // seconds at a time; correcting against a repeat is what dragged the clock back
+                // every poll during a song's first seconds.
+                bool reportedMoved = Math.Abs(reported - _lastReported) >= 0.5;
                 if (kugouDriven)
                 {
                     // KuGou's number only changes when its ini is rewritten (about every 30 s);
@@ -1202,7 +1207,7 @@ namespace Amc
                     _frozenPolls = 0;
                     _lastReported = reported;
                 }
-                else if (Math.Abs(reported - _lastReported) < 0.5) _frozenPolls++;
+                else if (!reportedMoved) _frozenPolls++;
                 else { _frozenPolls = 0; _lastReported = reported; }
                 frozen = !kugouDriven && _frozenPolls > 15;   // ~3s at the 200ms poll rate
 
@@ -1281,11 +1286,27 @@ namespace Amc
                 {
                     double fix = delta * 0.4;
                     if (fix > 1.5) fix = 1.5;
-                    if (fix < -1.5) fix = -1.5;
-                    LyricsService.Log("smtc nudge " + fix.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
-                        + " (delta=" + delta.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + ")");
-                    _anchorPos = TimeSpan.FromSeconds(predicted + fix);
-                    _anchorAt = nowLocal;
+                    // Pulling the clock *back* is what made the first lyric lines stutter. A player
+                    // reports a bogus 0.35 s while it boots a track (Apple Music sits there for ~2 s)
+                    // and then repeats one number for seconds at a time, so "we are ahead" is stale
+                    // data, not drift. The old code answered every such poll with a -0.8 s yank;
+                    // the card snaps on corrections over 0.8 s and the line hysteresis only guards
+                    // 0.35 s, so two close lines flickered back and forth. Now: no backwards pull
+                    // while the track is young, and afterwards only on a genuinely new reading and
+                    // in slices too small to un-show a line. Real backward seeks are handled by the
+                    // resync branch above.
+                    if (fix < 0)
+                    {
+                        if (predicted < 5.0 || !reportedMoved) fix = 0;
+                        else if (fix < -0.20) fix = -0.20;
+                    }
+                    if (fix >= 0.01 || fix <= -0.01)
+                    {
+                        LyricsService.Log("smtc nudge " + fix.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                            + " (delta=" + delta.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + ")");
+                        _anchorPos = TimeSpan.FromSeconds(predicted + fix);
+                        _anchorAt = nowLocal;
+                    }
                 }
                 else
                 {
