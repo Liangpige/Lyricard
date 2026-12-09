@@ -77,6 +77,44 @@ namespace Amc
         Thread _thread;
         volatile bool _stop;
 
+        // SMTC events only tell us "something moved"; the poll below still does the reading.
+        // Each handler is kept in a field on purpose: a WinRT event that only holds a lambda can
+        // be collected and then silently stop firing (the classic add_/token trap).
+        readonly AutoResetEvent _wake = new AutoResetEvent(false);
+        GlobalSystemMediaTransportControlsSession _subSess;
+        Windows.Foundation.TypedEventHandler<GlobalSystemMediaTransportControlsSessionManager,
+            Windows.Media.Control.CurrentSessionChangedEventArgs> _hManager;
+        Windows.Foundation.TypedEventHandler<GlobalSystemMediaTransportControlsSession,
+            Windows.Media.Control.MediaPropertiesChangedEventArgs> _hProps;
+        Windows.Foundation.TypedEventHandler<GlobalSystemMediaTransportControlsSession,
+            Windows.Media.Control.PlaybackInfoChangedEventArgs> _hPlay;
+        Windows.Foundation.TypedEventHandler<GlobalSystemMediaTransportControlsSession,
+            Windows.Media.Control.TimelinePropertiesChangedEventArgs> _hTime;
+
+        /// <summary>Asks the poll thread to read again right away (an event fired).</summary>
+        void Wake()
+        {
+            try { _wake.Set(); } catch { }
+        }
+
+        /// <summary>Subscribes to the session we currently read; a no-op when it is the same one.</summary>
+        void SubscribeSession(GlobalSystemMediaTransportControlsSession sess)
+        {
+            if (object.ReferenceEquals(sess, _subSess)) return;
+            // Old subscriptions are deliberately left in place: the projection's token type is
+            // not usable from csc 5 here, and a stray wake from a dropped session costs nothing
+            // (it only sets the event; the next read re-enumerates the real sessions).
+            _subSess = sess;
+            if (sess == null) return;
+            try
+            {
+                sess.MediaPropertiesChanged += _hProps;
+                sess.PlaybackInfoChanged += _hPlay;
+                sess.TimelinePropertiesChanged += _hTime;
+            }
+            catch { }
+        }
+
         /// <summary>
         /// What our own clock believes: the anchor, advanced by wall time while it was playing.
         /// This never overrides the session - it is what runs when nothing else answers - but it
@@ -289,6 +327,15 @@ namespace Amc
 
         public void Start()
         {
+            // Root the WinRT handlers before anything subscribes: a lambda that only lives in
+            // the event source can be collected and the events then silently stop arriving.
+            if (_hManager == null)
+            {
+                _hManager = delegate { Wake(); };
+                _hProps = delegate { Wake(); };
+                _hPlay = delegate { Wake(); };
+                _hTime = delegate { Wake(); };
+            }
             _thread = new Thread(Loop);
             _thread.IsBackground = true;
             _thread.Name = "smtc-poll";
@@ -422,12 +469,18 @@ namespace Amc
                     if (WindowMode)
                     {
                         PollWindowOnly();
-                        Thread.Sleep(300);
+                        _wake.WaitOne(300);
                         continue;
                     }
 
                     if (_mgr == null)
+                    {
                         _mgr = Wait(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());
+                        if (_mgr != null)
+                        {
+                            try { _mgr.CurrentSessionChanged += _hManager; } catch { }
+                        }
+                    }
 
                     // Hard preference for Apple Music: the card is an Apple Music companion, so an
                     // existing (even paused) Apple Music session always wins over other players.
@@ -668,6 +721,7 @@ namespace Amc
                     // Remember the choice before reading: if the read throws, commands still go to
                     // the session we ranked first instead of the previous (possibly shell) one.
                     _sess = pick;
+                    SubscribeSession(pick);
                     _pickSig = pickSig;
                     Read(pick);
                     _failPolls = 0;
@@ -682,14 +736,15 @@ namespace Amc
                     {
                         _mgr = null;
                         _sess = null;
+                        SubscribeSession(null);
                         if (Current.Has) Current = new Snapshot();
                     }
-                    Thread.Sleep(800);
+                    _wake.WaitOne(800);
                 }
-                // The card clock interpolates between reads, so the poll only has to be fast
-                // enough for play/pause and track changes. 1 s while paused/idle halves the
-                // session enumeration vs the old flat 200 ms; 250 ms stays while audio moves.
-                Thread.Sleep(Current.Has && Current.Playing ? 250 : 600);
+                // The card clock interpolates between reads, so the fallback poll only has to
+                // catch what the events miss (players that never raise them). Events wake us
+                // immediately; otherwise 1 s while audio moves, 2 s when idle.
+                _wake.WaitOne(Current.Has && Current.Playing ? 1000 : 2000);
             }
         }
 
