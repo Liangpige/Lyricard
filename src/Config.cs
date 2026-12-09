@@ -200,6 +200,10 @@ namespace Amc
         public double LyricInactiveOpacity = 0.45;
         public double LyricActiveScale = 1.15;
         public double LyricLineGap = 4;
+        // Lead-offset clamp for songs that sing from 0:00. A lead larger than the first
+        // stamp puts line 0's window entirely before 0 s, so playback opens on line 1.
+        // On = cap the lead at the first stamp; the whole song then runs with that lead.
+        public bool LyricKeepFirstLine;
         // Font weight per text module: 300 light, 400 regular, 500 medium, 600 semibold, 700 bold.
         public int TitleWeight = 600;
         public int ArtistWeight = 400;
@@ -375,6 +379,7 @@ namespace Amc
             LyricInactiveOpacity = 0.45;
             LyricActiveScale = 1.15;
             LyricLineGap = 4;
+            LyricKeepFirstLine = false;
             TitleWeight = 600;
             ArtistWeight = 400;
             LyricWeight = 400;
@@ -775,6 +780,7 @@ namespace Amc
                         case "LyricInactiveOpacity": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) LyricInactiveOpacity = d; break;
                         case "LyricActiveScale": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) LyricActiveScale = d; break;
                         case "LyricLineGap": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) LyricLineGap = d; break;
+                        case "LyricKeepFirstLine": LyricKeepFirstLine = v == "True" || v == "true" || v == "1"; break;
                         case "TitleColor": TitleColor = v; break;
                         case "ArtistColor": ArtistColor = v; break;
                         case "LyricColor": LyricColor = v; break;
@@ -902,6 +908,7 @@ namespace Amc
             l.Add("LyricInactiveOpacity=" + LyricInactiveOpacity.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("LyricActiveScale=" + LyricActiveScale.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("LyricLineGap=" + LyricLineGap.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("LyricKeepFirstLine=" + (LyricKeepFirstLine ? "True" : "False"));
             l.Add("TitleWeight=" + TitleWeight.ToString(CultureInfo.InvariantCulture));
             l.Add("ArtistWeight=" + ArtistWeight.ToString(CultureInfo.InvariantCulture));
             l.Add("LyricWeight=" + LyricWeight.ToString(CultureInfo.InvariantCulture));
@@ -1431,6 +1438,7 @@ namespace Amc
                 sb.AppendLine("LyricInactiveOpacity=" + LyricInactiveOpacity.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("LyricActiveScale=" + LyricActiveScale.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("LyricLineGap=" + LyricLineGap.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("LyricKeepFirstLine=" + (LyricKeepFirstLine ? "True" : "False"));
                 sb.AppendLine("TitleWeight=" + TitleWeight.ToString(CultureInfo.InvariantCulture));
                 sb.AppendLine("ArtistWeight=" + ArtistWeight.ToString(CultureInfo.InvariantCulture));
                 sb.AppendLine("LyricWeight=" + LyricWeight.ToString(CultureInfo.InvariantCulture));
