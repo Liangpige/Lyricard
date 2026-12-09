@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // MainWindow.cs
 //
 /// The control panel (640x480, four pages: home / look / lyrics / about) plus the
@@ -1327,7 +1327,10 @@ namespace Amc
                 mc.Enabled = true;
                 mc.W = _cfg.BarsLength;
                 mc.H = _cfg.BarsMaxHeight;
-                mc.X = 16;
+                // Line the row up with the progress bar instead of a magic 16: with equal widths the
+                // two must share both ends (2026-12-09), and a fresh module only shows up here.
+                ModuleConfig pr0 = m.Find(ModuleKind.Progress);
+                mc.X = pr0 != null && pr0.X >= 0 ? pr0.X : 16;
                 mc.Y = 100;
                 mc.ZIndex = 6;
                 m.Modules.Add(mc);
