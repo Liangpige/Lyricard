@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // CardWindow.cs
 //
 /// The desktop card itself: one always-on-top, click-through-where-empty window that
@@ -820,7 +820,11 @@ namespace Amc
             _barsHost.Children.Clear();
             _barsColorKey = ckey;
             double bw = barW;
-            double gap = (r.W - n * bw) / Math.Max(1, n);                          // spread the rest as gaps
+            // Spread the leftover over the n-1 gaps BETWEEN the bars, not over n slots, so the first
+            // bar starts at the box's left edge and the last one ENDS ON the right edge. With the old
+            // n-slot split the row always fell short by one gap (at 320 DIP that is ~4.7 DIP), so the
+            // spectrum's right end never lined up with a full-width progress bar (2026-12-09).
+            double gap = n > 1 ? (r.W - n * bw) / (n - 1) : 0;
             if (gap < 0.5) gap = 0.5;
             for (int i = 0; i < n; i++)
             {
