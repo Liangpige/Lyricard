@@ -1337,7 +1337,7 @@ namespace Amc
             {
                 Width = CardW,
                 Height = double.NaN,   // grows with the content / cover size
-                CornerRadius = new CornerRadius(18),
+                CornerRadius = new CornerRadius(Math.Max(0, Math.Min(40, _cfg.BgRadius))),
                 Padding = new Thickness(0),   // coordinates are absolute: no inset anywhere
                 Background = new SolidColorBrush(Color.FromArgb(238, 18, 18, 21)),
                 // The hairline is drawn by ApplyBackdrop when BgBorder is on. At scale 0.75
@@ -1659,6 +1659,60 @@ namespace Amc
             ApplyBackdrop();
         }
 
+        /// <summary>
+        /// The panel brush. Three sources (config BgSource):
+        /// <list type="bullet">
+        /// <item>"art" (default) - the cover's average colour blending into the far end, exactly
+        /// the gradient the card has always drawn; BgFollow scales how much of the cover colour
+        /// survives (0 = BgColor only).</item>
+        /// <item>"solid" - BgColor alone.</item>
+        /// <item>"gradient" - BgColor to BgGradColor at BgGradAngle.</item>
+        /// </list>
+        /// BgOpacity replaces the old hard-coded alpha 238, so the defaults reproduce the
+        /// previous brushes byte for byte.
+        /// </summary>
+        Brush BgBrush()
+        {
+            double a = Math.Max(0.0, Math.Min(1.0, _cfg.BgOpacity));
+            byte alpha = (byte)Math.Round(255 * a);
+            Color baseC = HexOr(_cfg.BgColor, Color.FromRgb(18, 18, 21));
+            Color endC = HexOr(_cfg.BgGradColor, Color.FromRgb(12, 12, 15));
+            string src = _cfg.BgSource ?? "art";
+
+            if (src == "solid")
+                return new SolidColorBrush(Color.FromArgb(alpha, baseC.R, baseC.G, baseC.B));
+
+            Color from = baseC, to = endC;
+            if (src != "gradient")
+            {
+                double f = Math.Max(0.0, Math.Min(1.0, _cfg.BgFollow));
+                if (!_hasArtBg || f <= 0.001)
+                    return new SolidColorBrush(Color.FromArgb(alpha, baseC.R, baseC.G, baseC.B));
+                Color art = Color.FromRgb(_artBg.R, _artBg.G, _artBg.B);
+                from = Mix(baseC, art, f);
+                to = Mix(baseC, endC, f);
+            }
+
+            return new LinearGradientBrush(
+                Color.FromArgb(alpha, from.R, from.G, from.B),
+                Color.FromArgb(alpha, to.R, to.G, to.B),
+                _cfg.BgGradAngle);
+        }
+
+        static Color HexOr(string hex, Color fallback)
+        {
+            Color? c = TryHex(hex);
+            return c.HasValue ? Color.FromRgb(c.Value.R, c.Value.G, c.Value.B) : fallback;
+        }
+
+        static Color Mix(Color a, Color b, double t)
+        {
+            return Color.FromRgb(
+                (byte)Math.Round(a.R + (b.R - a.R) * t),
+                (byte)Math.Round(a.G + (b.G - a.G) * t),
+                (byte)Math.Round(a.B + (b.B - a.B) * t));
+        }
+
         void ApplyBackdrop()
         {
             if (_cfg.ClearBg)
@@ -1690,9 +1744,8 @@ namespace Amc
                 _shadowHost.Effect = null;
                 _artEllipse.Effect = null;
                 _artHost.Effect = null;   // the glow is gone: it bled over the neighbouring text
-                _card.Background = _hasArtBg
-                    ? (Brush)new LinearGradientBrush(_artBg, Color.FromArgb(238, 12, 12, 15), 45)
-                    : new SolidColorBrush(Color.FromArgb(238, 18, 18, 21));
+                _card.Background = BgBrush();
+                _card.CornerRadius = new CornerRadius(Math.Max(0, Math.Min(40, _cfg.BgRadius)));
 
                 _title.Effect = null;
                 _lyric.Effect = null;

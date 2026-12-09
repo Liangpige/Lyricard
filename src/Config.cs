@@ -100,6 +100,25 @@ namespace Amc
         /// <summary>Hairline around the panel. Off draws no outline at all, which also stops
         /// the sub-pixel 1 px stroke from crawling while reactors rotate the card.</summary>
         public bool BgBorder = true;
+        /// <summary>Panel alpha (0..1). The default is 238/255 -- the exact alpha every version
+        /// up to v0.5.9 baked into the brushes in code, so untouched configs look identical.</summary>
+        public double BgOpacity = 238.0 / 255.0;
+        /// <summary>Where the panel colour comes from. "art" tints it with the cover's average
+        /// colour (what the card always did), "solid" uses BgColor alone, "gradient" runs
+        /// BgColor -> BgGradColor at BgGradAngle.</summary>
+        public string BgSource = "art";
+        /// <summary>Base panel colour. Empty = the built-in near-black (#121215).</summary>
+        public string BgColor = "";
+        /// <summary>Far end of the gradient. Empty = the built-in #0C0C0F.</summary>
+        public string BgGradColor = "";
+        /// <summary>Gradient direction in degrees (0 = left to right, 90 = top to bottom).</summary>
+        public double BgGradAngle = 45;
+        /// <summary>How much of the cover colour reaches the panel in "art" mode (0..1):
+        /// 0 = BgColor only, 1 = the cover tint the card has always used.</summary>
+        public double BgFollow = 1.0;
+        /// <summary>Panel corner radius in DIP (0..40). 18 is the rounded square the card
+        /// shipped with.</summary>
+        public double BgRadius = 18;
         // Cover treatment: saturation kept (0..1) and the lowest opacity that the
         // darkest pixels of the cover may fall to (0..1). 1.0 / 1.0 = untouched.
         public double ArtSat = 0.2;
@@ -352,6 +371,13 @@ namespace Amc
             ClearBg = true;
             BgMargin = 0;
             BgBorder = true;
+            BgOpacity = 238.0 / 255.0;
+            BgSource = "art";
+            BgColor = "";
+            BgGradColor = "";
+            BgGradAngle = 45;
+            BgFollow = 1.0;
+            BgRadius = 18;
             ArtSpin = true;
             ArtShape = "circle";
             ArtShadow = false;
@@ -730,6 +756,27 @@ namespace Amc
                                 BgMargin = Math.Max(0.0, Math.Min(40.0, d));
                             break;
                         case "BgBorder": if (bool.TryParse(v, out b)) BgBorder = b; break;
+                        case "BgOpacity":
+                            if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d))
+                                BgOpacity = Math.Max(0.0, Math.Min(1.0, d));
+                            break;
+                        case "BgSource":
+                            BgSource = (v == "solid" || v == "gradient") ? v : "art";
+                            break;
+                        case "BgColor": BgColor = v ?? ""; break;
+                        case "BgGradColor": BgGradColor = v ?? ""; break;
+                        case "BgGradAngle":
+                            if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d))
+                                BgGradAngle = Math.Max(0, Math.Min(360, d));
+                            break;
+                        case "BgFollow":
+                            if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d))
+                                BgFollow = Math.Max(0.0, Math.Min(1.0, d));
+                            break;
+                        case "BgRadius":
+                            if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d))
+                                BgRadius = Math.Max(0.0, Math.Min(40.0, d));
+                            break;
                         case "ArtSat": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtSat = d; break;
                         case "BassReact": BassReact = (v == "True" || v == "true" || v == "1"); break;
                         case "MotionEnabled": MotionEnabled = (v == "True" || v == "true" || v == "1"); break;
@@ -879,6 +926,13 @@ namespace Amc
             l.Add("ClearBg=" + ClearBg);
             l.Add("BgMargin=" + BgMargin.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("BgBorder=" + BgBorder);
+            l.Add("BgOpacity=" + BgOpacity.ToString("0.####", CultureInfo.InvariantCulture));
+            l.Add("BgSource=" + BgSource);
+            l.Add("BgColor=" + BgColor);
+            l.Add("BgGradColor=" + BgGradColor);
+            l.Add("BgGradAngle=" + BgGradAngle.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("BgFollow=" + BgFollow.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("BgRadius=" + BgRadius.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("ArtSat=" + ArtSat.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("ArtBlur=" + ArtBlur.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("ArtBlackAlpha=" + ArtBlackAlpha.ToString("0.###", CultureInfo.InvariantCulture));
@@ -1388,6 +1442,13 @@ namespace Amc
                 sb.AppendLine("ClearBg=" + ClearBg);
                 sb.AppendLine("BgMargin=" + BgMargin.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("BgBorder=" + BgBorder);
+                sb.AppendLine("BgOpacity=" + BgOpacity.ToString("0.####", CultureInfo.InvariantCulture));
+                sb.AppendLine("BgSource=" + BgSource);
+                sb.AppendLine("BgColor=" + BgColor);
+                sb.AppendLine("BgGradColor=" + BgGradColor);
+                sb.AppendLine("BgGradAngle=" + BgGradAngle.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("BgFollow=" + BgFollow.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("BgRadius=" + BgRadius.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("ArtSat=" + ArtSat.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("BassReact=" + (BassReact ? "True" : "False"));
                 sb.AppendLine("BassGain=" + BassGain.ToString("0.###", CultureInfo.InvariantCulture));

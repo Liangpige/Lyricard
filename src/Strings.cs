@@ -555,6 +555,19 @@ namespace Amc
             Both("lbl.bgBorder", "背景描边", "Card outline");
             Both("look.bgMargin.hint", "面板向四周多留的空白（DIP），0 = 贴着内容。只改面板大小，不动模板里的模块位置；透明背景时没有面板，这项不生效。",
                  "Empty space the panel keeps on every side (DIP). 0 hugs the content. Only the panel grows; module positions never change, and the setting is inert while the background is transparent.");
+            Both("sec.bg", "面板", "Panel");
+            Both("lbl.bgOpacity", "背景不透明度", "Panel opacity");
+            Both("lbl.bgSource", "背景样式", "Panel style");
+            Both("opt.bgArt", "跟随封面", "From cover");
+            Both("opt.bgSolid", "纯色", "Solid");
+            Both("opt.bgGrad", "渐变", "Gradient");
+            Both("lbl.bgRadius", "圆角大小", "Corner radius");
+            Both("lbl.bgFollow", "跟随程度", "Cover blend");
+            Both("lbl.bgColor", "底色", "Base colour");
+            Both("lbl.bgGradColor", "渐变末端", "Gradient end");
+            Both("lbl.bgGradAngle", "渐变角度", "Gradient angle");
+            Both("look.bg.hint", "跟随封面：用封面主色渐变到底色，跟随程度 0 = 完全用底色；纯色只用底色；渐变从底色到渐变末端。透明背景时面板不存在，这组设置不生效。",
+                 "From cover blends the album colour into the base colour (0 = base colour only). Solid uses the base colour alone. Gradient runs base -> end at the given angle. All of it is inert while the background is transparent.");
             Both("lbl.artBlur", "封面模糊", "Cover blur");
             Both("lbl.spin", "封面旋转", "Spin artwork");
 

@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // LookPages.cs
 //
 // The appearance tab is eleven stops, one page each:
@@ -214,6 +214,35 @@ namespace Amc
             // the other card-wide switches instead of on one of the text stops.
             box.Children.Add(Row(Strings.T("lbl.textShadow"), Toggle(_cfg.TextShadow, delegate(bool v)
             { _cfg.TextShadow = v; _card.ApplyBackdropNow(); _cfg.Save(); })));
+
+            // Panel look: alpha, where the colour comes from, corner radius and how far the cover
+            // tints it. Everything here paints the panel only, so it greys out with 透明背景 on.
+            box.Children.Add(Section(Strings.T("sec.bg")));
+            var bgRows = new List<FrameworkElement>();
+            bgRows.Add(Row(Strings.T("lbl.bgOpacity"), Stepper(_cfg.BgOpacity, 0.20, 1.0, 0.02, "0.00", delegate(double v)
+            { _cfg.BgOpacity = v; _card.ApplyBackdropNow(); _cfg.Save(); })));
+            bgRows.Add(Row(Strings.T("lbl.bgSource"), Segmented(
+                new string[] { Strings.T("opt.bgArt"), Strings.T("opt.bgSolid"), Strings.T("opt.bgGrad") },
+                _cfg.BgSource == "solid" ? 1 : (_cfg.BgSource == "gradient" ? 2 : 0), delegate(int i)
+                {
+                    _cfg.BgSource = i == 1 ? "solid" : (i == 2 ? "gradient" : "art");
+                    _card.ApplyBackdropNow();
+                    _cfg.Save();
+                    RebuildAll();
+                })));
+            bgRows.Add(Row(Strings.T("lbl.bgRadius"), Stepper(_cfg.BgRadius, 0, 40, 2, "0", delegate(double v)
+            { _cfg.BgRadius = v; _card.ApplyBackdropNow(); _cfg.Save(); })));
+            bgRows.Add(Row(Strings.T("lbl.bgFollow"), Stepper(_cfg.BgFollow, 0, 1, 0.05, "0.00", delegate(double v)
+            { _cfg.BgFollow = v; _card.ApplyBackdropNow(); _cfg.Save(); })));
+            bgRows.Add(ColorRow(Strings.T("lbl.bgColor"), _cfg.BgColor, delegate(string v)
+            { _cfg.BgColor = v; _card.ApplyBackdropNow(); _cfg.Save(); }));
+            bgRows.Add(ColorRow(Strings.T("lbl.bgGradColor"), _cfg.BgGradColor, delegate(string v)
+            { _cfg.BgGradColor = v; _card.ApplyBackdropNow(); _cfg.Save(); }));
+            bgRows.Add(Row(Strings.T("lbl.bgGradAngle"), Stepper(_cfg.BgGradAngle, 0, 360, 15, "0", delegate(double v)
+            { _cfg.BgGradAngle = v; _card.ApplyBackdropNow(); _cfg.Save(); })));
+            foreach (FrameworkElement r in bgRows) box.Children.Add(r);
+            box.Children.Add(Hint(Strings.T("look.bg.hint")));
+            if (_cfg.ClearBg) DimRows(bgRows.ToArray(), true);
         }
 
         static readonly int[] WeightSteps = { 300, 400, 500, 600, 700 };
