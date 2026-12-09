@@ -48,6 +48,11 @@ jobs:
         shell: bash
         run: bash build.sh
 
+      # Reflection-based smoke tests over the just-built exe (no test framework).
+      - name: Smoke tests
+        shell: bash
+        run: bash tools/smoke.sh
+
       - name: Check output
         shell: pwsh
         run: |

@@ -186,9 +186,11 @@ Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询
 LYRICARD_INSTALL="/path/to/your/install" bash build.sh   # 编译 + 部署（不设变量只编译）
 bash build.sh dist       # 另外生成 dist/Lyricard-v0.5.9.zip（并复制到桌面、清掉桌面上其它版本的 zip）
 bash build.sh desktop    # 同 dist
+bash tools/smoke.sh      # 编译完跑一遍冒烟测试（解析/多行窗口/更新器换文件/卸载保留歌词）
 ```
 
 - 纯 C# 5、无 XAML、无第三方库、无 NuGet 依赖；`build.sh` 里显式列出源文件，新增文件记得加进去。
+- `tools/smoke.cs` 通过反射加载 `bin/Lyricard.exe`，只用临时目录、不联网、不开窗口；改动这四块逻辑时先跑它。
 - CI（`.github/workflows/build.yml`）在 `windows-latest` 上跑同一份脚本；Git-Bash 会改写 `/r:...` 这类参数，脚本里 `export MSYS2_ARG_CONV_EXCL="*"` 关掉了这个行为。
 
 ## 已知限制

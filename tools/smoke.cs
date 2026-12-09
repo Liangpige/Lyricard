@@ -1,0 +1,285 @@
+// ---------------------------------------------------------------------------
+// smoke.cs — runnable smoke tests for the shipped exe (no NuGet, no test runner).
+//
+// Loads bin\Lyricard.exe by reflection and checks the parts that are pure logic:
+// LRC parsing/filtering, the multi-line window, the updater's swap, and the
+// uninstall's "keep the user's lyrics" helper. Anything that needs a window,
+// a player or the network stays out, so this runs on CI in a couple of seconds.
+//
+//   tools\smoke.exe            (defaults to bin\Lyricard.exe, relative to the repo root)
+//   tools\smoke.exe <exe>      (point it at a deployed copy)
+//
+// Exit code 0 = all pass, 1 = a failure, 2 = the exe is missing.
+// ---------------------------------------------------------------------------
+using System;
+using System.Collections;
+using System.IO;
+using System.Reflection;
+
+static class Smoke
+{
+    static Assembly asm;
+    static int pass, fail;
+
+    static void Main(string[] args)
+    {
+        string exe = args.Length > 0 ? args[0] : Path.Combine("bin", "Lyricard.exe");
+        if (!File.Exists(exe))
+        {
+            Console.WriteLine("missing exe: " + exe);
+            Environment.Exit(2);
+        }
+        // Load the bytes, not the path: the binder chokes on a non-ASCII path (the
+        // workspace lives under E:\DSH工作区), while File.ReadAllBytes does not care.
+        asm = Assembly.Load(File.ReadAllBytes(exe));
+        Console.WriteLine("loaded " + asm.GetName().Name + " from " + exe);
+
+        Run("parse drops untimed lines", ParseDropsUntimed);
+        Run("parse keeps the original of a same-stamp pair", ParseSameStampPair);
+        Run("parse drops a translated block", ParseTranslationBlock);
+        Run("placeholder lyrics become instrumental", PlaceholderIsInstrumental);
+        Run("version parsing", VersionParsing);
+        Run("multi-line window", MultiLineWindow);
+        Run("user data is preserved", UserDataPreserved);
+        Run("updater swap", UpdaterSwap);
+
+        Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
+        Environment.Exit(fail == 0 ? 0 : 1);
+    }
+
+    // ---------- tests ----------
+
+    static void ParseDropsUntimed()
+    {
+        string lrc =
+            "[00:01.00]first line\r\n" +
+            "[00:03.50]second line\r\n" +
+            "[00:06.00]third line\r\n" +
+            "[00:09.00]fourth line\r\n" +
+            "plain text without a stamp\r\n";
+        object doc = Parse(lrc, "unit");
+        int n = (int)Lines(doc).Count;
+        Expect(n == 4, "expected 4 timed lines, got " + n);
+        Expect(Line(doc, 0) == "first line", "first line was '" + Line(doc, 0) + "'");
+        Expect(Line(doc, 3) == "fourth line", "last line was '" + Line(doc, 3) + "'");
+    }
+
+    static void ParseSameStampPair()
+    {
+        string lrc =
+            "[00:01.00]ワタシを見ています\r\n" +
+            "[00:01.00]注视着你\r\n" +
+            "[00:03.00]ワタシが\r\n" +
+            "[00:03.00]着你\r\n";
+        object doc = Parse(lrc, "unit", "テスト", "テスト歌手");
+        int n = (int)Lines(doc).Count;
+        Expect(n == 2, "expected the translation rows to collapse, got " + n);
+        Expect(Line(doc, 0) == "ワタシを見ています", "kept '" + Line(doc, 0) + "' instead of the original");
+    }
+
+    static void ParseTranslationBlock()
+    {
+        string lrc =
+            "[00:01.00]hello\r\n" +
+            "[00:02.00]world\r\n" +
+            "[00:01.00]你好\r\n" +
+            "[00:02.00]世界\r\n";
+        object doc = Parse(lrc, "unit", "hello", "unit artist");
+        int n = (int)Lines(doc).Count;
+        Expect(n == 2, "expected one block, got " + n + " lines");
+        Expect(Line(doc, 0) == "hello" && Line(doc, 1) == "world", "kept the translated block");
+    }
+
+    static void PlaceholderIsInstrumental()
+    {
+        object doc = Parse("[00:01.00]纯音乐，请欣赏\r\n", "unit", "x", "y");
+        Type t = asm.GetType("Amc.LyricsService");
+        MethodInfo sanitize = t.GetMethod("Sanitize", BindingFlags.NonPublic | BindingFlags.Static);
+        Expect(sanitize != null, "Sanitize not found");
+        object clean = sanitize.Invoke(null, new object[] { doc, "x", "y", 100.0 });
+        bool instr = (bool)Field(clean, "Instrumental");
+        Expect(instr, "placeholder-only lyrics were not marked instrumental");
+    }
+
+    static void VersionParsing()
+    {
+        Type t = asm.GetType("Amc.Updater");
+        MethodInfo parse = t.GetMethod("ParseVersion", BindingFlags.Public | BindingFlags.Static);
+        Expect(parse.Invoke(null, new object[] { "v0.5.9" }).ToString() == "0.5.9", "v0.5.9");
+        Expect(parse.Invoke(null, new object[] { "v0.5.9-beta" }).ToString() == "0.5.9", "v0.5.9-beta");
+        Expect(parse.Invoke(null, new object[] { "" }).ToString() == "0.0.0", "empty version");
+    }
+
+    static void MultiLineWindow()
+    {
+        Type t = asm.GetType("Amc.LyricWindow");
+        MethodInfo window = t.GetMethod("Window");
+        string[] atStart = (string[])window.Invoke(null, new object[] { new[] { "a", "b", "c", "d", "e" }, 0, 3, 2 });
+        Expect(atStart.Length == 3, "expected 3 rows, got " + atStart.Length);
+        Expect(atStart[0] == "", "row before the first line should stay blank, got '" + atStart[0] + "'");
+        Expect(atStart[1] == "a", "the first line should sit on the active row, got '" + atStart[1] + "'");
+        Expect(atStart[2] == "b", "the next row should be 'b', got '" + atStart[2] + "'");
+
+        string[] middle = (string[])window.Invoke(null, new object[] { new[] { "a", "b", "c", "d", "e" }, 2, 3, 3 });
+        Expect(middle[2] == "c" && middle[1] == "b" && middle[0] == "a", "active-row 3 should end with 'c'");
+    }
+
+    static void UserDataPreserved()
+    {
+        string root = Temp("smoke-ud");
+        string data = Path.Combine(root, "data");
+        string exeDir = Path.Combine(root, "app");
+        Directory.CreateDirectory(Path.Combine(data, "lrc"));
+        Directory.CreateDirectory(exeDir);
+        File.WriteAllText(Path.Combine(data, "lrc", "mine.lrc"), "[00:01.00]x\r\n");
+
+        Type t = asm.GetType("Amc.UserData");
+        bool has = (bool)t.GetMethod("HasUserFiles").Invoke(null, new object[] { data });
+        Expect(has, "HasUserFiles said no");
+
+        string backup = (string)t.GetMethod("Preserve").Invoke(null, new object[] { data, exeDir });
+        Expect(!string.IsNullOrEmpty(backup), "Preserve returned nothing");
+        Expect(backup != null && backup.Contains("Lyricard-Backup-"), "backup path was '" + backup + "'");
+        Expect(backup != null && File.Exists(Path.Combine(backup, "lrc", "mine.lrc")), "lyrics missing from the backup");
+        Expect(!Directory.Exists(Path.Combine(data, "lrc")), "the source lrc folder was not moved");
+        TryDelete(root);
+    }
+
+    static void UpdaterSwap()
+    {
+        string root = Temp("smoke-swap");
+        string self = Path.Combine(root, "Lyricard.exe");
+        string fresh = Path.Combine(root, "download.exe");
+        Write(self, 200000, 10);
+        Write(fresh, 240000, 90);
+        string want = Sha(fresh);
+
+        Type t = asm.GetType("Amc.Updater");
+        MethodInfo swap = t.GetMethod("SwapExe", BindingFlags.Public | BindingFlags.Static);
+        Expect(swap != null, "SwapExe not found");
+
+        object[] args = new object[] { self, fresh, null };
+        bool ok = (bool)swap.Invoke(null, args);
+        Expect(ok, "swap failed: " + args[2]);
+        Expect(Sha(self) == want, "the new exe did not land");
+        Expect(File.Exists(self + ".old"), "the previous build was not kept");
+        Expect(!File.Exists(self + ".new"), "a staging file was left behind");
+
+        // A truncated download must be refused without touching the installed exe.
+        string small = Path.Combine(root, "small.exe");
+        Write(small, 4096, 40);
+        string before = Sha(self);
+        object[] bad = new object[] { self, small, null };
+        bool refused = !(bool)swap.Invoke(null, bad);
+        Expect(refused, "a truncated exe was accepted");
+        Expect(Sha(self) == before, "the installed exe changed after a refused swap");
+        TryDelete(root);
+    }
+
+    // ---------- helpers ----------
+
+    static void Run(string name, Action test)
+    {
+        try
+        {
+            test();
+            pass++;
+            Console.WriteLine("PASS " + name);
+        }
+        catch (Exception ex)
+        {
+            fail++;
+            Exception inner = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
+            Console.WriteLine("FAIL " + name + " -> " + inner.Message);
+        }
+    }
+
+    static object Parse(string lrc, string source)
+    {
+        Type t = asm.GetType("Amc.LyricsService");
+        return t.GetMethod("Parse", new[] { typeof(string), typeof(string) }).Invoke(null, new object[] { lrc, source });
+    }
+
+    static object Parse(string lrc, string source, string title, string artist)
+    {
+        Type t = asm.GetType("Amc.LyricsService");
+        return t.GetMethod("Parse", new[] { typeof(string), typeof(string), typeof(string), typeof(string) })
+                .Invoke(null, new object[] { lrc, source, title, artist });
+    }
+
+    static IList Lines(object doc)
+    {
+        return (IList)Field(doc, "Lines");
+    }
+
+    static string Line(object doc, int i)
+    {
+        object line = Lines(doc)[i];
+        return (string)Field(line, "Text");
+    }
+
+    static object Field(object o, string name)
+    {
+        FieldInfo f = o.GetType().GetField(name, BindingFlags.Public | BindingFlags.Instance);
+        if (f == null) throw new Exception("no field " + name + " on " + o.GetType().Name);
+        return f.GetValue(o);
+    }
+
+    static void Expect(bool cond, string message)
+    {
+        if (!cond) throw new Exception(message);
+    }
+
+    static string _tempRoot;
+
+    /// <summary>
+    /// A writable scratch folder. %TEMP% is the natural choice, but the harness also runs from
+    /// inside the workspace, whose processes get a low-integrity token and cannot create files
+    /// in %TEMP% (access denied) - so fall back to bin\smoke-tmp next to the build output.
+    /// </summary>
+    static string TempRoot()
+    {
+        if (_tempRoot != null) return _tempRoot;
+        string env = Environment.GetEnvironmentVariable("LYRICARD_SMOKE_TMP");
+        string[] candidates =
+        {
+            string.IsNullOrEmpty(env) ? null : env,
+            Path.Combine(Path.GetTempPath(), "lyricard-smoke"),
+            Path.Combine(Directory.GetCurrentDirectory(), "bin", "smoke-tmp"),
+            Path.Combine(Path.GetDirectoryName(Path.GetFullPath("bin")), "smoke-tmp")
+        };
+        foreach (string c in candidates)
+        {
+            if (string.IsNullOrEmpty(c)) continue;
+            try { Directory.CreateDirectory(c); _tempRoot = c; return c; }
+            catch { }
+        }
+        throw new Exception("no writable scratch folder for the smoke tests");
+    }
+
+    static string Temp(string tag)
+    {
+        string dir = Path.Combine(TempRoot(), tag + "-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+
+    static void Write(string path, int size, byte seed)
+    {
+        byte[] b = new byte[size];
+        for (int i = 0; i < size; i++) b[i] = (byte)(seed + (i % 7));
+        File.WriteAllBytes(path, b);
+    }
+
+    static string Sha(string path)
+    {
+        using (var sha = System.Security.Cryptography.SHA256.Create())
+        using (var fs = File.OpenRead(path))
+            return BitConverter.ToString(sha.ComputeHash(fs)).Replace("-", "");
+    }
+
+    static void TryDelete(string dir)
+    {
+        try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
+    }
+}
