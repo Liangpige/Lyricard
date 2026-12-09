@@ -91,6 +91,9 @@ namespace Amc
         // schedule instead of watching data\ grow forever.
         public bool AutoCleanCache = true;
         public int CacheCleanDays = 30;
+        /// <summary>Size cap for the lyric cache in MB; 0 disables the cap. Only the network cache
+        /// (<c>data\lyrics</c>) is trimmed, never the user's own <c>data\lrc</c>.</summary>
+        public int CacheMaxMb = 50;
         public string LastCacheClean = "";
         public bool ListenAll = false;
         public bool ClearBg = true;
@@ -771,6 +774,12 @@ namespace Amc
                         case "SkippedVersion": SkippedVersion = v; break;
                         case "AutoCleanCache": if (bool.TryParse(v, out b)) AutoCleanCache = b; break;
                         case "CacheCleanDays": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) CacheCleanDays = n; break;
+                        case "CacheMaxMb":
+                            // 0 = no cap; anything else is clamped to a sane 10..500 MB so a typo
+                            // cannot wipe the cache on every start.
+                            if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n))
+                                CacheMaxMb = n <= 0 ? 0 : Math.Max(10, Math.Min(500, n));
+                            break;
                         case "LastCacheClean": LastCacheClean = v; break;
                         case "ListenAll": if (bool.TryParse(v, out b)) ListenAll = b; break;
                         case "BoundPlayers":
@@ -1555,6 +1564,7 @@ namespace Amc
                 sb.AppendLine("SkippedVersion=" + SkippedVersion);
                 sb.AppendLine("AutoCleanCache=" + AutoCleanCache);
                 sb.AppendLine("CacheCleanDays=" + CacheCleanDays);
+                sb.AppendLine("CacheMaxMb=" + CacheMaxMb);
                 sb.AppendLine("LastCacheClean=" + LastCacheClean);
                 sb.AppendLine("ListenAll=" + ListenAll);
                 sb.AppendLine("ClearBg=" + ClearBg);

@@ -278,7 +278,7 @@ namespace Amc
             Both("page.settings.fullscreen.hint", "前台窗口铺满卡片所在的那块屏幕时，卡片自动收起，退出全屏后自己回来。其它屏幕上的全屏不影响。", "When a fullscreen window covers the monitor the card sits on, the card steps aside and comes back when you leave fullscreen. Fullscreen on another monitor does not count.");
             Both("page.settings.pausehide", "暂停播放时隐藏", "Hide when paused");
             Both("lbl.hidePaused", "暂停播放时隐藏卡片", "Hide the card while playback is paused");
-            Both("page.settings.pausehide.hint", "播放器暂停时卡片自动收起，继续播放立刻回来。没有播放会话时仍按原来的空闲规则显示。", "The card steps aside while the player is paused and returns as soon as playback resumes. With no session at all, the normal idle rules still apply.");
+            Both("page.settings.pausehide.hint", "默认开启。播放器暂停时卡片自动收起，继续播放立刻回来。没有播放会话时仍按原来的空闲规则显示。", "On by default. The card steps aside while the player is paused and returns as soon as playback resumes. With no session at all, the normal idle rules still apply.");
             Both("page.settings.wheel", "卡片滚轮", "Mouse wheel on the card");
             Both("wheel.scale", "缩放卡片", "Scale the card");
             Both("wheel.volume", "系统音量", "System volume");
@@ -361,7 +361,10 @@ namespace Amc
             Both("page.lyr.fps.hint", "卡片刷新上限。60 更顺滑，代价是分层窗口每帧要推一张整图，CPU 与 GPU 占用更高；30 更省电，长句滚动会有轻微台阶。显示器刷新率低于所选项时，实际帧率会跟着显示器走。改完立即生效，不需要重启。", "Upper bound on the card's own refresh. 60 keeps a long line's pan smooth, at the cost of pushing a full bitmap through the layered window every frame; 30 is lighter on the machine and the pan steps slightly. When the monitor runs below the chosen value the card follows the monitor. Takes effect immediately, no restart.");
             Both("page.lyr.cache", "缓存", "Cache");
             Both("page.lyr.cacheval", "首歌词，占用", "tracks, on disk");
+            Both("page.lyr.cap", "缓存上限（MB）", "Cache limit (MB)");
+            Both("page.lyr.cap.hint", "网络抓来的歌词缓存超过这个大小，就从最旧的开始删；data\\lrc 里你自己放的歌词永远不动。", "When the downloaded lyric cache grows past this size the oldest entries are dropped first. The files you put in data\\lrc are never touched.");
             Both("page.lyr.export", "导出歌词…", "Export lyrics…");
+            Both("page.lyr.export.hint", "导出的文件只适合自己备份；整首歌词对外发布涉及版权。", "The exported file is meant for your own backup; publishing whole lyrics has copyright implications.");
             Both("page.lyr.clearcache", "清除歌词缓存", "Clear lyric cache");
             Both("page.lyr.opendir", "打开数据目录", "Open data folder");
             Both("page.lyr.confirm", "确定要清掉全部歌词缓存吗？下次播放会重新联网取词。", "Clear the whole lyric cache? They will be fetched again on next play.");
@@ -376,6 +379,8 @@ namespace Amc
                 "发现了 BUG？或者有什么建议？欢迎到 GitHub 的 issue 区反馈，附上复现步骤和 data\\amc.log 会更快定位。",
                 "Found a bug, or have an idea? Open an issue on GitHub; steps to reproduce and data\\amc.log help a lot.");
             Both("about.github", "前往 GitHub", "Open GitHub");
+            Both("about.diag", "导出诊断日志…", "Export diagnostics…");
+            Both("about.diag.done", "已保存到：\n{0}\n\n日志已脱敏（不含本机路径），可以直接贴进 issue。", "Saved to:\n{0}\n\nThe log is already redacted (no machine paths), so it can be pasted into an issue as is.");
             Both("sec.uninstall", "卸载", "Uninstall");
             Both("page.about.uninstall", "卸载会结束程序、删除 data\\（配置、预设与歌词缓存）以及 exe 本身。你自己放在 data\\lrc 与 data\\lrc-export 的歌词会先移到 Lyricard-Backup-… 文件夹，不会被删。", "Uninstalling stops the app, deletes data\\ (settings, presets and the lyric cache) and removes the exe itself. Your own lyrics in data\\lrc and data\\lrc-export are moved to a Lyricard-Backup-… folder first, not deleted.");
             Both("about.uninstall", "卸载 Lyricard…", "Uninstall Lyricard…");

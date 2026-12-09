@@ -403,9 +403,16 @@ namespace Amc
                 // that was rebooted still gets it) and an hourly re-check for machines left on for
                 // days. Both are no-ops unless the user turned the option on.
                 try { LyricsService.AutoCleanIfDue(cfg); } catch (Exception ex) { LyricsService.Log("cache autoclean failed: " + ex.Message); }
+                // Size cap: independent of the schedule, so a cache that balloons in a week is
+                // trimmed on the next start even when the user never set an interval.
+                try { LyricsService.EnforceCacheCap(cfg); } catch (Exception ex) { LyricsService.Log("cache cap failed: " + ex.Message); }
                 var cleanTimer = new System.Windows.Threading.DispatcherTimer();
                 cleanTimer.Interval = TimeSpan.FromHours(1);
-                cleanTimer.Tick += delegate { try { LyricsService.AutoCleanIfDue(cfg); } catch { } };
+                cleanTimer.Tick += delegate
+                {
+                    try { LyricsService.AutoCleanIfDue(cfg); } catch { }
+                    try { LyricsService.EnforceCacheCap(cfg); } catch { }
+                };
                 cleanTimer.Start();
 
                 app.Run();

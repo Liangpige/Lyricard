@@ -44,6 +44,7 @@ static class Smoke
         Run("updater swap", UpdaterSwap);
         Run("log redacts user paths", LogRedact);
         Run("log rotates at 5 MB", LogRotation);
+        Run("cache cap prunes the oldest files", CacheCap);
 
         Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
         Environment.Exit(fail == 0 ? 0 : 1);
@@ -283,8 +284,50 @@ static class Smoke
         return f.GetValue(o);
     }
 
-    static void Expect(bool cond, string message)
+    static void CacheCap()
     {
+        Type svc = asm.GetType("Amc.LyricsService");
+        Type cfg = asm.GetType("Amc.Config");
+        FieldInfo dirField = cfg.GetField("_dir", BindingFlags.NonPublic | BindingFlags.Static);
+        Expect(dirField != null, "Config._dir is missing");
+        object oldDir = dirField.GetValue(null);
+        string dir = Temp("cachecap");
+        try
+        {
+            dirField.SetValue(null, dir);
+            string cache = Path.Combine(dir, "lyrics");
+            string mine = Path.Combine(dir, "lrc");
+            Directory.CreateDirectory(cache);
+            Directory.CreateDirectory(mine);
+
+            DateTime now = DateTime.UtcNow;
+            string a = Path.Combine(cache, "old.lrc");
+            string b = Path.Combine(cache, "mid.lrc");
+            string c = Path.Combine(cache, "new.lrc");
+            Write(a, 600 * 1024, 1); File.SetLastWriteTimeUtc(a, now.AddDays(-3));
+            Write(b, 600 * 1024, 2); File.SetLastWriteTimeUtc(b, now.AddDays(-2));
+            Write(c, 600 * 1024, 3); File.SetLastWriteTimeUtc(c, now.AddDays(-1));
+            string keep = Path.Combine(mine, "mine.lrc");
+            File.WriteAllText(keep, "[00:01.00]keep me");
+
+            object conf = Activator.CreateInstance(cfg);
+            cfg.GetField("CacheMaxMb").SetValue(conf, 1);
+            Expect((long)svc.GetMethod("CacheBytes").Invoke(null, null) == 1800L * 1024L,
+                "cache size probe is wrong");
+
+            int removed = (int)svc.GetMethod("EnforceCacheCap").Invoke(null, new object[] { conf });
+            Expect(removed == 2, "removed " + removed + " files, expected 2");
+            Expect(!File.Exists(a) && !File.Exists(b), "the oldest cache files survived");
+            Expect(File.Exists(c), "the newest cache file was deleted");
+            Expect(File.Exists(keep), "data\\lrc was touched by the cache cap");
+        }
+        finally
+        {
+            dirField.SetValue(null, oldDir);
+        }
+    }
+
+    static void Expect(bool cond, string message)    {
         if (!cond) throw new Exception(message);
     }
 

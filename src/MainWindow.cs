@@ -1770,6 +1770,17 @@ namespace Amc
             box.Children.Add(Section(Strings.T("page.lyr.cache")));
             var stats = Body(count + " " + Strings.T("page.lyr.cacheval") + " " + (bytes / 1024.0).ToString("0") + " KB", 12);
             box.Children.Add(stats);
+            // Size cap for the network cache. Deliberately a row of its own: the scheduled cleanup
+            // above is about age, this one is about disk space, and they answer different questions.
+            box.Children.Add(Row(Strings.T("page.lyr.cap"),
+                Stepper(_cfg.CacheMaxMb, 10, 200, 10, "0", delegate(double v)
+                {
+                    _cfg.CacheMaxMb = (int)Math.Round(v);
+                    _cfg.Save();
+                    // Lowering the cap should take effect now, not on the next start.
+                    try { LyricsService.EnforceCacheCap(_cfg); } catch { }
+                })));
+            box.Children.Add(Hint(Strings.T("page.lyr.cap.hint")));
 
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
             buttons.Children.Add(Pill(Strings.T("page.lyr.export"), delegate
@@ -1789,6 +1800,7 @@ namespace Amc
                 try { _card.OpenCandidates(); } catch { }
             }, false));
             box.Children.Add(buttons);
+            box.Children.Add(Hint(Strings.T("page.lyr.export.hint")));
 
             box.Children.Add(Section(Strings.T("page.lyr.autoclean")));
             box.Children.Add(Row(Strings.T("page.lyr.autoclean.on"), Toggle(_cfg.AutoCleanCache, delegate(bool on)
@@ -2035,6 +2047,18 @@ namespace Amc
             box.Children.Add(Body(Strings.T("page.about.feedback"), 11.5));
             var fbRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 4) };
             fbRow.Children.Add(Pill(Strings.T("about.github"), delegate { OpenProjectIssues(); }, true));
+            // Second half of the same story: paste a redacted log into the issue instead of asking
+            // the reporter to find data\amc.log themselves.
+            fbRow.Children.Add(Pill(Strings.T("about.diag"), delegate
+            {
+                try
+                {
+                    string p = DiagDump.Export(_cfg);
+                    MessageBox.Show(this, Strings.F("about.diag.done", p), "Lyricard",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex) { LyricsService.Log("diag dump failed: " + ex.Message); }
+            }, false));
             box.Children.Add(fbRow);
 
             return box;

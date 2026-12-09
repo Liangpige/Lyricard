@@ -385,6 +385,56 @@ namespace Amc
             return true;
         }
 
+        /// <summary>Total bytes currently held by the network lyric cache (answers and .miss markers).</summary>
+        public static long CacheBytes()
+        {
+            long total = 0;
+            try
+            {
+                string dir = CacheDir;
+                if (!Directory.Exists(dir)) return 0;
+                foreach (string f in Directory.GetFiles(dir))
+                {
+                    try { total += new FileInfo(f).Length; } catch { }
+                }
+            }
+            catch { }
+            return total;
+        }
+
+        /// <summary>
+        /// Keeps <c>data\lyrics</c> under <see cref="Config.CacheMaxMb"/> by deleting the oldest
+        /// files first. Runs at startup and on the hourly sweep. The user's own <c>data\lrc</c> is a
+        /// different folder and is never touched here. Returns the number of files removed.
+        /// </summary>
+        public static int EnforceCacheCap(Config cfg)
+        {
+            if (cfg == null || cfg.CacheMaxMb <= 0) return 0;
+            long cap = (long)cfg.CacheMaxMb * 1024L * 1024L;
+            try
+            {
+                string dir = CacheDir;
+                if (!Directory.Exists(dir)) return 0;
+                var files = new List<FileInfo>();
+                long total = 0;
+                foreach (string f in Directory.GetFiles(dir))
+                {
+                    try { FileInfo fi = new FileInfo(f); total += fi.Length; files.Add(fi); } catch { }
+                }
+                if (total <= cap) return 0;
+                files.Sort(delegate(FileInfo a, FileInfo b) { return a.LastWriteTimeUtc.CompareTo(b.LastWriteTimeUtc); });
+                int removed = 0;
+                foreach (FileInfo fi in files)
+                {
+                    if (total <= cap) break;
+                    try { long len = fi.Length; fi.Delete(); total -= len; removed++; } catch { }
+                }
+                if (removed > 0) Log("cache cap " + cfg.CacheMaxMb + "MB: removed " + removed + " files");
+                return removed;
+            }
+            catch (Exception ex) { Log("cache cap failed: " + ex.Message); return 0; }
+        }
+
         /// <summary>
         /// Delete every "no lyrics" marker in the cache and report how many went away.
         /// Markers written by older builds cannot be told apart from real answers, and one
