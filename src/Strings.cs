@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // Strings.cs
 //
 /// Every user-visible string, in Chinese and English, behind one lookup. Language is
@@ -567,8 +567,8 @@ namespace Amc
             Both("lbl.bgColor", "底色", "Base colour");
             Both("lbl.bgGradColor", "渐变末端", "Gradient end");
             Both("lbl.bgGradAngle", "渐变角度", "Gradient angle");
-            Both("look.bg.hint", "跟随封面：用封面主色渐变到底色，跟随程度 0 = 完全用底色；纯色只用底色；渐变从底色到渐变末端。透明背景时面板不存在，这组设置不生效。",
-                 "From cover blends the album colour into the base colour (0 = base colour only). Solid uses the base colour alone. Gradient runs base -> end at the given angle. All of it is inert while the background is transparent.");
+             Both("look.bg.hint", "跟随封面：用封面主色渐变到底色，跟随程度 0 = 完全用底色；纯色只用底色；渐变从底色到渐变末端。上面的透明背景是这张卡的总开关：打开时面板不存在，下面的项会收起；关掉就回来。",
+                 "From cover blends the album colour into the base colour (0 = base colour only). Solid uses the base colour alone. Gradient runs base -> end at the given angle. The transparent-background switch above is this card's master switch: turn it on and the panel is gone, so everything below collapses; turn it off to bring it back.");
             Both("lbl.artBlur", "封面模糊", "Cover blur");
             Both("lbl.spin", "封面旋转", "Spin artwork");
 
