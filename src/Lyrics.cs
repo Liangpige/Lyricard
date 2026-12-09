@@ -259,10 +259,10 @@ namespace Amc
         }
 
         static readonly Regex TimeRx = new Regex(@"\[(\d{1,3}):(\d{1,2})(?:[\\.:](\d{1,3}))?\]", RegexOptions.Compiled);
-        static readonly Regex MetaRx = new Regex("^[\\w\\s\\.\\-]{0,20}?(作词|作詞|作曲|编曲|編曲|制作人|制作|混音|母带|录音|监制|出品|词|詞|曲|演唱|原唱|和声|吉他|贝斯|鼓|键盘|弦乐|OP|SP|Lyrics?|Lyricist|Song|Composed|Composer|Arranged|Produced|Producer|Written|Mixed|Mastered|Performed|Vocals|Guitar|Bass|Drums|Piano|Strings)\\s*[:：]", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        static readonly Regex MetaRx = new Regex("^[\\w\\s\\.\\-]{0,20}?(作词|作詞|作曲|编曲|編曲|制作人|制作|混音|母带|录音|监制|出品|企划|企劃|策划|策劃|统筹|統籌|推广|推廣|视觉|視覺|设计|設計|音频编辑|音頻編輯|合唱编写|合唱編寫|童声|童聲|人声|人聲|配唱|发行|發行|导演|導演|词|詞|曲|演唱|原唱|和声|吉他|贝斯|鼓|键盘|弦乐|OP|SP|Lyrics?|Lyricist|Song|Composed|Composer|Arranged|Produced|Producer|Written|Mixed|Mastered|Performed|Vocals|Guitar|Bass|Drums|Piano|Strings)\\s*[:：]", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         // trailing credit blocks that show up as the last "line" of an LRC file
         static readonly Regex CreditRx = new Regex("(recorded (at|by)|engineered|published by|under license|courtesy of|released on|label\\s*[:：]|℗|©)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        static readonly Regex CreditWordRx = new Regex("(作词|作詞|作曲|编曲|編曲|制作|混音|母带|录音|监制|出品|演唱|和声|吉他|贝斯|弦乐|鼓|键盘|词|詞|曲|Album|Label|Copyright|Vocals|Guitar|Bass|Drums|Timpani|Gong|Piano|Strings|Percussion|Engineer|Producer|Composed|Arranged|Written|Performed|Mixed|Mastered|Lyrics)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        static readonly Regex CreditWordRx = new Regex("(作词|作詞|作曲|编曲|編曲|制作|混音|母带|录音|监制|出品|企划|企劃|策划|策劃|统筹|統籌|推广|推廣|视觉|視覺|设计|設計|音频编辑|音頻編輯|合唱编写|合唱編寫|童声|童聲|人声|人聲|配唱|发行|發行|导演|導演|演唱|和声|吉他|贝斯|弦乐|鼓|键盘|词|詞|曲|Album|Label|Copyright|Vocals|Guitar|Bass|Drums|Timpani|Gong|Piano|Strings|Percussion|Engineer|Producer|Composed|Arranged|Written|Performed|Mixed|Mastered|Lyrics)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         // "Operatic Vocals : Freddie Mercury" style credit lines
         static bool IsCredit(string body)
         {
@@ -1556,7 +1556,10 @@ namespace Amc
             // with a different artist's lyrics.
             if (fallback != null)
             {
-                var fb = FetchLyric(fallback);
+                // Last-resort path: skip TTML here. The LRC alone is enough for a cover or a
+                // niche upload, and waiting for a second request is exactly the latency that
+                // makes a song's first line miss its window.
+                var fb = FetchLyric(fallback, true);
                 if (fb != null)
                 {
                     fb = Sanitize(fb, title, artist, duration);
@@ -1803,7 +1806,7 @@ namespace Amc
 
         // ---------------- providers: lyric body ----------------
 
-        static LyricDoc FetchLyric(Cand c)
+        static LyricDoc FetchLyric(Cand c, bool quick = false)
         {
             try
             {
@@ -1812,10 +1815,24 @@ namespace Amc
                     // TTML is a candidate, not a shortcut: fetch it alongside the LRC and let
                     // DocScore decide, so a three-line stub in the database cannot displace a
                     // complete LRC just because it is "newer".
-                    LyricDoc tt = TtmlSource.Fetch(c.Id, "netease");
+                    // Two requests (TTML + LRC) used to run back to back; on a cold first
+                    // line that cost a second we did not have. Start TTML on its own thread
+                    // and join it before the comparison.
+                    LyricDoc tt = null;
+                    System.Threading.Thread ttThread = null;
+                    if (!quick)
+                    {
+                        ttThread = new System.Threading.Thread(delegate ()
+                        {
+                            try { tt = TtmlSource.Fetch(c.Id, "netease"); } catch { }
+                        });
+                        ttThread.IsBackground = true;
+                        ttThread.Start();
+                    }
 
                     string url = "https://music.163.com/api/song/lyric?id=" + c.Id + "&lv=1&tv=-1";
                     string body = Get(url, null);
+                    if (ttThread != null) ttThread.Join(2500);
                     if (string.IsNullOrEmpty(body)) return tt;
                     var lj = J.Parse(body);
                     if (body.IndexOf("\"pureMusic\":true", StringComparison.Ordinal) >= 0)
@@ -1861,10 +1878,21 @@ namespace Amc
                     // Same database, different folder: it is keyed by the QQ songmid we already
                     // hold, so the QQ copy of TTML costs one request and no lookup. It competes
                     // with the LRC below on DocScore, it does not replace it.
-                    LyricDoc tt = TtmlSource.Fetch(c.Id, "qq");
+                    LyricDoc tt = null;
+                    System.Threading.Thread ttThread = null;
+                    if (!quick)
+                    {
+                        ttThread = new System.Threading.Thread(delegate ()
+                        {
+                            try { tt = TtmlSource.Fetch(c.Id, "qq"); } catch { }
+                        });
+                        ttThread.IsBackground = true;
+                        ttThread.Start();
+                    }
 
                     string url = "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=" + Uri.EscapeDataString(c.Id) + "&format=json&nobase64=1";
                     string body = Get(url, "https://y.qq.com/");
+                    if (ttThread != null) ttThread.Join(2500);
                     if (string.IsNullOrEmpty(body)) return tt;
                     int b = body.IndexOf('{');
                     if (b < 0) return null;

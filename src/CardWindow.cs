@@ -171,6 +171,10 @@ namespace Amc
         // the live take or the karaoke. Remember it, and redo the lookup once the rest arrives.
         string _docArtistUsed = "";
         double _docDurUsed = -1;
+        // The track key the current document was built for. A lyric arrives a few seconds
+        // after the title changes; until it does, the old document must not paint its last
+        // line under the new song's title (that is the "previous song's words" flash).
+        string _docTrackKey = "";
         string _titleKey = "";
         string _pendingKey = "";
 
@@ -3657,6 +3661,7 @@ namespace Amc
                             + " lines=" + (doc == null ? 0 : doc.Lines.Count)
                             + " score=" + (doc == null ? 0 : doc.Score).ToString("0.###", CultureInfo.InvariantCulture));
                         _docKey = key;
+                        _docTrackKey = _seenKey;
                         _lineIdx = -1;
                         if (doc == null || doc.Lines.Count == 0)
                         {
@@ -3929,6 +3934,23 @@ namespace Amc
         void UpdateLyric()
         {
             if (_doc == null || _doc.Lines.Count == 0) return;
+            // The title changed but the new lyric is still on its way: the document in hand
+            // describes the song we just left, and painting its line under the new title is
+            // the "previous song's words show for a second" report. Keep the document (a
+            // player that bounces back to the same track then needs no second lookup) and
+            // show the waiting note until the new one lands.
+            if (_docTrackKey.Length > 0 && _docTrackKey != _seenKey)
+            {
+                if (_lineShownIdx != -1 || _lineText != TxtWait)
+                {
+                    _lineShownIdx = -1;
+                    _lineIdx = -1;
+                    _lineText = TxtWait;
+                    ShowWaiting(TxtWait);
+                    Animate(_lyric, 1.0, 150);
+                }
+                return;
+            }
             // Lead offset: larger = subtitles arrive earlier. A song that starts singing at
             // 0:00 has its first stamp *below* the lead, so line 0's window falls entirely
             // before 0 s and playback opens on line 1 -- the "first line skipped" report.
