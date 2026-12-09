@@ -554,7 +554,7 @@ namespace Amc
             Both("lbl.bgMargin", "背景边缘余量", "Background margin");
             Both("lbl.bgBorder", "背景描边", "Card outline");
             Both("lbl.bgBorderWidth", "描边粗细", "Outline width");
-            Both("look.bgMargin.hint", "面板向四周多留的空白（DIP），0 = 贴着内容。只改面板大小，不动模板里的模块位置；透明背景时没有面板，这项不生效。",
+            Both("look.bgMargin.hint", "面板向四周多留的空白（DIP），0 = 贴着内容。只改面板大小，不动模板里的模块位置；透明背景打开时随整组收起。",
                  "Empty space the panel keeps on every side (DIP). 0 hugs the content. Only the panel grows; module positions never change, and the setting is inert while the background is transparent.");
             Both("sec.bg", "面板", "Panel");
             Both("lbl.bgOpacity", "背景不透明度", "Panel opacity");

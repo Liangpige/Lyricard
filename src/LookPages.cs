@@ -199,18 +199,10 @@ namespace Amc
             { _cfg.Scale = v; _card.ApplyCurrentScale(); _cfg.Save(); })));
             box.Children.Add(Row(Strings.T("lbl.opacity"), Stepper(_cfg.Opacity, 0.25, 1.0, 0.02, "0.00", delegate(double v)
             { _cfg.Opacity = v; _card.ApplyCurrentOpacity(); _cfg.Save(); })));
-            // 背景边缘余量 resizes the panel instead of the content, so it stays with the card
-            // wide settings; it greys out (and stops hit-testing) while 透明背景 is on. Lost
-            // pointer on the row never touches the stored value.
-            FrameworkElement marginRow = Row(Strings.T("lbl.bgMargin"), Stepper(_cfg.BgMargin, 0, 40, 2, "0", delegate(double v)
-            { _card.SetBgMargin(v); _cfg.Save(); }));
-            box.Children.Add(marginRow);
             // Text shadow is a whole-card treatment (light wallpapers need it), so it sits with
-            // the other card-wide switches instead of on one of the text stops.
+            // the other card-wide settings instead of on one of the text stops.
             box.Children.Add(Row(Strings.T("lbl.textShadow"), Toggle(_cfg.TextShadow, delegate(bool v)
             { _cfg.TextShadow = v; _card.ApplyBackdropNow(); _cfg.Save(); })));
-            box.Children.Add(Hint(Strings.T("look.bgMargin.hint")));
-            DimRows(new FrameworkElement[] { marginRow }, _cfg.ClearBg);
 
             // ---- 面板: master switch first, the rest of the card paints the panel ----
             box.Children.Add(Section(Strings.T("sec.bg")));
@@ -222,7 +214,6 @@ namespace Amc
                 _cfg.ClearBg = v;
                 _card.SetClearBg(v);
                 _cfg.Save();
-                DimRows(new FrameworkElement[] { marginRow }, v);
                 List<FrameworkElement> units = new List<FrameworkElement>();
                 for (int i = 0; i < panelRows.Count; i++) units.Add(UnitOf(panelRows[i], panelToggle));
                 if (v)
@@ -247,6 +238,14 @@ namespace Amc
                 }
             }));
             box.Children.Add(panelToggle);
+
+            // 背景边缘余量 resizes the panel instead of the content, so it belongs to this card
+            // and collapses with it while the background is transparent.
+            FrameworkElement marginRow = Row(Strings.T("lbl.bgMargin"), Stepper(_cfg.BgMargin, 0, 40, 2, "0", delegate(double v)
+            { _card.SetBgMargin(v); _cfg.Save(); }));
+            box.Children.Add(marginRow); panelRows.Add(marginRow);
+            FrameworkElement marginHint = Hint(Strings.T("look.bgMargin.hint"));
+            box.Children.Add(marginHint); panelRows.Add(marginHint);
 
             // Optional hairline: at scale 0.75 the 1 px stroke is sub-pixel and its coverage
             // crawls while the card rotates, so the outline is a per-user choice. The width
