@@ -497,12 +497,15 @@ namespace Amc
             bool snapshotReady = artistOut.Length > 0 || waitedMs > 1200;
 
             // If the document we already have was built from half a snapshot, ask again now that
-            // the rest is here -- same key, forced refetch.
+            // the rest is here -- but only when the missing field can change *who* wins. A missing
+            // duration is not worth a second lookup: it routinely arrives ~0.4 s after the title
+            // (players publish it late), and the refetch could land on a different edit of the
+            // same song (kugou's 104-line "Without Me" vs netease's 115-line one), which re-times
+            // the lyrics in the middle of playback -- the "lyrics were right, then jumped" report.
             if (_doc != null && _docKey.Length > 0 && settled)
             {
                 bool betterArtist = _docArtistUsed.Length == 0 && artistOut.Length > 0;
-                bool betterDur = _docDurUsed <= 0 && durNow > 0;
-                if (betterArtist || betterDur)
+                if (betterArtist)
                 {
                     LyricsService.Log("refetch with fuller snapshot artist=" + artistOut + " dur=" + ((int)durNow));
                     _docKey = "";
@@ -513,7 +516,6 @@ namespace Amc
             {
                 LyricsService.Log("fetch start t=" + np.Title + " | a=" + artistOut + " | dur=" + ((int)np.Dur.TotalSeconds));
                 _pendingKey = key;
-                _doc = null;
                 _docKey = "";
                 _gateLine = -1;
                 _gateOffSong = false;
@@ -521,10 +523,18 @@ namespace Amc
                 _gateHeld = 0;
                 _gateCaps = 0;
                 // Lyrics are fetched on a background thread, which can take a second or
-                // two. Keep something in the lyric line meanwhile instead of leaving it blank.
-                _lineText = TxtWait;
-                ShowWaiting(TxtWait);
-                Animate(_lyric, 1.0, 200);
+                // two. Keep something in the lyric line meanwhile instead of leaving it blank --
+                // but only when there is nothing on screen yet: a refetch (fuller snapshot) must
+                // not blank a perfectly good document, that reads as "waiting" flashing over the
+                // lyrics the listener is already following.
+                bool hadDoc = _doc != null && _doc.Lines != null && _doc.Lines.Count > 0;
+                if (!hadDoc)
+                {
+                    _doc = null;
+                    _lineText = TxtWait;
+                    ShowWaiting(TxtWait);
+                    Animate(_lyric, 1.0, 200);
+                }
                 double dur = np.Dur.TotalSeconds;
                 string t = np.Title, a = artistOut;
                 _docArtistUsed = a;
