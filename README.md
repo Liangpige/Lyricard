@@ -5,7 +5,7 @@
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](#快速使用)
-[![Version](https://img.shields.io/badge/version-v0.5.7-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
+[![Version](https://img.shields.io/badge/version-v0.5.8-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-success.svg)](#自己编译)
 
 ![](docs/card.png)
@@ -99,6 +99,8 @@ v0.3 起，卡片的版式不再是写死的，而是**一份可编辑的模板*
 
 **交互穿透**（卡片菜单或主页三档）：`全部穿透` 时卡片完全不接鼠标，点击落到下层窗口，适合配壁纸或全屏游戏；`只留按钮` 时整张卡片照样透传，只有下面那排「上一首 / 播放暂停 / 下一首」还能点 —— 别人看是全透明的歌词，你随时能暂停。两种穿透下滚轮都用不了（滚轮是卡片的，不是系统的）；要关掉从托盘菜单或主页面来。
 
+**暂停时隐藏卡片**（设置 → 常规，新安装默认开）：播放器一暂停，卡片 70 ms 内收缩淡出，继续播放立刻回来；老配置里这条键原本是关的，不会自己打开。
+
 ## 播放器
 
 内置 10 家，主页里**常显全部**（没装的那几项标「未检测到」、开关点不动），勾选谁就听谁：
@@ -128,13 +130,14 @@ Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询
 - 网易云这类完全不报位置的客户端：判据冻结 0.5 秒、跳过重锚，只走自走时钟，并放弃「可信位置」判断。
 - 曲末不抽搐：接近结尾时锁存位置，等下一首真的开始再解锁。
 - 手动微调：歌词页「提前/延后 0.1s」「提前/延后 0.5s」，偏移会存盘。
+- 首句保护（可选）：歌词页「首句不被提前量跳过」打开后，提前量若大于第一句的时间戳，就用该时间戳封顶，让「没有前奏、开口就唱」的歌从 0 秒开始显示首句，后面的歌词整体按更小的偏移走。配置键 `LyricKeepFirstLine`，默认关。
 
 ## 歌词
 
 - 四源并行：QQ 音乐 / 网易云 / 酷狗 / lrclib（中文歌先问 QQ 与网易云，英文歌先问 lrclib）；本地 `data\lrc\*.lrc` **优先且权威** —— 命中就直接用，越过网络缓存和「找不到」的负缓存。
 - 本地文件按 BOM → UTF-8（严格）→ GBK 依次尝试解码，中文 `.lrc` 不会乱码；只覆盖半首、尾巴很长的歌词也照用（片段过滤只针对网络结果）。
 - 本地 `.lrc` 必须带时间轴（每行以 `[mm:ss.xx]` 开头）；纯文本歌词不接受。
-- 带译文的 `.lrc`（原文、译文、罗马音逐行并列，或译文晚 1~3 秒）**只显示原文**：先按文字体系判出这首歌的主语言，主语言的行优先；只有「相邻行几乎逐行换语言」的文件才按译文文件处理，分段换语言的歌（韩语主歌 + 英语副歌）一行都不删。被丢掉的行会在日志里记 `lrc skip secondary`。
+- 带译文的 `.lrc`（原文、译文、罗马音逐行并列，或译文晚 1~3 秒）**只显示原文**：文件里有重复或极近的时间戳（≤1 秒）时，同一时间戳只保留第一条 —— 原文一块、译文一块的文件按结构调整；时间戳错开的译文文件保留「按文字体系判主语言」的旧算法，但只在没有重复时间戳时启用，分段换语言的歌（韩语主歌 + 英语副歌）一行都不删。`[>zh]译文` 这类 A2 扩展行整行丢弃；每首解析完会记一行 `lrc parse kept=… same_stamp=… untimed=… tags=…` 方便对账。
 - 网络结果打分：标题（原名 / 去括号 / 去装饰四种形态取最高）×2 + 艺人 ×1 + 时长 ×1；时长差 >3.5 倍直接判 0，不到 60 秒的试听版直接丢，版本标签不同（live / DJ / 伴奏…）打 0.92；拿不到时长时封顶 0.78。单时间戳的整篇丢掉。
 - 网络抖动（连接被重置、超时）会立刻重试一次；这一次仍然失败的话**不会**写成「没有歌词」的负缓存，10 秒、12 秒后各再试一次 —— 否则一次断网就会让这首歌沉默六小时。升级到本版时会把旧版误写的这类标记清空一次。
 - 「选择歌词…」列出候选并显示匹配度（≥0.88 绿、≥0.70 琥珀），挑一个就固定下来。
@@ -181,7 +184,7 @@ Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询
 
 ```bash
 LYRICARD_INSTALL="/path/to/your/install" bash build.sh   # 编译 + 部署（不设变量只编译）
-bash build.sh dist       # 另外生成 dist/Lyricard-v0.5.7.zip（并复制到桌面、清掉桌面上其它版本的 zip）
+bash build.sh dist       # 另外生成 dist/Lyricard-v0.5.8.zip（并复制到桌面、清掉桌面上其它版本的 zip）
 bash build.sh desktop    # 同 dist
 ```
 
