@@ -96,7 +96,7 @@ if [ $rc -eq 0 ]; then
       || echo "!! could not build tools/normalize-pe.exe"
   fi
   if [ -f "$NORM" ]; then
-    if ! "$NORM" "$PROJ/bin/$APP.exe" "$VERSION"; then
+    if ! ( cd "$PROJ" && "$NORM" "bin/$APP.exe" "$VERSION" ); then
       echo "!! normalization failed"
       rc=1
     fi
