@@ -153,6 +153,13 @@ namespace Amc
             return s.IndexOf("cloudmusic", StringComparison.Ordinal) >= 0 || s.IndexOf("netease", StringComparison.Ordinal) >= 0;
         }
 
+        /// <summary>Apple Music (the WinRT app). Its SMTC timeline is whole-second and a beat stale.</summary>
+        public static bool IsAppleMusic(string aumid)
+        {
+            if (string.IsNullOrEmpty(aumid)) return false;
+            return aumid.IndexOf("AppleMusic", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
         public static bool IsKugou(string aumid)
         {
             if (string.IsNullOrEmpty(aumid)) return false;

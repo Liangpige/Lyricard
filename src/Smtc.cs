@@ -1211,9 +1211,22 @@ namespace Amc
             double predicted = 0.0;
             if (!_anchorValid)
             {
-                // start our free-run clock slightly ahead of the truncated value: the app reports
+                // Start our free-run clock slightly ahead of the truncated value: the app reports
                 // whole seconds, so the true position at that instant is somewhere in [P, P+1).
-                _anchorPos = TimeSpan.FromSeconds(reported + 0.35);
+                //
+                // Apple's timeline runs about 1.6s behind the audio (whole seconds, published a
+                // beat late). At a track change the report is fresh (~0.00 while the audio is still
+                // in its first second), so the usual +0.35 is right; when we first see the track
+                // mid-song the value we read is already that stale, and seeding from it planted the
+                // rest of the song ~1.2s behind -- which is why the lyric offset used to "change
+                // after closing and reopening the card" (2026-12-10). Match the audio in both cases:
+                // no lead at the head of a song, the full report lag in the middle of one.
+                double seedLead = (reported > 5.0 && !kugouDriven && Players.IsAppleMusic(np.Aumid)) ? 1.60 : 0.35;
+                double seed = reported + seedLead;
+                LyricsService.Log("smtc seed reported=" + reported.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                    + " lead=" + seedLead.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                    + " -> " + seed.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+                _anchorPos = TimeSpan.FromSeconds(seed);
                 _anchorPlaying = np.Playing;
                 _anchorAt = nowLocal;
                 _anchorValid = true;
