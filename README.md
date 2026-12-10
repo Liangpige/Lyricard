@@ -196,14 +196,25 @@ bash tools/smoke.sh      # 编译完跑一遍冒烟测试（解析/多行窗口/
 - `tools/smoke.cs` 通过反射加载 `bin/Lyricard.exe`，只用临时目录、不联网、不开窗口；改动这四块逻辑时先跑它。
 - CI（`.github/workflows/build.yml`）在 `windows-latest` 上跑同一份脚本；Git-Bash 会改写 `/r:...` 这类参数，脚本里 `export MSYS2_ARG_CONV_EXCL="*"` 关掉了这个行为。
 
+## 文档
+
+| 想知道什么 | 看这里 |
+| --- | --- |
+| 支持哪些系统 / 播放器 / DPI、哪些组合没测过 | [docs/compatibility.md](docs/compatibility.md) |
+| 它在我电脑上写了什么、会把什么发到网上 | [docs/privacy.md](docs/privacy.md) |
+| 为什么某些事「就是这样」、哪些是能力边界 | [docs/known-limitations.md](docs/known-limitations.md) |
+| 卡片不出现 / 没歌词 / 对不上时间，怎么查 | [docs/troubleshooting.md](docs/troubleshooting.md) |
+| 构建为什么可复现、SOURCE.txt 怎么用 | [docs/reproducible-build.md](docs/reproducible-build.md) |
+| 发布包怎么签名、私钥在哪 | [docs/release-signing.md](docs/release-signing.md) |
+| 歌词匹配与可靠性、时钟与位置 | [docs/lyric-reliability.md](docs/lyric-reliability.md)、[docs/clock-and-position.md](docs/clock-and-position.md) |
+
 ## 已知限制
 
-- 只认 SMTC：AIMP、酷我音乐之类不发布会话的客户端已不在内置名单；老版 foobar2000 也要装 SMTC 插件。真碰到这种客户端，用「添加其它播放器」手动指定，但不一定收得到会话。
-- 浏览器标签也算一个「Music」会话；默认不绑定浏览器。
-- 网易云 / 酷狗不上报播放位置：进度条由自走时钟推算，暂停一会儿再继续会有几秒误差。
-- 卡片是透明分层窗口，命中测试按逐像素 alpha 判断：点在字缝、框线外这种「看着在卡片上、实际透明」的位置，点击会穿透。
-- 双色调和所有封面调节只在换封面时算一次；改了参数会重算一次，不是逐帧滤镜。
-- 带译文的歌词若**真的每句都换语言**（一句中文、一句英文交替），会被当成译文文件而只留一半；分段换语言的歌不受影响。
+只认 Windows 媒体会话（SMTC）；浏览器标签永不入列；网易云 / 酷狗不报位置，进度靠本地推算；
+透明卡片的点击按逐像素 alpha 穿透；封面调节只在换封面时算一次。
+
+完整的 18 条（含同名歌、译文交替、无前奏歌、未签名 exe 等）见
+[docs/known-limitations.md](docs/known-limitations.md)。
 
 ### High-precision position (experimental, off by default)
 
