@@ -175,6 +175,7 @@ namespace Amc
         // forward 200ms and snap back, which reads as "歌词忽快忽慢").
         TimeSpan _anchorPos;
         DateTime _anchorAt;
+        DateTime _clkLogAt = DateTime.MinValue;
         bool _anchorPlaying;
         bool _anchorValid;
         readonly IPlaybackClock _cdpClock = new CdpClock();
@@ -1221,7 +1222,7 @@ namespace Amc
                 // rest of the song ~1.2s behind -- which is why the lyric offset used to "change
                 // after closing and reopening the card" (2026-12-10). Match the audio in both cases:
                 // no lead at the head of a song, the full report lag in the middle of one.
-                double seedLead = (reported > 5.0 && !kugouDriven && Players.IsAppleMusic(np.Aumid)) ? 1.60 : 0.35;
+                double seedLead = (reported > 0.50 && !kugouDriven && Players.IsAppleMusic(np.Aumid)) ? 1.60 : 0.35;
                 double seed = reported + seedLead;
                 LyricsService.Log("smtc seed reported=" + reported.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                     + " lead=" + seedLead.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
@@ -1274,8 +1275,16 @@ namespace Amc
                 // 3-8s chunks, so it is only good to a second or two. Our own clock runs at 1x:
                 // treat small deviations as staleness, and only correct real discontinuities.
                 predicted = _anchorPos.TotalSeconds + (np.Playing ? (nowLocal - _anchorAt).TotalSeconds : 0.0);
+                // Apple's timeline trails the audio by ~1.6s (whole seconds, published a beat late),
+                // so the clock we want is reported+1.6, not reported. Everything below measures the
+                // error against that target: err>0 means we are behind the audio. Driving towards
+                // reported instead (err = delta) made the clock settle ~1.2s late on songs whose
+                // first report arrived before the audio really started, which is the "starts at
+                // 0.0, ends up needing 1.2" report (2026-12-10, R.E.D.).
+                double reportLag = (!kugouDriven && Players.IsAppleMusic(np.Aumid)) ? 1.60 : 0.0;
                 double delta = reported - predicted;
-                double ad = Math.Abs(delta);
+                double err = delta + reportLag;
+                double ad = Math.Abs(err);
                 np.PosFrozen = frozen;
                 // A player with a laggy timeline (NetEase, KuGou) never updates the position, so
                 // "frozen" tells us nothing about a seek: the user dragging the bar backwards would
@@ -1335,15 +1344,15 @@ namespace Amc
                     // Not for NetEase / KuGou / MD3Music: their "position" wanders (0.35 for a
                     // while, then a jump to a number tens of seconds off), and re-anchoring to
                     // it made the bar - and the lyric line - snap backwards mid-song.
-                    LyricsService.Log("smtc resync seek delta=" + delta.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                    LyricsService.Log("smtc resync seek delta=" + err.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                         + " reported=" + reported.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
                         + " frozen=" + frozen + " play=" + np.Playing);
-                    _anchorPos = TimeSpan.FromSeconds(reported + 0.35);
+                    _anchorPos = TimeSpan.FromSeconds(reported + reportLag);
                     _anchorAt = nowLocal;
                 }
                 else if (ad > 2.0 && !Players.IsLaggyTimeline(np.Aumid))
                 {
-                    double fix = delta * 0.4;
+                    double fix = err * 0.4;
                     if (fix > 1.5) fix = 1.5;
                     // Pulling the clock *back* is what made the first lyric lines stutter. A player
                     // reports a bogus 0.35 s while it boots a track (Apple Music sits there for ~2 s)
@@ -1362,13 +1371,24 @@ namespace Amc
                     if (fix >= 0.01 || fix <= -0.01)
                     {
                         LyricsService.Log("smtc nudge " + fix.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
-                            + " (delta=" + delta.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + ")");
+                            + " (err=" + err.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + ")");
                         _anchorPos = TimeSpan.FromSeconds(predicted + fix);
                         _anchorAt = nowLocal;
                     }
                 }
                 else
                 {
+                    // Once per 10s, record what the correction loop is comparing. Cheap (one line
+                    // per 50 polls) and the only way to answer "is the card early or late" from a
+                    // user log without a debug build.
+                    if (_clkLogAt == DateTime.MinValue || (nowLocal - _clkLogAt).TotalSeconds >= 10.0)
+                    {
+                        _clkLogAt = nowLocal;
+                        LyricsService.Log("smtc clock pos=" + predicted.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                            + " reported=" + reported.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                            + " lag_used=" + reportLag.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                            + " err=" + err.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+                    }
                     _deltaSum += delta;
                     _deltaN++;
                     if (_deltaN >= 20)
