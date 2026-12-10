@@ -191,6 +191,8 @@ bash tools/smoke.sh      # 编译完跑一遍冒烟测试（解析/多行窗口/
 ```
 
 - 纯 C# 5、无 XAML、无第三方库、无 NuGet 依赖；`build.sh` 里显式列出源文件，新增文件记得加进去。
+- 构建是**字节可复现**的：同一份源码 + 同一个 `csc.exe` 编译两次，`exe sha256` 相同；`build.sh dist` 两次得到同一个 zip。做法与验证见 [docs/reproducible-build.md](docs/reproducible-build.md)。
+- 发布 zip 里带 `SOURCE.txt`（版本、commit、编译器哈希、每个源文件的 sha256），用来在别处重建并逐字节对照。
 - `tools/smoke.cs` 通过反射加载 `bin/Lyricard.exe`，只用临时目录、不联网、不开窗口；改动这四块逻辑时先跑它。
 - CI（`.github/workflows/build.yml`）在 `windows-latest` 上跑同一份脚本；Git-Bash 会改写 `/r:...` 这类参数，脚本里 `export MSYS2_ARG_CONV_EXCL="*"` 关掉了这个行为。
 

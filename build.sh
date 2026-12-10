@@ -85,6 +85,48 @@ rm -f "$LOG"
 echo "csc exit=$rc warnings=$WARN"
 ls -l "$PROJ/bin/$APP.exe" 2>/dev/null
 
+# Reproducible bytes: the in-box csc has no /deterministic switch, so it stamps the PE
+# header with the build time and generates a fresh MVID (which also names the compiler
+# generated <PrivateImplementationDetails> class). normalize-pe rewrites those three
+# fields from VERSION; two builds of the same source then match byte for byte.
+if [ $rc -eq 0 ]; then
+  NORM="$PROJ/tools/normalize-pe.exe"
+  if [ ! -f "$NORM" ] || [ "$PROJ/tools/normalize-pe.cs" -nt "$NORM" ]; then
+    ( cd "$PROJ/tools" && "$CSC" /nologo /out:normalize-pe.exe normalize-pe.cs >/dev/null 2>&1 ) \
+      || echo "!! could not build tools/normalize-pe.exe"
+  fi
+  if [ -f "$NORM" ]; then
+    if ! "$NORM" "$PROJ/bin/$APP.exe" "$VERSION"; then
+      echo "!! normalization failed"
+      rc=1
+    fi
+  fi
+  if [ $rc -eq 0 ]; then
+    printf 'exe sha256: '; sha256sum "$PROJ/bin/$APP.exe" | cut -d' ' -f1
+  fi
+fi
+
+# Provenance manifest, shipped inside the zip. No wall-clock time on purpose: SOURCE.txt
+# is part of the zip, and a timestamp would make two identical builds pack differently.
+if [ $rc -eq 0 ]; then
+  COMMIT="$(git -C "$PROJ" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+  if [ "$COMMIT" != "unknown" ] && ! git -C "$PROJ" diff --quiet 2>/dev/null; then
+    COMMIT="$COMMIT+dirty"
+  fi
+  {
+    echo "Lyricard $VERSION - source manifest"
+    echo "repo: https://github.com/Liangpige/Lyricard"
+    echo "commit: $COMMIT"
+    echo "compiler: csc.exe $(sha256sum "$CSC" | cut -d' ' -f1)"
+    echo "flags: /target:winexe /platform:x64 /optimize+ /debug- (PE timestamp and MVID normalized)"
+    echo "signed: see sig.txt next to the zip (docs/release-signing.md)"
+    echo ""
+    echo "sha256  file"
+    ( cd "$PROJ/src" && sha256sum *.cs | sort -k2 )
+  } > "$PROJ/SOURCE.txt"
+  echo "SOURCE.txt: $(wc -l < "$PROJ/SOURCE.txt") lines"
+fi
+
 # Deploy to the install directory.
 # Running the card from inside the DSH workspace gets it a restricted token that
 # cannot enumerate processes, which breaks the "is Apple Music running" probe, so the
@@ -111,6 +153,10 @@ if [ "${1:-}" = "dist" ] || [ "${1:-}" = "desktop" ]; then
     cp -f "$PROJ/INSTALL.md" "$OUT/"
     cp -f "$PROJ/LICENSE" "$OUT/"
     cp -f "$PROJ/packaging/Make shortcut.cmd" "$OUT/"
+    cp -f "$PROJ/SOURCE.txt" "$OUT/"
+    # Fixed timestamps: a zip stores each entry's mtime, so two otherwise identical packs
+    # would differ. 2020-01-01 is far enough from any real source date to be obvious.
+    find "$OUT" -type f -exec touch -d "2020-01-01 00:00:00" {} +
     # NOTE: no .lnk is shipped. A .lnk generated here would bake this machine's
     # absolute path into the release. The user gets one by double-clicking
     # "Make shortcut.cmd" (it calls `Lyricard.exe --shortcut desktop`).
@@ -126,7 +172,14 @@ if [ "${1:-}" = "dist" ] || [ "${1:-}" = "desktop" ]; then
     cat "$SUMS"
     # The owner wants a fresh package on the Desktop every single time, and the
     # previous version's zip should not pile up next to it.
+    # Safety: if this exact version was already published, do not overwrite the desktop
+    # copy with a local rebuild - the two differ whenever the source moved on after the
+    # release, and the desktop file is supposed to be the published asset.
+    if [ -f "$PROJ/dist/released/$NAME.zip" ]; then
+      echo "desktop: skipped - $NAME.zip was already published; dist/released/$NAME.zip is the asset"
+    else
     powershell.exe -NoProfile -Command "\$d=[Environment]::GetFolderPath('Desktop'); \$t=Join-Path \$d '$NAME.zip'; Copy-Item -LiteralPath '$ZIPW' -Destination \$t -Force; Get-ChildItem -LiteralPath \$d -Filter 'Lyricard-v*.zip' -File | Where-Object { \$_.FullName -ne \$t } | Remove-Item -Force; if (Test-Path \$t) { Write-Output ('desktop: ' + \$t + ' (' + (Get-Item \$t).Length + ' bytes)') } else { Write-Output 'desktop copy FAILED' }"
+    fi
 
   fi
 fi

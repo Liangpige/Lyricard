@@ -1,4 +1,5 @@
 # build output
+SOURCE.txt
 /*.zip
 bin/
 dist/
