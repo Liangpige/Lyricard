@@ -11,7 +11,7 @@
 | 下载后校验 | 解出 exe 后比对 sha256，不一致丢弃 | `src/Updater.cs:145` 起 |
 | 更新包签名 | 无 | — |
 | exe 签名 | 无（Authenticode 空白） | 构建只调 csc，见 `build.sh` |
-| 发布附件 | 目前只有 `Lyricard-vX.zip` + `Lyricard.exe`（release 手工上传） | — |
+| 发布附件 | `Lyricard-vX.zip` + `Lyricard-vX.exe`（与 zip 内同一个二进制）+ `sha256sums.txt`，由 `build.sh dist` 产出后一起上传 | — |
 | `signtool` | **本机未安装**（没有 Windows SDK） | 实测 `Get-ChildItem "C:\Program Files (x86)\Windows Kits"` 为空 |
 
 ## 2. 威胁模型：摘要挡得住什么、挡不住什么

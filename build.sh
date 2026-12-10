@@ -154,6 +154,10 @@ if [ "${1:-}" = "dist" ] || [ "${1:-}" = "desktop" ]; then
     cp -f "$PROJ/LICENSE" "$OUT/"
     cp -f "$PROJ/packaging/Make shortcut.cmd" "$OUT/"
     cp -f "$PROJ/SOURCE.txt" "$OUT/"
+    # The same exe is also published as a standalone release asset (people who only
+    # want the binary, or who copy it to a portable folder, should not need the zip).
+    EXE="$PROJ/dist/$NAME.exe"
+    cp -f "$PROJ/bin/$APP.exe" "$EXE"
     # Fixed timestamps: a zip stores each entry's mtime, so two otherwise identical packs
     # would differ. 2020-01-01 is far enough from any real source date to be obvious.
     find "$OUT" -type f -exec touch -d "2020-01-01 00:00:00" {} +
@@ -169,6 +173,9 @@ if [ "${1:-}" = "dist" ] || [ "${1:-}" = "desktop" ]; then
     # GitHub computes; this file is for people who download by hand.
     SUMS="$PROJ/dist/sha256sums.txt"
     powershell.exe -NoProfile -Command "(Get-FileHash -Algorithm SHA256 -LiteralPath '$ZIPW').Hash.ToLower() + '  $NAME.zip'" | tr -d '\r' > "$SUMS"
+    EXEW="$(cygpath -w "$EXE")"
+    powershell.exe -NoProfile -Command "(Get-FileHash -Algorithm SHA256 -LiteralPath '$EXEW').Hash.ToLower() + '  $NAME.exe'" | tr -d '\r' >> "$SUMS"
+    ls -l "$EXE"
     cat "$SUMS"
     # The owner wants a fresh package on the Desktop every single time, and the
     # previous version's zip should not pile up next to it.
@@ -177,6 +184,7 @@ if [ "${1:-}" = "dist" ] || [ "${1:-}" = "desktop" ]; then
     # release, and the desktop file is supposed to be the published asset.
     if [ -f "$PROJ/dist/released/$NAME.zip" ]; then
       echo "desktop: skipped - $NAME.zip was already published; dist/released/$NAME.zip is the asset"
+      echo "note: dist/$NAME.zip / $NAME.exe / sha256sums.txt describe THIS rebuild, not the published asset"
     else
     powershell.exe -NoProfile -Command "\$d=[Environment]::GetFolderPath('Desktop'); \$t=Join-Path \$d '$NAME.zip'; Copy-Item -LiteralPath '$ZIPW' -Destination \$t -Force; Get-ChildItem -LiteralPath \$d -Filter 'Lyricard-v*.zip' -File | Where-Object { \$_.FullName -ne \$t } | Remove-Item -Force; if (Test-Path \$t) { Write-Output ('desktop: ' + \$t + ' (' + (Get-Item \$t).Length + ' bytes)') } else { Write-Output 'desktop copy FAILED' }"
     fi

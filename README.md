@@ -172,12 +172,20 @@ Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询
 
 ## 快速使用
 
+Release 页给三个文件，按需要挑一个：
+
+| 文件 | 适合 |
+| --- | --- |
+| `Lyricard-v0.5.9.zip` | 完整包（`INSTALL.md` / `LICENSE` / `README.md` / `Make shortcut.cmd` 都在里面） |
+| `Lyricard-v0.5.9.exe` | 只要程序本体；放进任意有写权限的目录就能跑，`data\` 会建在它旁边 |
+| `sha256sums.txt` | 上面两个文件的 SHA-256，想核对就核对 |
+
 1. 解压到**自己有写权限**的目录（例如 `%USERPROFILE%\Apps\Lyricard`），别放 `C:\Program Files`。
 2. 双击 `Lyricard.exe`。第一次会问你放个桌面快捷方式（也可以稍后双击 `Make shortcut.cmd`）。
 3. 打开播放器开始播，卡片出现在屏幕右上角；没有播放器时卡片不显示，托盘图标在。
 4. 想改版式：托盘双击 → 「外观」→ 画板。
 
-详细安装/卸载/排错见 [INSTALL.md](INSTALL.md)。
+单文件 exe 不附带 `INSTALL.md`，安装/卸载/排错的完整说明见仓库里的 [INSTALL.md](INSTALL.md)；内置更新器只认 zip，手动装 exe 的话以后自己下载新版覆盖即可。
 
 ## 自己编译
 
