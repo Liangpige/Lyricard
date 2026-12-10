@@ -118,6 +118,12 @@ if [ "${1:-}" = "dist" ] || [ "${1:-}" = "desktop" ]; then
     ZIPW="$(cygpath -w "$ZIP")"
     powershell.exe -NoProfile -Command "Compress-Archive -Path '$OUTW\\*' -DestinationPath '$ZIPW' -Force" 2>&1 | head -3
     ls -l "$ZIP"
+    # Publish a checksum next to the zip (release asset `sha256sums.txt`, S1 in
+    # docs/release-signing.md). The updater already requires the digest that
+    # GitHub computes; this file is for people who download by hand.
+    SUMS="$PROJ/dist/sha256sums.txt"
+    powershell.exe -NoProfile -Command "(Get-FileHash -Algorithm SHA256 -LiteralPath '$ZIPW').Hash.ToLower() + '  $NAME.zip'" | tr -d '\r' > "$SUMS"
+    cat "$SUMS"
     # The owner wants a fresh package on the Desktop every single time, and the
     # previous version's zip should not pile up next to it.
     powershell.exe -NoProfile -Command "\$d=[Environment]::GetFolderPath('Desktop'); \$t=Join-Path \$d '$NAME.zip'; Copy-Item -LiteralPath '$ZIPW' -Destination \$t -Force; Get-ChildItem -LiteralPath \$d -Filter 'Lyricard-v*.zip' -File | Where-Object { \$_.FullName -ne \$t } | Remove-Item -Force; if (Test-Path \$t) { Write-Output ('desktop: ' + \$t + ' (' + (Get-Item \$t).Length + ' bytes)') } else { Write-Output 'desktop copy FAILED' }"
