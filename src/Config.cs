@@ -1498,8 +1498,10 @@ namespace Amc
             {
                 var sb = new StringBuilder();
                 sb.AppendLine("# Apple Music 桌面卡片配置");
-                sb.AppendLine("Left=" + Left.ToString("0.##", CultureInfo.InvariantCulture));
-                sb.AppendLine("Top=" + Top.ToString("0.##", CultureInfo.InvariantCulture));
+                // Unset means "let the placement code decide"; writing "NaN" here only invites
+                // confusion (and any strict parser downstream would choke on it).
+                if (!double.IsNaN(Left)) sb.AppendLine("Left=" + Left.ToString("0.##", CultureInfo.InvariantCulture));
+                if (!double.IsNaN(Top)) sb.AppendLine("Top=" + Top.ToString("0.##", CultureInfo.InvariantCulture));
                 sb.AppendLine("Scale=" + Scale.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("Opacity=" + Opacity.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("LyricOffset=" + LyricOffset.ToString("0.###", CultureInfo.InvariantCulture));

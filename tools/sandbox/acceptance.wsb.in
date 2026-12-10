@@ -1,0 +1,14 @@
+<Configuration>
+  <!-- Generated at run time by tools/sandbox/run.ps1; __FOLDER__ is replaced with the host folder. -->
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>__FOLDER__</HostFolder>
+      <SandboxFolder>C:\accept</SandboxFolder>
+      <ReadOnly>false</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+  <Networking>Default</Networking>
+  <LogonCommand>
+    <Command>powershell -NoProfile -ExecutionPolicy Bypass -File C:\accept\acceptance.ps1</Command>
+  </LogonCommand>
+</Configuration>
