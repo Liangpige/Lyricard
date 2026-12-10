@@ -8,7 +8,9 @@
 
 param(
     [string]$Zip = '',
-    [int]$TimeoutSec = 480
+    [int]$TimeoutSec = 480,
+    # Turn Windows Sandbox on when it is missing (needs an elevated shell, one reboot).
+    [switch]$Enable
 )
 
 $ErrorActionPreference = 'Stop'
@@ -50,6 +52,20 @@ if (Test-Path $result) { Remove-Item $result -Force }
 
 $wsbExe = Join-Path $env:WINDIR 'System32\WindowsSandbox.exe'
 if (-not (Test-Path $wsbExe)) {
+    $admin = $false
+    try { $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) } catch { }
+    if ($Enable -and $admin) {
+        Write-Host "Windows Sandbox is missing - enabling it now (this takes a minute)..."
+        try {
+            $r = Enable-WindowsOptionalFeature -Online -FeatureName Containers-DisposableClientVM -All -NoRestart -ErrorAction Stop
+            Write-Host ""
+            Write-Host ("feature state: " + $r.RestartNeeded)
+            Write-Host "Enabled. RESTART the PC, then double-click 验收.cmd again."
+        } catch {
+            Write-Host ("could not enable: " + $_.Exception.Message)
+        }
+        exit 0
+    }
     Write-Host ""
     Write-Host "Windows Sandbox is not installed on this machine."
     Write-Host "Enable it once from an ELEVATED PowerShell, then reboot:"
@@ -63,7 +79,9 @@ if (-not (Test-Path $wsbExe)) {
 $xml = Get-Content (Join-Path $PSScriptRoot 'acceptance.wsb.in') -Raw
 $escaped = [System.Security.SecurityElement]::Escape($stage)
 $wsbPath = Join-Path $env:TEMP 'lyricard-acceptance.wsb'
-Set-Content -Path $wsbPath -Value $xml.Replace('__FOLDER__', $escaped) -Encoding UTF8
+# Write without a BOM: Windows Sandbox parses the .wsb as XML and a BOM in front of
+# '<?xml' has been seen to make it fail silently on some builds.
+[System.IO.File]::WriteAllText($wsbPath, $xml.Replace('__FOLDER__', $escaped), (New-Object System.Text.UTF8Encoding($false)))
 
 Write-Host ("launching sandbox for " + $zipName + " ...")
 Start-Process -FilePath $wsbExe -ArgumentList ('"' + $wsbPath + '"')
