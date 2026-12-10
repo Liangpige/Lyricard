@@ -50,7 +50,9 @@ namespace Amc
             // 0:00 has its first stamp below the lead, so line 0's window falls entirely
             // before 0 s and playback opens on line 1. That is accepted behaviour -- the
             // "keep the first line" clamp was tried, then removed on 2026-12-09.
-            double lead = _cfg.LyricOffset;
+            // Per-song tuning only counts while the switch is on; turning it off gives the old
+            // single-knob behaviour without deleting any saved value.
+            double lead = _cfg.LyricOffset + (_cfg.SongOffsetOn ? _cfg.SongOffsetFor(_songKey) : 0.0);
             double t = _pos + lead;
             var lines = _doc.Lines;
             int idx = -1;

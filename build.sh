@@ -73,7 +73,7 @@ LOG=$(mktemp 2>/dev/null || echo /tmp/lyricard-csc.log)
   /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll \
   /r:System.Runtime.InteropServices.WindowsRuntime.dll \
   Program.cs Config.cs ConfigStore.cs ProgressBar.cs LyricRows.cs PresetSeed.cs CardConfig.cs Backdrop.cs LayoutEngine.cs ModuleRenderer.cs CardPreview.cs Players.cs AudioPeak.cs AudioSpectrum.cs Reactor.cs ReactorTargets.cs CoverSpectrum.cs MotionPage.cs AudioVoice.cs CoverArt.cs SystemVolume.cs FullscreenWatch.cs Json.cs Smtc.cs ZhScript.cs LyricCache.cs LyricResolver.cs Lyrics.cs TtmlSource.cs KugouState.cs CdpBridge.cs PlayerLaunch.cs BuildStamp.cs PlaybackClock.cs PlaybackSession.cs NcmPlugins.cs CardWindow.cs CardWindow.State.cs CardWindow.Buttons.cs CardWindow.Input.cs CardWindow.Look.cs CardWindow.Menu.cs CardWindow.Motion.cs CardWindow.Lyric.cs CardWindow.Cover.cs CardWindow.Frame.cs CardWindow.Tick.cs CardWindow.Paint.cs CardWindow.Chrome.cs CardWindow.Model.cs CardWindow.Artist.cs CardWindow.Api.cs Native.cs Tray.cs \
-  TextMetrics.cs AmProbe.cs MenuTheme.cs UiTheme.cs UiKit.cs Net.cs NetEaseQueue.cs ColorLibraryWindow.cs FontLibraryWindow.cs VersionInfo.g.cs Strings.cs MainWindow.cs LookPages.cs Uninstall.cs UserData.cs Shortcut.cs CandidateWindow.cs Updater.cs UpdateSig.cs UpdateKey.g.cs DiagDump.cs 2>&1 | tee "$LOG"
+  TextMetrics.cs AmProbe.cs MenuTheme.cs UiTheme.cs UiKit.cs Net.cs NetEaseQueue.cs ColorLibraryWindow.cs FontLibraryWindow.cs SongOffsetWindow.cs VersionInfo.g.cs Strings.cs MainWindow.cs LookPages.cs Uninstall.cs UserData.cs Shortcut.cs CandidateWindow.cs Updater.cs UpdateSig.cs UpdateKey.g.cs DiagDump.cs 2>&1 | tee "$LOG"
 rc=${PIPESTATUS[0]}
 WARN=$(grep -c "warning CS" "$LOG" 2>/dev/null || true)
 [ -z "$WARN" ] && WARN=0

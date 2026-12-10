@@ -89,6 +89,13 @@ namespace Amc
         // of the same song are not the same file), so a single global nudge can never make
         // every song right. Tuning once per song should stick -- that is what this map is.
         public Dictionary<string, double> SongOffsets = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        // Display name per song key ("Title — Artist"), so the list window can show something
+        // readable instead of an FNV hash. Kept beside the map rather than inside the value so
+        // an older build can still parse SongOffset.<key>=<number>.
+        public Dictionary<string, string> SongNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        // Master switch for per-song offsets; on by default because "tune this song" is what
+        // the nudge buttons do when a song is playing.
+        public bool SongOffsetOn = true;
 
         /// <summary>Upper bound on the card's own tick, 30 or 60 Hz (外观 -> 歌词 page). 60 keeps
         /// a long line's pan smooth; 30 halves the bitmaps a layered window has to push.</summary>
@@ -668,6 +675,35 @@ namespace Amc
             if (dirty) Save();
         }
 
+        /// <summary>Records (or clears) a per-song offset and the name used by the list window.</summary>
+        public void SetSongOffset(string songKey, string displayName, double value)
+        {
+            if (string.IsNullOrEmpty(songKey)) return;
+            if (Math.Abs(value) <= 0.001) { SongOffsets.Remove(songKey); SongNames.Remove(songKey); return; }
+            SongOffsets[songKey] = value;
+            if (!string.IsNullOrEmpty(displayName)) SongNames[songKey] = displayName;
+        }
+
+        public void ForgetSongOffset(string songKey)
+        {
+            if (string.IsNullOrEmpty(songKey)) return;
+            SongOffsets.Remove(songKey);
+            SongNames.Remove(songKey);
+        }
+
+        public void ForgetAllSongOffsets()
+        {
+            SongOffsets.Clear();
+            SongNames.Clear();
+        }
+
+        public string SongNameFor(string songKey)
+        {
+            string n;
+            if (!string.IsNullOrEmpty(songKey) && SongNames.TryGetValue(songKey, out n) && !string.IsNullOrEmpty(n)) return n;
+            return songKey ?? "";
+        }
+
         /// <summary>Offset that applies to one song (0 when the song was never tuned).</summary>
         public double SongOffsetFor(string songKey)
         {
@@ -704,6 +740,11 @@ namespace Amc
                         ApplyReactorKey(k, v);
                         return;
                     }
+                    if (k != null && k.StartsWith("SongName.", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!string.IsNullOrEmpty(v)) SongNames[k.Substring("SongName.".Length)] = v;
+                        return;
+                    }
                     if (k != null && k.StartsWith("SongOffset.", StringComparison.OrdinalIgnoreCase))
                     {
                         double sd;
@@ -726,6 +767,7 @@ namespace Amc
                         case "Scale": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) Scale = d; break;
                         case "Opacity": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) Opacity = d; break;
                         case "LyricOffset": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) LyricOffset = d; break;
+                        case "SongOffsetOn": SongOffsetOn = !(string.Equals(v, "False", StringComparison.OrdinalIgnoreCase) || string.Equals(v, "0", StringComparison.Ordinal)); break;
                         // Only two states exist; anything else (missing, garbage) means 60.
                         case "FrameCap": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n) && n < 45) FrameCap = 30; else FrameCap = 60; break;
                         case "ClickThrough":
@@ -1536,9 +1578,13 @@ namespace Amc
                 sb.AppendLine("Scale=" + Scale.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("Opacity=" + Opacity.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("LyricOffset=" + LyricOffset.ToString("0.###", CultureInfo.InvariantCulture));
+                sb.AppendLine("SongOffsetOn=" + (SongOffsetOn ? "True" : "False"));
                 foreach (KeyValuePair<string, double> kv in SongOffsets)
                     if (Math.Abs(kv.Value) > 0.001)
                         sb.AppendLine("SongOffset." + kv.Key + "=" + kv.Value.ToString("0.##", CultureInfo.InvariantCulture));
+                foreach (KeyValuePair<string, string> kv in SongNames)
+                    if (!string.IsNullOrEmpty(kv.Value))
+                        sb.AppendLine("SongName." + kv.Key + "=" + kv.Value);
                 sb.AppendLine("FrameCap=" + FrameCap);
                 sb.AppendLine("ClickThrough=" + ClickThrough);
                 sb.AppendLine("ClickThroughMode=" + ClickThroughMode);

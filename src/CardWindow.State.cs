@@ -178,6 +178,8 @@ namespace Amc
         string _seenKey = "";
         // Hash of "aumid|title|artist" for the track on screen; keys the per-song offset map.
         string _songKey = "";
+        // "Title — Artist" as shown in the per-song offset list; empty when nothing is playing.
+        string _songName = "";
         DateTime _seenSince = DateTime.MinValue;
         string _holdLogged = "";
         DateTime _unstableSince = DateTime.MinValue;

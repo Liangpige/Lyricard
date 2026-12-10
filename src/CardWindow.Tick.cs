@@ -297,6 +297,7 @@ namespace Amc
             // line -> new song. So require a key to hold still before we believe it.
             string rawKey = (np.Aumid ?? "") + "|" + (np.Title ?? "");
             _songKey = Config.SongKey(np.Aumid, np.Title, np.Artist);
+            _songName = string.IsNullOrEmpty(np.Artist) ? (np.Title ?? "") : (np.Title ?? "") + " — " + np.Artist;
             if (rawKey != _seenKey)
             {
                 _seenKey = rawKey;

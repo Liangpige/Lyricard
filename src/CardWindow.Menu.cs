@@ -45,8 +45,13 @@ namespace Amc
             }));
             m.Items.Add(Item(Strings.T("menu.pickLyric"), delegate { OpenCandidates(); }));
             m.Items.Add(new Separator());
-            m.Items.Add(Item(Strings.T("menu.lyricEarly"), delegate { NudgeOffset(0.1); }));
-            m.Items.Add(Item(Strings.T("menu.lyricLate"), delegate { NudgeOffset(-0.1); }));
+            // With per-song tuning on these two items act on the current song only, so their
+            // labels have to say so; the text is re-synced in Opened because the menu is built
+            // once per process and the switch can change from the settings page later.
+            var miEarly = Item(Strings.T("menu.lyricEarly"), delegate { NudgeOffset(0.1); });
+            var miRatherLate = Item(Strings.T("menu.lyricLate"), delegate { NudgeOffset(-0.1); });
+            m.Items.Add(miEarly);
+            m.Items.Add(miRatherLate);
             m.Items.Add(new Separator());
             // MenuTheme swaps in its own MenuItem template and that template has no submenu popup,
             // so a nested MenuItem can never open (2026-11-29: 交互穿透 was unreachable from the
@@ -78,6 +83,8 @@ namespace Amc
                 // While the menu is open the 1.5s topmost re-check must stand down, otherwise
                 // it lifts the card above the menu's own popup window.
                 _menuOpen = true;
+                miEarly.Header = Strings.T(_cfg.SongOffsetOn ? "menu.thisEarly" : "menu.lyricEarly");
+                miRatherLate.Header = Strings.T(_cfg.SongOffsetOn ? "menu.thisLate" : "menu.lyricLate");
                 // The menu is built once per process (BuildMenu runs at construction and on a
                 // language change), so re-sync the tick marks from the live config - otherwise the
                 // tick stays where the last click put it even after the tray or the settings page

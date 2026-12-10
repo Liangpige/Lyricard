@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // CardWindow.cs
 //
 /// The desktop card itself: one always-on-top, click-through-where-empty window that
@@ -307,13 +307,24 @@ namespace Amc
         {
             // Keep the nudge inside a sane band: +/-10s is already far beyond any plausible
             // reporting lag, and it stops a stuck key from walking the value to absurdity.
-            _cfg.LyricOffset = Config.Clamp(_cfg.LyricOffset + delta, -10.0, 10.0);
+            if (_cfg.SongOffsetOn && !string.IsNullOrEmpty(_songKey))
+            {
+                // "Tune this song": remembered by key so a restart or a re-lookup keeps it.
+                double now = Config.Clamp(_cfg.SongOffsetFor(_songKey) + delta, -10.0, 10.0);
+                _cfg.SetSongOffset(_songKey, _songName, now);
+            }
+            else
+            {
+                _cfg.LyricOffset = Config.Clamp(_cfg.LyricOffset + delta, -10.0, 10.0);
+            }
             _cfg.SaveDebounced();
             // A nudge is an explicit instruction, so it has to be visible *now*: the line only
             // changes when the position crosses the next timestamp, and a long line can sit six
             // seconds away -- which made these buttons feel dead. Drop the anti-bounce guard (a
             // nudge may legitimately rewind a line), repaint, and flash the new value.
-            LyricsService.Log("nudge " + (delta > 0 ? "+" : "") + delta.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " offset=" + _cfg.LyricOffset.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
+            LyricsService.Log("nudge " + (delta > 0 ? "+" : "") + delta.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " offset=" + _cfg.LyricOffset.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
+                + " song=" + _cfg.SongNameFor(_songKey)
+                + " song_off=" + _cfg.SongOffsetFor(_songKey).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
             _lineIdx = -1;
             try { UpdateLyric(); } catch { }
             // No text feedback: the card answers with the same little hop it makes when the lyric

@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // MainWindow.cs
 //
 /// The control panel (640x480, four pages: home / look / lyrics / about) plus the
@@ -1749,6 +1749,30 @@ namespace Amc
             timingRow.Children.Add(Pill(Strings.T("lyr.late05"), delegate { nudge(-0.5); }, false));
             box.Children.Add(timingRow);
             box.Children.Add(offsetText);
+
+            // ---- per-song offsets ----------------------------------------------------------
+            // A single global nudge cannot fix a library where the rips disagree (a kugou file
+            // and a qq file of the same song do not carry the same timestamps). This card is
+            // the switch for "the nudge buttons tune the current song", plus the window that
+            // lists and edits everything already tuned.
+            box.Children.Add(Section(Strings.T("page.look.songoff")));
+            box.Children.Add(Row(Strings.T("lbl.songOffOn"), Toggle(_cfg.SongOffsetOn, delegate(bool v)
+            {
+                _cfg.SongOffsetOn = v;
+                _cfg.SaveDebounced();
+                LyricsService.Log("song offset switch -> " + (v ? "on" : "off"));
+            })));
+            box.Children.Add(Hint(Strings.T("page.look.songoff.hint")));
+            var songListBar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 2, 0, 2) };
+            songListBar.Children.Add(Pill(Strings.T("btn.songOffList"), delegate
+            {
+                SongOffsetWindow.Show(_cfg, delegate
+                {
+                    _cfg.SaveDebounced();
+                    try { _card.ApplyLook(); _card.RefreshLyricGeometry(); } catch { }
+                });
+            }, false));
+            box.Children.Add(songListBar);
 
             // cache stats: count the .lrc files and add up their bytes
             int count = 0;

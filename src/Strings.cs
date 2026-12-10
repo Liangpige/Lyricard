@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // Strings.cs
 //
 /// Every user-visible string, in Chinese and English, behind one lookup. Language is
@@ -425,6 +425,12 @@ namespace Amc
             Both("cand.count", "共 {0} 个候选，按匹配度排序", "{0} candidates, best match first");
             Both("cand.unknownArtist", "未知艺人", "Unknown artist");
             Both("menu.lyricEarly", "歌词提前 0.1s", "Lyrics 0.1s earlier");
+            Both("menu.thisEarly", "这首歌词提前 0.1s", "This song 0.1s earlier");
+            Both("menu.thisLate", "这首歌词延后 0.1s", "This song 0.1s later");
+            Both("page.look.songoff", "单曲歌词偏移单独调节", "Per-song lyric offset");
+            Both("lbl.songOffOn", "启用单曲偏移", "Enable per-song offsets");
+            Both("page.look.songoff.hint", "开启后，卡片右键菜单的「歌词提前 / 延后」只改当前这首歌，并记住这首歌的偏移；关掉则回到全局一个值。已保存的偏移不会删除，只是开关关闭时暂时不生效。", "When on, the card's right-click lyric nudge changes only the song on screen and remembers it. Off goes back to one global value; saved values are kept but ignored while the switch is off.");
+            Both("btn.songOffList", "查看已有…", "Saved offsets…");
             Both("menu.lyricLate", "歌词延后 0.1s", "Lyrics 0.1s later");
             Both("menu.bigger", "放大", "Bigger");
             Both("menu.smaller", "缩小", "Smaller");
@@ -581,6 +587,10 @@ namespace Amc
             Both("preset.prompt", "给这套外观起个名字", "Name this look");
             Both("preset.save", "保存当前", "Save current");
             Both("preset.reset", "恢复默认", "Reset defaults");
+            Both("preset.clearAll", "全部删除", "Delete all");
+            Both("songoff.empty", "还没有单独调过的歌。播放时用卡片右键的「这首歌词提前 / 延后」，或者歌词页的按钮调一下，就会出现在这里。", "Nothing tuned yet. Nudge a song from the card's right-click menu (or the lyrics page) while it plays and it will show up here.");
+            Both("songoff.count", "共 {0} 首", "{0} song(s)");
+            Both("songoff.clearAsk", "确定删除全部单曲偏移吗？删除后这些歌会回到全局偏移。", "Delete every per-song offset? Those songs will fall back to the global one.");
             Both("preset.resetHint", "只把外观数值恢复成默认，不动卡片布局，也不删预设。",
                  "Resets the look values only; the card layout and the presets stay as they are.");
             Both("preset.defaultName", "预设 {0}", "Preset {0}");
