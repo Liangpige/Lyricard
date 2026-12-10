@@ -101,18 +101,18 @@ namespace Amc
         void SubscribeSession(GlobalSystemMediaTransportControlsSession sess)
         {
             if (object.ReferenceEquals(sess, _subSess)) return;
-            // Old subscriptions are deliberately left in place: the projection's token type is
-            // not usable from csc 5 here, and a stray wake from a dropped session costs nothing
-            // (it only sets the event; the next read re-enumerates the real sessions).
+            // The session object is remembered only so a re-read does not re-subscribe; there
+            // are no subscriptions to detach any more (see the comment below).
             _subSess = sess;
             if (sess == null) return;
-            try
-            {
-                sess.MediaPropertiesChanged += _hProps;
-                sess.PlaybackInfoChanged += _hPlay;
-                sess.TimelinePropertiesChanged += _hTime;
-            }
-            catch { }
+            // Session-level events are deliberately NOT subscribed (2026-12-10). With them the
+            // process died with 0xC0000374 inside Windows.Media.MediaControl.dll: a minidump
+            // caught the heap-failure path on a thread whose stack ran
+            // ntdll -> MediaControl.dll -> clr -> MediaControl.dll. Dropping the subscription
+            // removes the callback machinery entirely; the poll below (1 s playing, 2 s idle)
+            // is the same cadence the app used for months without a single crash.
+            // The manager-level event (CurrentSessionChanged) stays: it is cheap, lives for the
+            // whole process, and only sets the wake signal.
         }
 
         /// <summary>
