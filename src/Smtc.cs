@@ -1350,10 +1350,16 @@ namespace Amc
                     _anchorPos = TimeSpan.FromSeconds(reported + reportLag);
                     _anchorAt = nowLocal;
                 }
-                else if (ad > 2.0 && !Players.IsLaggyTimeline(np.Aumid))
+                else if (ad > 0.30 && !Players.IsLaggyTimeline(np.Aumid))
                 {
+                    // Dead zone of 2s used to let the error grow to 2s before anything happened:
+                    // Apple's report makes our clock look ~0.9% fast, so the gap crept up to
+                    // "0.0 at the start, 1.2 a minute later" and only then got yanked back in
+                    // 0.2s steps. 0.6s keeps it honest; the small per-poll cap keeps every step
+                    // well under the 0.8s snap and the 0.35s line hysteresis.
                     double fix = err * 0.4;
-                    if (fix > 1.5) fix = 1.5;
+                    if (fix > 0.08) fix = 0.08;
+                    if (fix < -0.08) fix = -0.08;
                     // Pulling the clock *back* is what made the first lyric lines stutter. A player
                     // reports a bogus 0.35 s while it boots a track (Apple Music sits there for ~2 s)
                     // and then repeats one number for seconds at a time, so "we are ahead" is stale
