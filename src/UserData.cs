@@ -24,6 +24,17 @@ namespace Amc
         /// <summary>Folder names inside data\ that belong to the user, not to the app.</summary>
         public static readonly string[] Folders = new string[] { "lrc", "lrc-export" };
 
+        /// <summary>
+        /// Single files inside data\ that are the user's work too. layout.ini is the editable
+        /// template the README advertises since v0.3 and every preset writes back into; dropping
+        /// it on uninstall would throw away a layout the user dragged by hand. .prev is the copy
+        /// the template writer keeps next to it.
+        /// </summary>
+        public static readonly string[] Files = new string[] { "layout.ini", "layout.ini.prev" };
+
+        /// <summary>Test switch: a folder/file name that must fail to move (set by smoke.cs).</summary>
+        internal static string TestRefuseMove = null;
+
         /// <summary>True when data\ still holds files the user would miss.</summary>
         public static bool HasUserFiles(string dataDir)
         {
@@ -43,14 +54,25 @@ namespace Amc
             string root = NewBackupRoot(exeDir);
             if (root == null) return null;
 
-            bool movedAny = false;
+            // All-or-nothing: the caller deletes data\ only when this returns a root, so a
+            // half-finished rescue must not report success - the folder that refused to move
+            // would then be deleted together with everything else.
+            int moved = 0;
+            int failed = 0;
             for (int i = 0; i < pending.Count; i++)
             {
                 string src = Path.Combine(dataDir, pending[i]);
                 string dst = Path.Combine(root, pending[i]);
-                if (MoveDir(src, dst)) movedAny = true;
+                if (MoveEntry(src, dst, pending[i])) moved++;
+                else failed++;
             }
-            if (movedAny) return root;
+
+            if (failed > 0)
+            {
+                LyricsService.Log("userdata: " + failed + " item(s) could not be moved, keeping data\\");
+                return null;
+            }
+            if (moved > 0) return root;
 
             // Created the folder but rescued nothing: leave no empty husk behind.
             try { Directory.Delete(root, true); } catch { }
@@ -71,6 +93,15 @@ namespace Amc
                     if (!Directory.Exists(dir)) continue;
                     if (Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Length == 0) continue;
                     list.Add(Folders[i]);
+                }
+                catch { }
+            }
+            for (int i = 0; i < Files.Length; i++)
+            {
+                try
+                {
+                    FileInfo f = new FileInfo(Path.Combine(dataDir, Files[i]));
+                    if (f.Exists && f.Length > 0) list.Add(Files[i]);
                 }
                 catch { }
             }
@@ -110,6 +141,27 @@ namespace Amc
         static string SafeFolder(Environment.SpecialFolder f)
         {
             try { return Environment.GetFolderPath(f); } catch { return null; }
+        }
+
+        static bool MoveEntry(string src, string dst, string name)
+        {
+            if (string.Equals(name, TestRefuseMove, StringComparison.OrdinalIgnoreCase)) return false;
+            if (Directory.Exists(src)) return MoveDir(src, dst);
+            return MoveFile(src, dst);
+        }
+
+        /// <summary>Rename first, then copy + delete: the same file can sit on another volume.</summary>
+        static bool MoveFile(string src, string dst)
+        {
+            try { File.Move(src, dst); return true; }
+            catch { }
+            try
+            {
+                File.Copy(src, dst, true);
+                File.Delete(src);
+                return true;
+            }
+            catch { return false; }
         }
 
         /// <summary>Rename first (cheap, same volume), then fall back to copy + delete.</summary>

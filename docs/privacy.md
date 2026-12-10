@@ -15,6 +15,7 @@ Lyricard 没有账号、没有遥测、没有云端同步。它做的事只有�
 | `lyrics\*.miss` | 查不到的歌的负缓存（6 小时） | |
 | `lrc\` | 你自己放的 `.lrc`（权威来源） | 卸载时**保留** |
 | `lrc-export\` | 「导出歌词（分享用）」的输出 | 卸载时**保留** |
+| `layout.ini` / `layout.ini.prev` | 可编辑版式模板（画板拖出来的结果、预设写回这里） | 卸载时**保留** |
 | `amc.log` / `amc.log.1` | 运行日志，5 MB 轮转 | 写入即脱敏，见下 |
 | `smtc.txt` / `lyrtest.txt` / `proccount.txt` / `cdpprobe.txt` / `origin.txt` | 仅在对应调试开关打开时生成 | |
 
@@ -77,7 +78,7 @@ Lyricard 没有账号、没有遥测、没有云端同步。它做的事只有�
 `卸载 Lyricard…`（或 `Lyricard.exe --uninstall`）会：
 
 - 结束所有副本、删除自启键、删除 `data\` 下的配置与网络歌词缓存；
-- **先把 `data\lrc` 与 `data\lrc-export`** 移到同级目录的 `Lyricard-Backup-<时间戳>\`，不会删；
+- **先把 `data\lrc`、`data\lrc-export` 与 `data\layout.ini`（含 `.prev`）** 移到同级目录的 `Lyricard-Backup-<时间戳>\`，不会删；任何一项挪不动就整个 `data\` 都不删；
 - 再延时删除 exe 与空目录。
 
-也就是说：你自己做的歌词永远不会被卸载删掉，只是被挪到备份文件夹。
+也就是说：你自己做的歌词、以及拖出来的版式，永远不会被卸载删掉，只是被挪到备份文件夹。

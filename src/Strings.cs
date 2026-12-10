@@ -382,7 +382,7 @@ namespace Amc
             Both("about.diag", "导出诊断日志…", "Export diagnostics…");
             Both("about.diag.done", "已保存到：\n{0}\n\n日志已脱敏（不含本机路径），可以直接贴进 issue。", "Saved to:\n{0}\n\nThe log is already redacted (no machine paths), so it can be pasted into an issue as is.");
             Both("sec.uninstall", "卸载", "Uninstall");
-            Both("page.about.uninstall", "卸载会结束程序、删除 data\\（配置、预设与歌词缓存）以及 exe 本身。你自己放在 data\\lrc 与 data\\lrc-export 的歌词会先移到 Lyricard-Backup-… 文件夹，不会被删。", "Uninstalling stops the app, deletes data\\ (settings, presets and the lyric cache) and removes the exe itself. Your own lyrics in data\\lrc and data\\lrc-export are moved to a Lyricard-Backup-… folder first, not deleted.");
+            Both("page.about.uninstall", "卸载会结束程序、删除 data\\（配置、预设与歌词缓存）以及 exe 本身。你自己放在 data\\lrc、data\\lrc-export 的歌词和 data\\layout.ini（版式模板）会先移到 Lyricard-Backup-… 文件夹，不会被删。", "Uninstalling stops the app, deletes data\\ (settings, presets and the lyric cache) and removes the exe itself. Your own lyrics (data\\lrc, data\\lrc-export) and the layout template (data\\layout.ini) are moved to a Lyricard-Backup-… folder first, not deleted.");
             Both("about.uninstall", "卸载 Lyricard…", "Uninstall Lyricard…");
             Both("menu.refetch", "重新获取歌词", "Fetch lyrics again");
             Both("menu.export", "导出歌词（分享用）", "Export lyrics (for sharing)");
@@ -477,8 +477,8 @@ namespace Amc
 
             Both("uninst.title", "卸载", "Uninstall");
             Both("uninst.confirm",
-                 "将退出卡片、删除开机自启、删除配置与歌词缓存，并删除程序本身。\n你自己放在 data\\lrc 与 data\\lrc-export 的歌词会先移到 Lyricard-Backup-… 文件夹，不会被删。\n确定要卸载吗？",
-                 "This stops the card, removes the startup entry, deletes the config and lyric cache, and deletes the program itself.\nYour own lyrics in data\\lrc and data\\lrc-export are moved to a Lyricard-Backup-… folder first, not deleted.\nUninstall now?");
+                 "将退出卡片、删除开机自启、删除配置与歌词缓存，并删除程序本身。\n你自己放在 data\\lrc、data\\lrc-export 的歌词和 data\\layout.ini（版式模板）会先移到 Lyricard-Backup-… 文件夹，不会被删。\n确定要卸载吗？",
+                 "This stops the card, removes the startup entry, deletes the config and lyric cache, and deletes the program itself.\nYour own lyrics (data\\lrc, data\\lrc-export) and the layout template (data\\layout.ini) are moved to a Lyricard-Backup-… folder first, not deleted.\nUninstall now?");
             Both("uninst.done",
                  "已卸载：关闭了 {0} 个运行中的副本，开机自启已清除（{1}），删除了 {2} 个数据目录。",
                  "Uninstalled: closed {0} running copy(ies), startup entry cleared ({1}), {2} data folder(s) removed.");

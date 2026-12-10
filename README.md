@@ -195,7 +195,7 @@ Release 页给三个文件，按需要挑一个：
 LYRICARD_INSTALL="/path/to/your/install" bash build.sh   # 编译 + 部署（不设变量只编译）
 bash build.sh dist       # 另外生成 dist/Lyricard-v0.5.9.zip（并复制到桌面、清掉桌面上其它版本的 zip）
 bash build.sh desktop    # 同 dist
-bash tools/smoke.sh      # 编译完跑一遍冒烟测试（解析/多行窗口/更新器换文件/卸载保留歌词）
+bash tools/smoke.sh      # 编译完跑一遍冒烟测试（解析/多行窗口/更新器换文件/卸载保留歌词与版式/配置回退）
 cmd /c tools\test.cmd     # 全套测试：cfg 往返 + 布局自检 + 冒烟（CI 对 PR 跑的就是这一条）
 ```
 

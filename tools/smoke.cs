@@ -43,6 +43,9 @@ static class Smoke
         Run("version parsing", VersionParsing);
         Run("multi-line window", MultiLineWindow);
         Run("user data is preserved", UserDataPreserved);
+        Run("user data keeps the layout template", UserDataKeepsLayout);
+        Run("a locked user folder keeps data in place", UserDataPartialKeepsData);
+        Run("config write survives a refused replace", ConfigWriteFallback);
         Run("updater swap", UpdaterSwap);
         Run("log redacts user paths", LogRedact);
         Run("log rotates at 5 MB", LogRotation);
@@ -195,6 +198,103 @@ static class Smoke
         Expect(backup != null && File.Exists(Path.Combine(backup, "lrc", "mine.lrc")), "lyrics missing from the backup");
         Expect(!Directory.Exists(Path.Combine(data, "lrc")), "the source lrc folder was not moved");
         TryDelete(root);
+    }
+
+    /// <summary>
+    /// layout.ini is the editable template the README promises; uninstall must rescue it with
+    /// the lyrics, not leave it for the data\ wipe.
+    /// </summary>
+    static void UserDataKeepsLayout()
+    {
+        string root = Temp("smoke-udl");
+        string data = Path.Combine(root, "data");
+        string exeDir = Path.Combine(root, "app");
+        Directory.CreateDirectory(Path.Combine(data, "lrc"));
+        Directory.CreateDirectory(exeDir);
+        File.WriteAllText(Path.Combine(data, "lrc", "mine.lrc"), "[00:01.00]x\r\n");
+        File.WriteAllText(Path.Combine(data, "layout.ini"), "[Title]\r\nX=1\r\n");
+
+        Type t = asm.GetType("Amc.UserData");
+        string backup = (string)t.GetMethod("Preserve").Invoke(null, new object[] { data, exeDir });
+        Expect(!string.IsNullOrEmpty(backup), "Preserve returned nothing");
+        Expect(backup != null && File.Exists(Path.Combine(backup, "layout.ini")), "the layout template is missing from the backup");
+        Expect(!File.Exists(Path.Combine(data, "layout.ini")), "the template stayed in data");
+        Expect(!Directory.Exists(Path.Combine(data, "lrc")), "lyrics stayed in data");
+        TryDelete(root);
+    }
+
+    /// <summary>
+    /// One folder refusing to move must not let the caller delete data\: the leftover export
+    /// folder would go with it. Preserve has to report failure instead.
+    /// </summary>
+    static void UserDataPartialKeepsData()
+    {
+        string root = Temp("smoke-udp");
+        string data = Path.Combine(root, "data");
+        string exeDir = Path.Combine(root, "app");
+        Directory.CreateDirectory(Path.Combine(data, "lrc"));
+        Directory.CreateDirectory(Path.Combine(data, "lrc-export"));
+        Directory.CreateDirectory(exeDir);
+        File.WriteAllText(Path.Combine(data, "lrc", "mine.lrc"), "x");
+        File.WriteAllText(Path.Combine(data, "lrc-export", "share.lrc"), "y");
+
+        Type t = asm.GetType("Amc.UserData");
+        FieldInfo hook = t.GetField("TestRefuseMove", BindingFlags.NonPublic | BindingFlags.Static);
+        hook.SetValue(null, "lrc-export");
+        try
+        {
+            string backup = (string)t.GetMethod("Preserve").Invoke(null, new object[] { data, exeDir });
+            Expect(backup == null, "a partial move reported success");
+            Expect(Directory.Exists(Path.Combine(data, "lrc-export")), "the folder that refused to move was thrown away");
+            bool has = (bool)t.GetMethod("HasUserFiles").Invoke(null, new object[] { data });
+            Expect(has, "HasUserFiles said the leftovers are gone");
+        }
+        finally { hook.SetValue(null, null); }
+        TryDelete(root);
+    }
+
+    /// <summary>
+    /// File.Replace is refused on some machines (volume, scanner, controlled folder access).
+    /// The fallback then used to delete the main file without ever writing .bak, so a second
+    /// failure lost the config. Both refusal paths are simulated here.
+    /// </summary>
+    static void ConfigWriteFallback()
+    {
+        string dir = Temp("cfg-fallback");
+        string path = Path.Combine(dir, "config.ini");
+        Type t = asm.GetType("Amc.ConfigStore");
+        MethodInfo write = t.GetMethod("WriteAtomic", BindingFlags.Public | BindingFlags.Static);
+        FieldInfo noReplace = t.GetField("TestRefuseReplace", BindingFlags.NonPublic | BindingFlags.Static);
+        FieldInfo noMove = t.GetField("TestRefuseMove", BindingFlags.NonPublic | BindingFlags.Static);
+        FieldInfo noLast = t.GetField("TestFailLastMove", BindingFlags.NonPublic | BindingFlags.Static);
+        try
+        {
+            write.Invoke(null, new object[] { path, "Scale=0.5\r\nA=1\r\n" });
+            write.Invoke(null, new object[] { path, "Scale=0.6\r\nA=2\r\n" });
+
+            noReplace.SetValue(null, true);
+            noMove.SetValue(null, true);
+            write.Invoke(null, new object[] { path, "Scale=0.7\r\nA=3\r\n" });
+            Expect(File.Exists(path + ".bak"), "no .bak after a refused replace");
+            Expect(File.ReadAllLines(path + ".bak")[0] == "Scale=0.6", ".bak does not hold the previous generation");
+            Expect(File.ReadAllLines(path)[0] == "Scale=0.7", "the new write did not land");
+
+            noLast.SetValue(null, true);
+            bool threw = false;
+            try { write.Invoke(null, new object[] { path, "Scale=0.8\r\nA=4\r\n" }); }
+            catch (TargetInvocationException) { threw = true; }
+            Expect(threw, "the last-resort failure was swallowed");
+            object[] ra = new object[] { path, false };
+            string[] lines = (string[])t.GetMethod("ReadConfig").Invoke(null, ra);
+            Expect(lines.Length > 0 && lines[0] == "Scale=0.7", "recovery from .bak failed: " + string.Join("|", lines));
+        }
+        finally
+        {
+            noReplace.SetValue(null, false);
+            noMove.SetValue(null, false);
+            noLast.SetValue(null, false);
+            TryDelete(dir);
+        }
     }
 
     static void UpdaterSwap()

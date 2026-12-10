@@ -151,8 +151,8 @@ namespace Amc
                     if (root != null) kept = root;
                     else if (UserData.HasUserFiles(data))
                     {
-                        // Nothing could be moved: keeping data\ is the only way to keep the lyrics.
-                        LyricsService.Log("uninstall: user lyrics could not be moved, keeping " + data);
+                        // Something could not be moved: keeping data\ is the only way to keep the user files.
+                        LyricsService.Log("uninstall: user files could not be moved, keeping " + data);
                         return 0;
                     }
                 }
