@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // FontLibraryWindow.cs
 //
 // The font picker: every installed family, each row drawn in its own face, plus a
@@ -133,7 +133,13 @@ namespace Amc
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
                 }
             };
-            close.MouseLeftButtonUp += delegate { Close(); };
+            // The header's DragMove captures the mouse on press, so a close that waits for the
+            // Up event never fires; take the press in the tunnel phase like ColorLibraryWindow.
+            close.PreviewMouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
+            {
+                e.Handled = true;
+                Close();
+            };
             DockPanel.SetDock(close, Dock.Right);
             head.Children.Add(close);
             head.Children.Add(title);

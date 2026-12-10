@@ -72,12 +72,19 @@ namespace Amc
                 Cursor = Cursors.Hand,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            close.MouseLeftButtonUp += delegate { Close(); };
+            // Close on the press, not the release: the header's DragMove would swallow the
+            // mouse-up (the window never sees it after a captured drag) and the X looked dead.
+            close.PreviewMouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
+            {
+                e.Handled = true;
+                Close();
+            };
             DockPanel.SetDock(close, Dock.Right);
             head.Children.Add(close);
             head.Children.Add(title);
-            // Only the header drags: rows must stay clickable.
-            head.MouseLeftButtonDown += delegate { try { DragMove(); } catch { } };
+            // Only the title drags, never the whole header: a DragMove started on the header
+            // captures the mouse and eats the close button's events.
+            title.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { try { DragMove(); } catch { } };
             panel.Children.Add(head);
 
             _rows = new StackPanel();
