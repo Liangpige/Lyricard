@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // Config.cs
 //
 /// Every persisted setting, in one flat INI-style file next to the exe (data\config.ini).
@@ -83,6 +83,12 @@ namespace Amc
         // Apple Music's own reporting lag during development, which is not something a new
         // user should inherit. Existing configs keep whatever they already saved.
         public double LyricOffset = 0.0;
+
+        // Per-song offset on top of LyricOffset, keyed by a hash of "aumid|title|artist".
+        // Sources disagree by up to a second on where a line starts (a kugou rip and a qq rip
+        // of the same song are not the same file), so a single global nudge can never make
+        // every song right. Tuning once per song should stick -- that is what this map is.
+        public Dictionary<string, double> SongOffsets = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>Upper bound on the card's own tick, 30 or 60 Hz (外观 -> 歌词 page). 60 keeps
         /// a long line's pan smooth; 30 halves the bitmaps a layered window has to push.</summary>
@@ -662,6 +668,24 @@ namespace Amc
             if (dirty) Save();
         }
 
+        /// <summary>Offset that applies to one song (0 when the song was never tuned).</summary>
+        public double SongOffsetFor(string songKey)
+        {
+            double v;
+            if (!string.IsNullOrEmpty(songKey) && SongOffsets.TryGetValue(songKey, out v)) return v;
+            return 0.0;
+        }
+
+        /// <summary>Stable short key for a song; FNV-1a over UTF-8 so it never depends on culture.</summary>
+        public static string SongKey(string aumid, string title, string artist)
+        {
+            string raw = (aumid ?? "") + "|" + (title ?? "") + "|" + (artist ?? "");
+            uint h = 2166136261u;
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(raw);
+            for (int i = 0; i < bytes.Length; i++) { h ^= bytes[i]; h *= 16777619u; }
+            return h.ToString("x8");
+        }
+
         /// <summary>Darkens "#RRGGBB" by k; returns the input untouched when it is not a plain hex colour.</summary>
         static string Dim(string hex, double k)
         {
@@ -678,6 +702,13 @@ namespace Amc
                     if (k != null && k.StartsWith("Reactor", StringComparison.OrdinalIgnoreCase))
                     {
                         ApplyReactorKey(k, v);
+                        return;
+                    }
+                    if (k != null && k.StartsWith("SongOffset.", StringComparison.OrdinalIgnoreCase))
+                    {
+                        double sd;
+                        if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out sd) && Math.Abs(sd) > 0.001)
+                            SongOffsets[k.Substring("SongOffset.".Length)] = sd;
                         return;
                     }
                     if (k != null && k.StartsWith("PlayerPath.", StringComparison.OrdinalIgnoreCase))
@@ -1505,6 +1536,9 @@ namespace Amc
                 sb.AppendLine("Scale=" + Scale.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("Opacity=" + Opacity.ToString("0.###", CultureInfo.InvariantCulture));
                 sb.AppendLine("LyricOffset=" + LyricOffset.ToString("0.###", CultureInfo.InvariantCulture));
+                foreach (KeyValuePair<string, double> kv in SongOffsets)
+                    if (Math.Abs(kv.Value) > 0.001)
+                        sb.AppendLine("SongOffset." + kv.Key + "=" + kv.Value.ToString("0.##", CultureInfo.InvariantCulture));
                 sb.AppendLine("FrameCap=" + FrameCap);
                 sb.AppendLine("ClickThrough=" + ClickThrough);
                 sb.AppendLine("ClickThroughMode=" + ClickThroughMode);

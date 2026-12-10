@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // CardWindow.State.cs
 //
 /// Every mutable field of the card, in one place. The constructor, the look pass, the tick
@@ -176,6 +176,8 @@ namespace Amc
         // Debounce for the track key: SMTC re-reports the previous title for a moment when a
         // track ends and the player advances, which used to fire two switch transitions.
         string _seenKey = "";
+        // Hash of "aumid|title|artist" for the track on screen; keys the per-song offset map.
+        string _songKey = "";
         DateTime _seenSince = DateTime.MinValue;
         string _holdLogged = "";
         DateTime _unstableSince = DateTime.MinValue;

@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // Smtc.cs
 //
 /// Thin wrapper over the WinRT SystemMediaTransportControls session manager. Marshals
@@ -181,6 +181,17 @@ namespace Amc
         readonly IPlaybackClock _cdpClock = new CdpClock();
         IPlaybackClock _stopwatch;
         double _lastReported = -1;
+        // When _lastReported last CHANGED. Apple publishes whole seconds; the moment a new
+        // number appears is (approximately) the moment the audio crossed that second, so
+        // "now - _lastRepAt" is the sub-second phase the reported value is missing. Seeding
+        // mid-song with a flat lead ignored that phase and landed up to a second early --
+        // which is exactly the "restart the card and the lyric jumps" report.
+        DateTime _lastRepAt = DateTime.MinValue;
+        // True while the anchor was seeded without knowing the sub-second phase (cold start:
+        // we had no previous report to measure it from). The first report change after that
+        // re-anchors precisely; it happens within a second of startup, usually before the
+        // first lyric even arrives, and a sub-0.8s shift only slews the card's clock.
+        bool _phasePending;
         int _frozenPolls;
         int _audiblePolls;
         double _deltaSum;
@@ -1210,6 +1221,11 @@ namespace Amc
             double reported = tlOk ? (tlPos - tlStart).TotalSeconds : (_anchorValid ? _anchorPos.TotalSeconds : 0.0);
             bool frozen = false;
             double predicted = 0.0;
+            // Measured by ear (2026-12-10): with the clock anchored on the reported second the
+            // lyrics ran 1.6s late, so Apple's timeline trails the audio output by that much.
+            // Other players report the output position directly and need no shift.
+            bool appleStyle = (np.Aumid ?? "").StartsWith("AppleInc.", StringComparison.OrdinalIgnoreCase);
+            double reportLag = appleStyle ? 1.6 : 0.0;
             if (!_anchorValid)
             {
                 // Start our free-run clock slightly ahead of the truncated value: the app reports
@@ -1222,7 +1238,15 @@ namespace Amc
                 // rest of the song ~1.2s behind -- which is why the lyric offset used to "change
                 // after closing and reopening the card" (2026-12-10). Match the audio in both cases:
                 // no lead at the head of a song, the full report lag in the middle of one.
-                double seedLead = 0.35;
+                // Sub-second phase: a whole-second report is up to 1s stale by the time we
+                // read it. If the number changed recently, the audio is (now - change) past it.
+                double phase = 0.5;
+                if (_lastRepAt > DateTime.MinValue && _lastReported >= 0.0
+                    && Math.Abs(_lastReported - reported) < 1.5)
+                    phase = Math.Max(0.0, Math.Min(0.98, (DateTime.Now - _lastRepAt).TotalSeconds));
+                _phasePending = !(_lastRepAt > DateTime.MinValue && _lastReported >= 0.0
+                    && Math.Abs(_lastReported - reported) < 1.5);
+                double seedLead = reportLag + 0.05 + phase;
                 double seed = reported + seedLead;
                 LyricsService.Log("smtc seed reported=" + reported.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                     + " lead=" + seedLead.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
@@ -1268,10 +1292,25 @@ namespace Amc
                     // between writes our own clock is the better source, so an unchanged value
                     // there is the design, not a frozen player.
                     _frozenPolls = 0;
-                    _lastReported = reported;
+                    _lastReported = reported; _lastRepAt = nowLocal;
                 }
                 else if (!reportedMoved) _frozenPolls++;
-                else { _frozenPolls = 0; _lastReported = reported; }
+                else
+                {
+                    _frozenPolls = 0;
+                    _lastReported = reported;
+                    _lastRepAt = nowLocal;
+                    if (_phasePending && !kugouDriven)
+                    {
+                        // The audio crossed this second just now: re-anchor exactly.
+                        _phasePending = false;
+                        _anchorPos = TimeSpan.FromSeconds(reported + reportLag + 0.05);
+                        _anchorAt = nowLocal;
+                        _anchorPlaying = np.Playing;
+                        LyricsService.Log("smtc phase pin reported="
+                            + reported.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
+                    }
+                }
                 frozen = !kugouDriven && _frozenPolls > 15;   // ~3s at the 200ms poll rate
 
                 // Apple reports the position truncated to whole seconds and refreshes it in
@@ -1284,7 +1323,10 @@ namespace Amc
                 // reported instead (err = delta) made the clock settle ~1.2s late on songs whose
                 // first report arrived before the audio really started, which is the "starts at
                 // 0.0, ends up needing 1.2" report (2026-12-10, R.E.D.).
-                double reportLag = 0.0;
+                // Measured by ear on 2026-12-10: after a mid-song restart with the clock
+                // anchored exactly on the reported second, lyrics ran 1.6s late. Apple's
+                // timeline is the decoder position, the speakers are a buffer further on.
+
                 double delta = reported - predicted;
                 double err = delta + reportLag;
                 double ad = Math.Abs(err);

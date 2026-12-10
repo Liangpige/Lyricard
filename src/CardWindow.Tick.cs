@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // CardWindow.cs
 //
 /// The desktop card itself: one always-on-top, click-through-where-empty window that
@@ -296,6 +296,7 @@ namespace Amc
             // back. Acting on every one of those made the card flash old line -> waiting -> old
             // line -> new song. So require a key to hold still before we believe it.
             string rawKey = (np.Aumid ?? "") + "|" + (np.Title ?? "");
+            _songKey = Config.SongKey(np.Aumid, np.Title, np.Artist);
             if (rawKey != _seenKey)
             {
                 _seenKey = rawKey;
