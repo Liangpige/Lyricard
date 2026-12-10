@@ -1222,7 +1222,7 @@ namespace Amc
                 // rest of the song ~1.2s behind -- which is why the lyric offset used to "change
                 // after closing and reopening the card" (2026-12-10). Match the audio in both cases:
                 // no lead at the head of a song, the full report lag in the middle of one.
-                double seedLead = (reported > 0.50 && !kugouDriven && Players.IsAppleMusic(np.Aumid)) ? 1.60 : 0.35;
+                double seedLead = 0.35;
                 double seed = reported + seedLead;
                 LyricsService.Log("smtc seed reported=" + reported.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                     + " lead=" + seedLead.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
@@ -1259,6 +1259,9 @@ namespace Amc
                 // seconds at a time; correcting against a repeat is what dragged the clock back
                 // every poll during a song's first seconds.
                 bool reportedMoved = Math.Abs(reported - _lastReported) >= 0.5;
+                // A seek shows up as one big jump between polls; drifting 1% slower than wall
+                // clock does not. Only the former may re-anchor a free-running clock.
+                double repJump = _lastReported > 0.0 ? Math.Abs(reported - _lastReported) : 0.0;
                 if (kugouDriven)
                 {
                     // KuGou's number only changes when its ini is rewritten (about every 30 s);
@@ -1281,7 +1284,7 @@ namespace Amc
                 // reported instead (err = delta) made the clock settle ~1.2s late on songs whose
                 // first report arrived before the audio really started, which is the "starts at
                 // 0.0, ends up needing 1.2" report (2026-12-10, R.E.D.).
-                double reportLag = (!kugouDriven && Players.IsAppleMusic(np.Aumid)) ? 1.60 : 0.0;
+                double reportLag = 0.0;
                 double delta = reported - predicted;
                 double err = delta + reportLag;
                 double ad = Math.Abs(err);
@@ -1339,49 +1342,25 @@ namespace Amc
                     _anchorPos = TimeSpan.FromSeconds(predicted);
                     _anchorAt = nowLocal;
                 }
-                else if (ad > 4.0 && !Players.IsLaggyTimeline(np.Aumid))
+                else if ((repJump > 2.5 || ad > 8.0) && !Players.IsLaggyTimeline(np.Aumid))
                 {
                     // Not for NetEase / KuGou / MD3Music: their "position" wanders (0.35 for a
                     // while, then a jump to a number tens of seconds off), and re-anchoring to
                     // it made the bar - and the lyric line - snap backwards mid-song.
-                    LyricsService.Log("smtc resync seek delta=" + err.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                    LyricsService.Log("smtc resync seek jump="
+                        + repJump.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                        + " delta=" + err.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                         + " reported=" + reported.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
                         + " frozen=" + frozen + " play=" + np.Playing);
                     _anchorPos = TimeSpan.FromSeconds(reported + reportLag);
                     _anchorAt = nowLocal;
                 }
-                else if (ad > 0.30 && !Players.IsLaggyTimeline(np.Aumid))
-                {
-                    // Dead zone of 2s used to let the error grow to 2s before anything happened:
-                    // Apple's report makes our clock look ~0.9% fast, so the gap crept up to
-                    // "0.0 at the start, 1.2 a minute later" and only then got yanked back in
-                    // 0.2s steps. 0.6s keeps it honest; the small per-poll cap keeps every step
-                    // well under the 0.8s snap and the 0.35s line hysteresis.
-                    double fix = err * 0.4;
-                    if (fix > 0.08) fix = 0.08;
-                    if (fix < -0.08) fix = -0.08;
-                    // Pulling the clock *back* is what made the first lyric lines stutter. A player
-                    // reports a bogus 0.35 s while it boots a track (Apple Music sits there for ~2 s)
-                    // and then repeats one number for seconds at a time, so "we are ahead" is stale
-                    // data, not drift. The old code answered every such poll with a -0.8 s yank;
-                    // the card snaps on corrections over 0.8 s and the line hysteresis only guards
-                    // 0.35 s, so two close lines flickered back and forth. Now: no backwards pull
-                    // while the track is young, and afterwards only on a genuinely new reading and
-                    // in slices too small to un-show a line. Real backward seeks are handled by the
-                    // resync branch above.
-                    if (fix < 0)
-                    {
-                        if (predicted < 5.0 || !reportedMoved) fix = 0;
-                        else if (fix < -0.20) fix = -0.20;
-                    }
-                    if (fix >= 0.01 || fix <= -0.01)
-                    {
-                        LyricsService.Log("smtc nudge " + fix.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
-                            + " (err=" + err.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + ")");
-                        _anchorPos = TimeSpan.FromSeconds(predicted + fix);
-                        _anchorAt = nowLocal;
-                    }
-                }
+                // No small corrections while a track plays. Apple's reported position runs
+                // ~1% slow (measured 2026-12-10: 40.4s of wall clock bought 40.0s of report),
+                // so 'we are ahead of the report' is drift, not error: following it walked the
+                // clock back ~1.2s over three minutes and made lyrics progressively late. The
+                // clock free-runs from the anchor instead; only a >4s jump re-anchors (seek) or
+                // a track change reseeds it.
                 else
                 {
                     // Once per 10s, record what the correction loop is comparing. Cheap (one line
