@@ -164,7 +164,7 @@ Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询
 ## 隐私
 
 - **无遥测、无账号、无统计**：只在取歌词/封面和检查更新时联网：歌词源（本地文件、QQ、网易云、lrclib、酷狗）、封面兜底（iTunes、QQ）与 GitHub Releases API；没有任何后台上报。
-- 日志（`data\amc.log`）只记状态与计数，不记账号、不记曲库；本机路径在写入前会被替换成 `%APPDATA%` / `%APPDIR%` 这类占位符，超过 5 MB 自动轮转成 `amc.log.1`。
+- 日志（`data\amc.log`）**会记录歌名、艺人、专辑名**，以及歌词接口的请求结果（查询串里带着歌名）—— 排错必需，贴到 issue 之前请先自己看一眼能否公开；不记账号，也不做播放历史汇总。本机路径在写入前会被替换成 `%APPDATA%` / `%APPDIR%` 这类占位符，超过 5 MB 自动轮转成 `amc.log.1`；「关于 → 导出诊断日志」打包的是同一份内容。
 - 注册表只写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Lyricard`（开机自启，可在主页关）。
 - 权限是 `asInvoker`：不需要管理员。
 - **exe 没有代码签名**：SmartScreen / 杀软可能对首次运行提示；请只从本仓库 Releases 下载，并用发行页的 sha256 自行校验。内置更新器只会覆盖 sha256 校验通过的文件，资产缺 digest 时直接拒绝并提示手动下载。
@@ -255,7 +255,7 @@ Players such as NetEase never publish a real position through the system session
 - **Ten players** out of the box (Apple Music, Spotify, NetEase, QQ Music, Kugou, MD3Music, Salt Player, LX Music, MusicBee, Windows Media Player); the home page always lists every one of them and dims the ones it cannot see on this machine; positions come from SMTC anchors plus the card's own clock, with per-player handling for clients that lie about state or never report a position.
 - **Lyrics** come from QQ Music, NetEase, Kugou and lrclib in parallel, plus local `.lrc` files; a picker lists candidates with match percentages. An optional AMLL corpus (CC0) adds TTML timing for NetEase and QQ Music, scored against the platform lyric instead of always winning. A fetch that dies on the wire is retried once and never cached as "no lyrics"; upgrading to this build clears the stale markers earlier versions left behind. Bilingual LRC files that list the original, its translation and a romanization as separate rows now show **the original only**: the song's own script is detected first (or taken from the title/artist), and only files where nearly every row alternates scripts are treated as translations — a Korean verse followed by an English chorus keeps every line.
 - **First run** shows one notice when the window is opened by hand: this is free and open source, so a paid copy means a reseller — ask for a refund and report them. It never appears on autostart.
-- **Privacy**: no telemetry, no account, no analytics. The only network calls are lyric lookups and the GitHub Releases API for the updater; the only registry write is the `HKCU\...\Run` autostart entry.
+- **Privacy**: no telemetry, no account, no analytics. The only network calls are lyric lookups and the GitHub Releases API for the updater; the only registry write is the `HKCU\...\Run` autostart entry. The log (`data\amc.log`) **does record song titles, artists and album names**, along with lyric lookup results whose URLs carry the title — that is what makes a bug report diagnosable, so read it before posting. Paths are replaced with `%APPDATA%` / `%APPDIR%` placeholders before writing, and the file rotates at 5 MB.
 
 Build: `bash build.sh` (in-box csc, explicit file list; set `LYRICARD_INSTALL` to deploy), `bash build.sh dist` for a zip. MIT licensed.
 
