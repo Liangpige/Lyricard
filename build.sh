@@ -23,7 +23,7 @@ REF="C:/Program Files (x86)/Reference Assemblies/Microsoft/Framework/.NETFramewo
 APP="Lyricard"
 # The one and only place the version is written. build.sh then generates
 # src/VersionInfo.g.cs so the UI strings and the updater read the same value.
-VERSION="0.5.9"
+VERSION="0.5.10"
 # Where "bash build.sh" deploys. Leave empty (or set LYRICARD_INSTALL) to only build.
 INSTALL="${LYRICARD_INSTALL:-}"
 

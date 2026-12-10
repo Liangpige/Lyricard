@@ -10,8 +10,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$Zip,
     [Parameter(Mandatory = $true)][string]$Version,
-    [string]$Pfx = "E:\DSH02\lyricard-signing\lyricard-signing.pfx",
-    [string]$PasswordFile = "E:\DSH02\lyricard-signing\password.txt",
+    [string]$Pfx = (Join-Path $env:USERPROFILE "lyricard-signing\lyricard-signing.pfx"),
+    [string]$PasswordFile = (Join-Path $env:USERPROFILE "lyricard-signing\password.txt"),
     [string]$OutDir = "dist"
 )
 

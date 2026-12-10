@@ -9,7 +9,7 @@
 # ASCII only: this file must run under Windows PowerShell with -ExecutionPolicy Bypass.
 
 param(
-    [string]$OutDir = "E:\DSH02\lyricard-signing",
+    [string]$OutDir = (Join-Path $env:USERPROFILE "lyricard-signing"),
     [string]$Password = "",
     [string]$Subject = "CN=Lyricard Release Signing"
 )

@@ -1,7 +1,7 @@
 # 发布签名方案调研（更新器 / 代码签名）
 
 > 状态：调研 + 第一层落地（SHA-256 清单）。Authenticode 是否上，等主人拍板。
-> 对应审查文档：`E:\DSH02\lyricard-review.md` P2-2「更新器无签名、摘要可选」、路线图「更新器签名/代码签名调研」。
+> 对应审查项：「更新器无签名、摘要可选」与路线图里的「更新器签名 / 代码签名调研」。
 
 ## 1. 现状（对着代码核过）
 
@@ -52,7 +52,7 @@
 
 组件：
 
-- `tools/make-signing-key.ps1`：`New-SelfSignedCertificate` 生成 RSA-2048，私钥导出成**密码保护的 PFX**（默认 `E:\DSH02\lyricard-signing\lyricard-signing.pfx`，仓库外），公钥参数打印成常量；生成完立刻从证书库删掉证书，PFX 是唯一私钥副本。
+- `tools/make-signing-key.ps1`：`New-SelfSignedCertificate` 生成 RSA-2048，私钥导出成**密码保护的 PFX**（默认 `%USERPROFILE%\lyricard-signing\lyricard-signing.pfx`，仓库外），公钥参数打印成常量；生成完立刻从证书库删掉证书，PFX 是唯一私钥副本。
 - `tools/sign-release.ps1 -Zip <zip> -Version vX.Y.Z`：算 zip 的 sha256，签 `vX.Y.Z\nsha256`（UTF-8、PKCS#1 v1.5、SHA-256），写 `dist\sig.txt`（base64，单行）和 `dist\sha256sums.txt`；签完立刻用证书公钥自检一次。
 - `src/UpdateKey.g.cs`（生成物，进仓库的只有**公钥**）：`PublicModulus` / `PublicExponent` / `KeyId = 4991e16b6c7c7a1f`。
 - `src/UpdateSig.cs`：`Payload(version, sha)` 与 `Verify` / `VerifyWith`；签名长度必须 256 字节，任何异常都按失败。

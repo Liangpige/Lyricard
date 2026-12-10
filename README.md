@@ -5,7 +5,7 @@
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](#快速使用)
-[![Version](https://img.shields.io/badge/version-v0.5.9-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
+[![Version](https://img.shields.io/badge/version-v0.5.10-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-success.svg)](#自己编译)
 
 ![](docs/card.png)
@@ -130,7 +130,7 @@ Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询
 - 用会话给的锚点 + 自己的秒表走时间；只在真正跳变时重锚（2 秒死区，2~4 秒最多拉 40%，>4 秒才硬对齐）。
 - 网易云这类完全不报位置的客户端：判据冻结 0.5 秒、跳过重锚，只走自走时钟，并放弃「可信位置」判断。
 - 曲末不抽搐：接近结尾时锁存位置，等下一首真的开始再解锁。
-- 手动微调：歌词页「提前/延后 0.1s」「提前/延后 0.5s」，偏移会存盘。
+- 手动微调：歌词页【总体时间轴微调】的四个按钮改的是**全局偏移**；【单曲歌词偏移单独调节】打开后，卡片右键菜单与那四个按钮只改**当前这首**，并且记住（「查看已有…」里可以逐条改/删）。两值是叠加的：最终偏移 = 总体 + 单曲（例：总体 1.0、单曲 -0.5 → 这首用 0.5）。
 
 ## 歌词
 
@@ -159,7 +159,7 @@ Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询
 
 ## 更新
 
-「关于」页 → 检查更新：读 GitHub Releases 的最新版本，比版本号；有新版会显示大小，点「下载并安装」静默下载到临时目录、校验 sha256（用资产 digest），退出后替换 exe 并重启。不改注册表、不写系统目录。
+「关于」页 → 检查更新：读 GitHub Releases 的最新版本，比版本号；有新版会显示大小，点「下载并安装」静默下载到临时目录，先校验资产摘要（sha256），再验 `sha256sums.txt.sig` 的 RSA-2048 签名，两者都过才替换 exe 并重启；缺摘要或缺签名一律拒绝。不改注册表、不写系统目录。
 
 ## 隐私
 
@@ -167,7 +167,7 @@ Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询
 - 日志（`data\amc.log`）**会记录歌名、艺人、专辑名**，以及歌词接口的请求结果（查询串里带着歌名）—— 排错必需，贴到 issue 之前请先自己看一眼能否公开；不记账号，也不做播放历史汇总。本机路径在写入前会被替换成 `%APPDATA%` / `%APPDIR%` 这类占位符，超过 5 MB 自动轮转成 `amc.log.1`；「关于 → 导出诊断日志」打包的是同一份内容。
 - 注册表只写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Lyricard`（开机自启，可在主页关）。
 - 权限是 `asInvoker`：不需要管理员。
-- **exe 没有代码签名**：SmartScreen / 杀软可能对首次运行提示；请只从本仓库 Releases 下载，并用发行页的 sha256 自行校验。内置更新器只会覆盖 sha256 校验通过的文件，资产缺 digest 时直接拒绝并提示手动下载。
+- **exe 没有代码签名**：SmartScreen / 杀软可能对首次运行提示；请只从本仓库 Releases 下载，并用发行页的 sha256 自行校验。内置更新器只会覆盖「摘要与签名都校验通过」的文件，资产缺摘要或签名时直接拒绝并提示手动下载。
 - 第一次**手动**打开主页面时会提示一次「这是免费开源软件，付费购买请退款并举报商家」，之后不再弹（`--background` 自启不会弹）。
 
 ## 快速使用
@@ -176,8 +176,8 @@ Release 页给三个文件，按需要挑一个：
 
 | 文件 | 适合 |
 | --- | --- |
-| `Lyricard-v0.5.9.zip` | 完整包（`INSTALL.md` / `LICENSE` / `README.md` / `Make shortcut.cmd` 都在里面） |
-| `Lyricard-v0.5.9.exe` | 只要程序本体；放进任意有写权限的目录就能跑，`data\` 会建在它旁边 |
+| `Lyricard-v0.5.10.zip` | 完整包（`INSTALL.md` / `LICENSE` / `README.md` / `Make shortcut.cmd` 都在里面） |
+| `Lyricard-v0.5.10.exe` | 只要程序本体；放进任意有写权限的目录就能跑，`data\` 会建在它旁边 |
 | `sha256sums.txt` | 上面两个文件的 SHA-256，想核对就核对 |
 
 1. 解压到**自己有写权限**的目录（例如 `%USERPROFILE%\Apps\Lyricard`），别放 `C:\Program Files`。
@@ -193,7 +193,7 @@ Release 页给三个文件，按需要挑一个：
 
 ```bash
 LYRICARD_INSTALL="/path/to/your/install" bash build.sh   # 编译 + 部署（不设变量只编译）
-bash build.sh dist       # 另外生成 dist/Lyricard-v0.5.9.zip（并复制到桌面、清掉桌面上其它版本的 zip）
+bash build.sh dist       # 另外生成 dist/Lyricard-v0.5.10.zip（并复制到桌面、清掉桌面上其它版本的 zip）
 bash build.sh desktop    # 同 dist
 bash tools/smoke.sh      # 编译完跑一遍冒烟测试（解析/多行窗口/更新器换文件/卸载保留歌词与版式/配置回退）
 cmd /c tools\test.cmd     # 全套测试：cfg 往返 + 布局自检 + 冒烟（CI 对 PR 跑的就是这一条）

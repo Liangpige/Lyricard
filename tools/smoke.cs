@@ -32,7 +32,7 @@ static class Smoke
             Environment.Exit(2);
         }
         // Load the bytes, not the path: the binder chokes on a non-ASCII path (the
-        // workspace lives under E:\DSH工作区), while File.ReadAllBytes does not care.
+        // workspace path contains non-ASCII characters), while File.ReadAllBytes does not care.
         asm = Assembly.Load(File.ReadAllBytes(exe));
         Console.WriteLine("loaded " + asm.GetName().Name + " from " + exe);
 
