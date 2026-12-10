@@ -84,12 +84,6 @@ namespace Amc
         GlobalSystemMediaTransportControlsSession _subSess;
         Windows.Foundation.TypedEventHandler<GlobalSystemMediaTransportControlsSessionManager,
             Windows.Media.Control.CurrentSessionChangedEventArgs> _hManager;
-        Windows.Foundation.TypedEventHandler<GlobalSystemMediaTransportControlsSession,
-            Windows.Media.Control.MediaPropertiesChangedEventArgs> _hProps;
-        Windows.Foundation.TypedEventHandler<GlobalSystemMediaTransportControlsSession,
-            Windows.Media.Control.PlaybackInfoChangedEventArgs> _hPlay;
-        Windows.Foundation.TypedEventHandler<GlobalSystemMediaTransportControlsSession,
-            Windows.Media.Control.TimelinePropertiesChangedEventArgs> _hTime;
 
         /// <summary>Asks the poll thread to read again right away (an event fired).</summary>
         void Wake()
@@ -327,14 +321,11 @@ namespace Amc
 
         public void Start()
         {
-            // Root the WinRT handlers before anything subscribes: a lambda that only lives in
-            // the event source can be collected and the events then silently stop arriving.
+            // Root the manager handler: a lambda that only lives in the event source can be
+            // collected, and then CurrentSessionChanged silently stops arriving.
             if (_hManager == null)
             {
                 _hManager = delegate { Wake(); };
-                _hProps = delegate { Wake(); };
-                _hPlay = delegate { Wake(); };
-                _hTime = delegate { Wake(); };
             }
             _thread = new Thread(Loop);
             _thread.IsBackground = true;
