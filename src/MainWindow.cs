@@ -137,6 +137,31 @@ namespace Amc
             _playersTick.Start();
         }
 
+        /// <summary>
+        /// Refreshes the "this song: x s" line once a second. The value changes when the player
+        /// moves to the next song, or when an entry is deleted in 查看已有..., neither of which
+        /// goes through this page's own buttons.
+        /// </summary>
+        void StartSongOffsetWatch()
+        {
+            if (_songOffTick != null) { _songOffTick.Start(); return; }
+            _songOffTick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _songOffTick.Tick += delegate { RefreshSongNow(); };
+            _songOffTick.Start();
+        }
+
+        void RefreshSongNow()
+        {
+            TextBlock label = _songNowLabel;
+            if (label == null || !IsVisible || _page != "lyrics") return;
+            string s = Strings.F("lbl.songOffNow", SongOffsetLabel());
+            if (label.Text != s)
+            {
+                LyricsService.Log("songnow " + label.Text + " -> " + s);
+                label.Text = s;
+            }
+        }
+
         public static MainWindow Open(Config cfg, CardWindow card)
         {
             if (_open == null)
@@ -146,6 +171,7 @@ namespace Amc
             }
             if (!_open.IsVisible) _open.Show();
             _open.StartPlayersWatch();
+            _open.StartSongOffsetWatch();
             if (_open.WindowState == WindowState.Minimized) _open.WindowState = WindowState.Normal;
             _open.Activate();
 
@@ -930,6 +956,8 @@ namespace Amc
         // player started afterwards stayed "not detected" until the page was re-entered. Poll the
         // process table (cheap) and rebuild only when the set of running players actually changes.
         DispatcherTimer _playersTick;
+        DispatcherTimer _songOffTick;
+        TextBlock _songNowLabel;
         string _playersSig;
 
         // ---- update state (see Updater.cs) ----
@@ -1438,6 +1466,7 @@ namespace Amc
             // The ScrollViewer dies with the old Content, so capture the offset first and let
             // SetPage put the freshly built page back at the same place (and skip the transition).
             _pendingScroll = _scroll == null ? 0.0 : _scroll.VerticalOffset;
+            _songNowLabel = null;
             if (_railHost != null) _railHost.Content = null;
             Title = Strings.T("app.title");
             Content = BuildUi();
@@ -1788,10 +1817,13 @@ namespace Amc
             // expects it to remember anything.
             var songNudge = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
             var songNowText = Body(Strings.F("lbl.songOffNow", SongOffsetLabel()), 12);
+            // The once-a-second refresh keeps this line honest: deleting an entry in
+            // 查看已有... or letting the player move on changes the value with no click here.
+            _songNowLabel = songNowText;
             Action<double> songNudgeAction = delegate(double d)
             {
                 try { _card.NudgeOffset(d); } catch { }
-                songNowText.Text = Strings.F("lbl.songOffNow", SongOffsetLabel());
+                RefreshSongNow();
             };
             var songNudgeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
             songNudgeRow.Children.Add(Pill(Strings.T("lyr.early05"), delegate { songNudgeAction(0.5); }, false));
@@ -1811,6 +1843,8 @@ namespace Amc
                 {
                     _cfg.SaveDebounced();
                     try { _card.ApplyLook(); _card.RefreshLyricGeometry(); } catch { }
+                    // Deleting the current song's entry changes this line with no click here.
+                    RefreshSongNow();
                 });
             }, false));
             box.Children.Add(songListBar);
