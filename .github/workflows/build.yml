@@ -53,6 +53,13 @@ jobs:
         shell: bash
         run: bash tools/smoke.sh
 
+      # Pull requests run the whole suite through the one entry point developers
+      # use locally: cfg round-trip + layout self-test + smoke tests.
+      - name: All tests (tools/test.cmd)
+        if: github.event_name == 'pull_request'
+        shell: cmd
+        run: tools\test.cmd
+
       - name: Check output
         shell: pwsh
         run: |

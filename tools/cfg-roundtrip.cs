@@ -86,3 +86,24 @@ static class T
         Environment.Exit(fails == 0 ? 0 : 1);
     }
 }
+
+// ---- test stubs -------------------------------------------------------------
+// CardConfig.cs calls Amc.Config.Dir and TextMetrics.WidthForChars. The real
+// ones live in Config.cs (INI + file IO) and TextMetrics.cs (WPF glyph
+// measurement, needs PresentationCore); neither is exercised here, so tiny
+// stubs keep these harnesses pure logic and free of WPF references.
+namespace Amc
+{
+    static class TextMetrics
+    {
+        public static double WidthForChars(int chars, double size, bool bold, double fallback)
+        {
+            return fallback;
+        }
+    }
+
+    static class Config
+    {
+        public static string Dir { get { return System.IO.Path.GetTempPath(); } }
+    }
+}
