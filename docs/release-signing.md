@@ -48,14 +48,30 @@
    - 密钥轮换：`src/UpdateKey.g.cs` 允许放多把公钥（`KeyId` 前缀），轮换时新旧并存一个版本。
 3. **S3/S4 视预算再定**：它改善的是「用户第一次双击时少一次 SmartScreen 警告」，与 S2 的供应链保护是两件事。买之前先确认：愿意每年付费 + 保管硬件令牌 + 接受签名后换机器要迁移证书。
 
-## 5. 若走 S2 的具体改动清单（下一版）
+## 5. S2 已实现（2026-12-10）
 
-- `tools/make-signing-key.ps1`：生成 RSA-2048 密钥对，私钥导出为密码保护的 PFX（默认写到仓库外），公钥参数打印成 C# 常量。
-- `tools/sign-release.ps1 -Zip dist\Lyricard-vX.zip -Key <pfx>`：算 zip 的 sha256，签 `version\nsha256`，输出 `dist\sig.txt` 与 `dist\sha256sums.txt`。
-- `src/UpdateKey.g.cs`（生成物，进仓库的只有**公钥**）：`KeyId` + `Modulus` + `Exponent`。
-- `src/Updater.cs`：拿到 digest 后校验 `sig`；没有 `sig` 时按「未配置签名」处理并记日志（与现在的行为一致，避免没发签名时更新器全挂）。
-- `tools/smoke.cs`：加「验签通过 / 篡改摘要被拒 / 换版本号被拒」三条。
-- 文档：README「校验下载」一节 + 本文件的「密钥保管与丢失预案」。
+组件：
+
+- `tools/make-signing-key.ps1`：`New-SelfSignedCertificate` 生成 RSA-2048，私钥导出成**密码保护的 PFX**（默认 `E:\DSH02\lyricard-signing\lyricard-signing.pfx`，仓库外），公钥参数打印成常量；生成完立刻从证书库删掉证书，PFX 是唯一私钥副本。
+- `tools/sign-release.ps1 -Zip <zip> -Version vX.Y.Z`：算 zip 的 sha256，签 `vX.Y.Z\nsha256`（UTF-8、PKCS#1 v1.5、SHA-256），写 `dist\sig.txt`（base64，单行）和 `dist\sha256sums.txt`；签完立刻用证书公钥自检一次。
+- `src/UpdateKey.g.cs`（生成物，进仓库的只有**公钥**）：`PublicModulus` / `PublicExponent` / `KeyId = 4991e16b6c7c7a1f`。
+- `src/UpdateSig.cs`：`Payload(version, sha)` 与 `Verify` / `VerifyWith`；签名长度必须 256 字节，任何异常都按失败。
+- `src/Updater.cs`：release 的资产里找 `sig.txt`；**有内置公钥时**，缺签名或验签失败都拒绝安装（删掉临时 zip 并报错）；没有公钥的开发者构建仍走「只验摘要」，并记一行日志。
+- `tools/smoke.cs`：「验签通过 / 篡改摘要被拒 / 版本号被换被拒 / 垃圾/空签名被拒」+ 断言本构建确实带公钥，smoke 现为 **16/16**。
+- `build.sh`：源清单已加 `UpdateSig.cs`、`UpdateKey.g.cs`；`dist` 分支照旧写 `sha256sums.txt`。
+
+发布流程（从 0.5.10 起）：
+
+1. `bash build.sh dist` → 得到 zip 与 `sha256sums.txt`。
+2. `powershell -NoProfile -ExecutionPolicy Bypass -File tools/sign-release.ps1 -Zip dist\Lyricard-vX.Y.Z.zip -Version vX.Y.Z`
+3. `gh release create vX.Y.Z dist/Lyricard-vX.Y.Z.zip dist/sig.txt dist/sha256sums.txt ...`
+4. 上传完用 `gh release download` 下回 `sig.txt`，在本地任意一份新构建上跑一次验签（或直接跑 `tools/smoke.exe`）。
+
+密钥保管：
+
+- PFX 与 `password.txt` 只放在离线介质（U 盘 / 加密盘）与这台机器的一个非仓库目录；**绝不进仓库、不进 CI、不进云同步**。
+- 密码轮换：重新 `Export` 一次 PFX 即可，公钥不变，已发布版本的签名仍然有效。
+- 私钥丢失/泄露：立刻 `make-signing-key.ps1` 生成新密钥、替换 `UpdateKey.g.cs`、**涨版本号**发布；旧版本的用户会因「验签失败」而拒绝自动更新，需要手动下载 —— 这是预期的失败方向。
 
 ## 6. 若走 S3/S4 的具体改动清单
 
@@ -71,5 +87,5 @@
 ## 7. 验收对照（审查文档第 5 节）
 
 - [x] 更新：无 digest 拒绝（P0-3 已做）
-- [ ] 代码签名或至少发布 SHA-256 + 签名文件 → **SHA-256 清单已加；签名待 S2**
-- [ ] 发布流程有签名方案 → 本文档 + 上述清单
+- [x] 代码签名或至少发布 SHA-256 + 签名文件 → **SHA-256 清单 + `sig.txt` 离线 RSA 签名已加（S2）**
+- [x] 发布流程有签名方案 → 本文档第 5 节 + `tools/sign-release.ps1`

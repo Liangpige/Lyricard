@@ -15,6 +15,8 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 
 static class Smoke
 {
@@ -49,6 +51,7 @@ static class Smoke
         Run("config text parses and recovers from its backup", ConfigTextIo);
         Run("lyric cache keys, markers and pruning", LyricCacheIo);
         Run("source race prefers the calmer, simplified copy", SourceRaceBestOf);
+        Run("release signature verifies and rejects tampering", UpdateSignature);
 
         Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
         Environment.Exit(fail == 0 ? 0 : 1);
@@ -421,6 +424,40 @@ static class Smoke
         {
             try { Directory.Delete(dir, true); } catch { }
         }
+    }
+
+    static void UpdateSignature()
+    {
+        Type t = asm.GetType("Amc.UpdateSig");
+        if (t == null) throw new Exception("Amc.UpdateSig is missing");
+        var hasKey = t.GetProperty("HasKey", BindingFlags.Public | BindingFlags.Static);
+        if (hasKey == null || !(bool)hasKey.GetValue(null, null))
+            throw new Exception("this build has no pinned publisher key");
+
+        // Throwaway key: the shipped one has no private half on disk, on purpose.
+        var rsa = new RSACryptoServiceProvider(2048);
+        rsa.PersistKeyInCsp = false;
+        RSAParameters p = rsa.ExportParameters(true);
+        string mod = Convert.ToBase64String(p.Modulus);
+        string exp = Convert.ToBase64String(p.Exponent);
+
+        const string ver = "v0.5.10";
+        const string sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        byte[] hash;
+        using (var h = SHA256.Create()) hash = h.ComputeHash(Encoding.UTF8.GetBytes(ver + "\n" + sha));
+        string sig = Convert.ToBase64String(rsa.SignHash(hash, "SHA256"));
+
+        MethodInfo v = t.GetMethod("VerifyWith", BindingFlags.Public | BindingFlags.Static);
+        Func<string, string, string, bool> check = delegate(string a, string b2, string c)
+        {
+            return (bool)v.Invoke(null, new object[] { a, b2, c, mod, exp });
+        };
+
+        if (!check(ver, sha, sig)) throw new Exception("a valid signature was rejected");
+        if (check(ver, sha.Replace('0', '1'), sig)) throw new Exception("a tampered digest was accepted");
+        if (check("v0.5.11", sha, sig)) throw new Exception("a signature replayed on another version was accepted");
+        if (check(ver, sha, "not base64!!")) throw new Exception("garbage was accepted");
+        if (check(ver, sha, "")) throw new Exception("an empty signature was accepted");
     }
 
     // ---------- helpers ----------
