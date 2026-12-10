@@ -407,12 +407,12 @@ namespace Amc
             Both("nav.update", "更新", "Update");
             Both("upd.navTip", "发现新版本 v{0}", "Version {0} is available");
             Both("upd.auto", "启动时检查更新", "Check for updates at startup");
-            Both("page.lyr.timing", "时间轴微调", "Timing");
+            Both("page.lyr.timing", "总体时间轴微调", "Overall timing");
             Both("lyr.early05", "提前 0.5s", "-0.5s");
             Both("lyr.early01", "提前 0.1s", "-0.1s");
             Both("lyr.late01", "延后 0.1s", "+0.1s");
             Both("lyr.late05", "延后 0.5s", "+0.5s");
-            Both("lyr.offset", "当前偏移：{0} 秒（正数=歌词提前）", "Current offset: {0}s (positive = lyrics earlier)");
+            Both("lyr.offset", "总体偏移：{0} 秒（正数=歌词提前）", "Overall offset: {0}s (positive = lyrics earlier)");
             Both("page.lyr.autoclean", "定期清理缓存", "Scheduled cleanup");
             Both("page.lyr.autoclean.on", "按间隔自动清理", "Clean up automatically");
             Both("page.lyr.autoclean.days", "间隔（天）", "Every (days)");
@@ -429,8 +429,9 @@ namespace Amc
             Both("menu.thisLate", "这首歌词延后 0.1s", "This song 0.1s later");
             Both("page.look.songoff", "单曲歌词偏移单独调节", "Per-song lyric offset");
             Both("lbl.songOffOn", "启用单曲偏移", "Enable per-song offsets");
-            Both("page.look.songoff.hint", "开启后，卡片右键菜单的「歌词提前 / 延后」只改当前这首歌，并记住这首歌的偏移；关掉则回到全局一个值。已保存的偏移不会删除，只是开关关闭时暂时不生效。", "When on, the card's right-click lyric nudge changes only the song on screen and remembers it. Off goes back to one global value; saved values are kept but ignored while the switch is off.");
+            Both("page.look.songoff.hint", "最终偏移 = 总体偏移 + 单曲偏移（例：总体 1.0、单曲 -0.5 → 这首用 0.5）。开关关着时，下面的按钮和右键菜单都只改总体值；已保存的单曲值不会被删，只是暂时不生效。", "Final offset = overall + per-song (e.g. overall 1.0 with a -0.5 song gives 0.5). With the switch off, the buttons below and the right-click nudge change the overall value only; saved per-song values are kept but ignored.");
             Both("btn.songOffList", "查看已有…", "Saved offsets…");
+            Both("lbl.songOffNow", "这首：{0} 秒", "This song: {0}s");
             Both("menu.lyricLate", "歌词延后 0.1s", "Lyrics 0.1s later");
             Both("menu.bigger", "放大", "Bigger");
             Both("menu.smaller", "缩小", "Smaller");

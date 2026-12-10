@@ -1720,6 +1720,16 @@ namespace Amc
             return kc;
         }
 
+        /// <summary>Current song's offset as a signed one-decimal string, or "-" when nothing is
+        /// playing / nothing was tuned for this song.</summary>
+        string SongOffsetLabel()
+        {
+            double v = 0;
+            try { v = _card.CurrentSongOffset; } catch { }
+            if (Math.Abs(v) < 0.05) return "0.0";
+            return (v > 0 ? "+" : "") + v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         UIElement LyricsPage()
         {
             var box = new StackPanel();
@@ -1734,9 +1744,12 @@ namespace Amc
             // the same operation is exposed here with a coarser 0.5 s pair for badly timed files.
             box.Children.Add(Section(Strings.T("page.lyr.timing")));
             var offsetText = Body(Strings.F("lyr.offset", _cfg.LyricOffset.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)), 12);
+            // This card is deliberately "overall only": it must keep working the way it always
+            // did even when per-song offsets are on, otherwise a user tuning one song silently
+            // shifts the whole library (or wonders why the global buttons stopped working).
             Action<double> nudge = delegate(double d)
             {
-                try { _card.NudgeOffset(d); } catch { }
+                try { _card.NudgeGlobalOffset(d); } catch { }
                 offsetText.Text = Strings.F("lyr.offset", _cfg.LyricOffset.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
             };
             var timingRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
@@ -1756,13 +1769,41 @@ namespace Amc
             // the switch for "the nudge buttons tune the current song", plus the window that
             // lists and edits everything already tuned.
             box.Children.Add(Section(Strings.T("page.look.songoff")));
+            // Forward slot: the toggle is built before the nudge row it has to grey out.
+            var songNudgeRef = new FrameworkElement[1];
             box.Children.Add(Row(Strings.T("lbl.songOffOn"), Toggle(_cfg.SongOffsetOn, delegate(bool v)
             {
                 _cfg.SongOffsetOn = v;
                 _cfg.SaveDebounced();
                 LyricsService.Log("song offset switch -> " + (v ? "on" : "off"));
+                // The nudge row only means something while the switch is on; grey it instead of
+                // silently writing the global value from a card labelled "per song".
+                DimRows(new FrameworkElement[] { songNudgeRef[0] }, !v);
             })));
             box.Children.Add(Hint(Strings.T("page.look.songoff.hint")));
+
+            // Per-song nudges. Same four steps as the card menu and the overall card, but they
+            // write the current song's value; when the switch is off they fall back to the
+            // overall value (NudgeOffset keeps that behaviour) and the row is dimmed so nobody
+            // expects it to remember anything.
+            var songNudge = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+            var songNowText = Body(Strings.F("lbl.songOffNow", SongOffsetLabel()), 12);
+            Action<double> songNudgeAction = delegate(double d)
+            {
+                try { _card.NudgeOffset(d); } catch { }
+                songNowText.Text = Strings.F("lbl.songOffNow", SongOffsetLabel());
+            };
+            var songNudgeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
+            songNudgeRow.Children.Add(Pill(Strings.T("lyr.early05"), delegate { songNudgeAction(0.5); }, false));
+            songNudgeRow.Children.Add(Pill(Strings.T("lyr.early01"), delegate { songNudgeAction(0.1); }, false));
+            songNudgeRow.Children.Add(Pill(Strings.T("lyr.late01"), delegate { songNudgeAction(-0.1); }, false));
+            songNudgeRow.Children.Add(Pill(Strings.T("lyr.late05"), delegate { songNudgeAction(-0.5); }, false));
+            songNudge.Children.Add(songNudgeRow);
+            songNudge.Children.Add(songNowText);
+            box.Children.Add(songNudge);
+            songNudgeRef[0] = songNudge;
+            DimRows(new FrameworkElement[] { songNudge }, !_cfg.SongOffsetOn);
+
             var songListBar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 2, 0, 2) };
             songListBar.Children.Add(Pill(Strings.T("btn.songOffList"), delegate
             {

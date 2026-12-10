@@ -325,10 +325,36 @@ namespace Amc
             LyricsService.Log("nudge " + (delta > 0 ? "+" : "") + delta.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " offset=" + _cfg.LyricOffset.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
                 + " song=" + _cfg.SongNameFor(_songKey)
                 + " song_off=" + _cfg.SongOffsetFor(_songKey).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
+            RepaintAfterNudge();
+        }
+
+        /// <summary>Always moves the GLOBAL offset, whatever the per-song switch says -- the
+        /// 「总体时间轴微调」 card is about the whole library, so it must not be hijacked by a
+        /// song value (the two are stacked at read time: lead = overall + song).</summary>
+        public void NudgeGlobalOffset(double delta)
+        {
+            _cfg.LyricOffset = Config.Clamp(_cfg.LyricOffset + delta, -10.0, 10.0);
+            _cfg.SaveDebounced();
+            LyricsService.Log("nudge global " + (delta > 0 ? "+" : "")
+                + delta.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)
+                + " offset=" + _cfg.LyricOffset.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
+                + " song_off=" + _cfg.SongOffsetFor(_songKey).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
+            RepaintAfterNudge();
+        }
+
+        /// <summary>The value the current song would add on top of the overall offset.</summary>
+        public double CurrentSongOffset { get { return _cfg.SongOffsetFor(_songKey); } }
+
+        public string CurrentSongTitle { get { return _cfg.SongNameFor(_songKey); } }
+
+        /// <summary>A nudge is an explicit instruction, so it has to be visible *now*: the line
+        /// only changes when the position crosses the next timestamp, and a long line can sit six
+        /// seconds away — which made these buttons feel dead. Drop the anti-bounce guard (a nudge
+        /// may legitimately rewind a line), repaint, and hop once so the click is felt.</summary>
+        void RepaintAfterNudge()
+        {
             _lineIdx = -1;
             try { UpdateLyric(); } catch { }
-            // No text feedback: the card answers with the same little hop it makes when the lyric
-            // advances, so the click is felt without printing numbers over the song.
             try
             {
                 _lineShownAt = DateTime.Now;
