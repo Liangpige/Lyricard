@@ -32,7 +32,7 @@ if errorlevel 1 set FAIL=1
 
 echo.
 echo == smoke tests
-"%CSC%" -nologo -codepage:65001 -out:"%TEMP%\lyricard-smoke.exe" "%~dp0smoke.cs"
+"%CSC%" -nologo -codepage:65001 -r:System.IO.Compression.dll -r:System.IO.Compression.FileSystem.dll -out:"%TEMP%\lyricard-smoke.exe" "%~dp0smoke.cs"
 if errorlevel 1 (
   echo smoke.cs did not compile
   set FAIL=1
