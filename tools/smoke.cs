@@ -55,6 +55,7 @@ static class Smoke
         Run("lyric cache keys, markers and pruning", LyricCacheIo);
         Run("source race prefers the calmer, simplified copy", SourceRaceBestOf);
         Run("release signature verifies and rejects tampering", UpdateSignature);
+        Run("apple lag stays scoped to Apple Music", AppleLagScoped);
 
         Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
         Environment.Exit(fail == 0 ? 0 : 1);
@@ -558,6 +559,25 @@ static class Smoke
         if (check("v0.5.11", sha, sig)) throw new Exception("a signature replayed on another version was accepted");
         if (check(ver, sha, "not base64!!")) throw new Exception("garbage was accepted");
         if (check(ver, sha, "")) throw new Exception("an empty signature was accepted");
+    }
+
+    // The 1.6s report lag and the whole-second phase guess were tuned by ear against Apple
+    // Music; if they ever leak to another player its lyrics sit ~0.5s early. Pin the split.
+    static void AppleLagScoped()
+    {
+        Type p = asm.GetType("Amc.Players", true);
+        System.Reflection.MethodInfo lag = p.GetMethod("ReportLagSeconds", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+        System.Reflection.MethodInfo need = p.GetMethod("NeedsSecondCompensation", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+        if (lag == null || need == null) throw new Exception("Players helpers are missing");
+        string apple = "AppleInc.AppleMusicWin_nzyj5cx40ttq";
+        string kugou = "KuGou.exe";
+        double a = (double)lag.Invoke(null, new object[] { apple });
+        double k = (double)lag.Invoke(null, new object[] { kugou });
+        if (Math.Abs(a - 1.6) > 1e-9) throw new Exception("apple lag=" + a);
+        if (Math.Abs(k) > 1e-9) throw new Exception("kugou lag=" + k);
+        if (!(bool)need.Invoke(null, new object[] { apple })) throw new Exception("apple not compensated");
+        if ((bool)need.Invoke(null, new object[] { kugou })) throw new Exception("kugou compensated");
+        if ((bool)need.Invoke(null, new object[] { "" })) throw new Exception("empty aumid compensated");
     }
 
     // ---------- helpers ----------

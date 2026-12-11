@@ -1223,9 +1223,10 @@ namespace Amc
             double predicted = 0.0;
             // Measured by ear (2026-12-10): with the clock anchored on the reported second the
             // lyrics ran 1.6s late, so Apple's timeline trails the audio output by that much.
-            // Other players report the output position directly and need no shift.
-            bool appleStyle = (np.Aumid ?? "").StartsWith("AppleInc.", StringComparison.OrdinalIgnoreCase);
-            double reportLag = appleStyle ? 1.6 : 0.0;
+            // Every other player reports the output position directly and must see none of
+            // this; the per-player numbers live in Players so the two can never drift apart.
+            bool phaseComp = Players.NeedsSecondCompensation(np.Aumid);
+            double reportLag = Players.ReportLagSeconds(np.Aumid);
             if (!_anchorValid)
             {
                 // Start our free-run clock slightly ahead of the truncated value: the app reports
@@ -1240,17 +1241,26 @@ namespace Amc
                 // no lead at the head of a song, the full report lag in the middle of one.
                 // Sub-second phase: a whole-second report is up to 1s stale by the time we
                 // read it. If the number changed recently, the audio is (now - change) past it.
-                double phase = 0.5;
-                if (_lastRepAt > DateTime.MinValue && _lastReported >= 0.0
-                    && Math.Abs(_lastReported - reported) < 1.5)
-                    phase = Math.Max(0.0, Math.Min(0.98, (DateTime.Now - _lastRepAt).TotalSeconds));
-                _phasePending = !(_lastRepAt > DateTime.MinValue && _lastReported >= 0.0
-                    && Math.Abs(_lastReported - reported) < 1.5);
-                double seedLead = reportLag + 0.05 + phase;
+                // The sub-second phase guess exists only because Apple truncates to whole
+                // seconds. An exact reporter's value is the output position already, so adding
+                // a lead there would make its lyrics early -- keep this block Apple-only.
+                double phase = 0.0;
+                _phasePending = false;
+                if (phaseComp)
+                {
+                    phase = 0.5;
+                    if (_lastRepAt > DateTime.MinValue && _lastReported >= 0.0
+                        && Math.Abs(_lastReported - reported) < 1.5)
+                        phase = Math.Max(0.0, Math.Min(0.98, (DateTime.Now - _lastRepAt).TotalSeconds));
+                    _phasePending = !(_lastRepAt > DateTime.MinValue && _lastReported >= 0.0
+                        && Math.Abs(_lastReported - reported) < 1.5);
+                }
+                double seedLead = reportLag + (phaseComp ? 0.05 + phase : 0.0);
                 double seed = reported + seedLead;
                 LyricsService.Log("smtc seed reported=" + reported.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                     + " lead=" + seedLead.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
-                    + " -> " + seed.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+                    + " -> " + seed.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                    + " profile=" + (phaseComp ? "apple" : "plain"));
                 _anchorPos = TimeSpan.FromSeconds(seed);
                 _anchorPlaying = np.Playing;
                 _anchorAt = nowLocal;
@@ -1300,7 +1310,7 @@ namespace Amc
                     _frozenPolls = 0;
                     _lastReported = reported;
                     _lastRepAt = nowLocal;
-                    if (_phasePending && !kugouDriven)
+                    if (_phasePending && phaseComp && !kugouDriven)
                     {
                         // The audio crossed this second just now: re-anchor exactly.
                         _phasePending = false;

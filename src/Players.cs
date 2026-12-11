@@ -160,6 +160,27 @@ namespace Amc
             return aumid.IndexOf("AppleMusic", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
+        /// <summary>
+        /// True when this player needs the whole-second "phase" compensation: its timeline
+        /// publishes whole seconds a beat late, so seeding exactly at the reported value
+        /// would run the lyrics behind the audio. Only Apple Music does this; every other
+        /// player reports the output position directly and must be left untouched.
+        /// </summary>
+        public static bool NeedsSecondCompensation(string aumid)
+        {
+            return IsAppleMusic(aumid);
+        }
+
+        /// <summary>
+        /// How far this player's reported timeline trails the audio, in seconds. Kept next to
+        /// <see cref="NeedsSecondCompensation"/> so the Apple-only tuning lives in one place and
+        /// can never leak into the other players.
+        /// </summary>
+        public static double ReportLagSeconds(string aumid)
+        {
+            return IsAppleMusic(aumid) ? 1.6 : 0.0;
+        }
+
         public static bool IsKugou(string aumid)
         {
             if (string.IsNullOrEmpty(aumid)) return false;

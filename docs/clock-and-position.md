@@ -13,7 +13,7 @@
 
 大多数播放器只通过 SMTC 告诉我们「在放、歌名、艺人、封面」，位置要么不给、要么给得很稀：
 
-- Apple Music：位置 3~8 秒才跳一次，直接喂给进度条会一顿一顿；
+- Apple Music：位置 3~8 秒才跳一次，直接喂给进度条会一顿一顿。它的时间轴还比音频输出落后约 **1.6 秒**，并且只按整秒上报 —— 这两条补偿**只在 Apple Music 上开**（`Players.NeedsSecondCompensation` / `Players.ReportLagSeconds`，由 AUMID 判定）。其它播放器报的是精确输出位置，补偿一旦外溢，它们的前几句歌词会整体提前半秒左右。
 - 网易云：`position` 经常恒 0，但 `End−Start` 是准的；
 - 汽水音乐：`end` 准、`pos` 恒 0（该播放器已按用户要求移出内置名单）。
 
