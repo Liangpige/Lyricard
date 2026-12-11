@@ -182,6 +182,7 @@ namespace Amc
                 l.Add("Reactor" + i + ".Smoothing=" + r.Smoothing.ToString("0.####", CultureInfo.InvariantCulture));
                 l.Add("Reactor" + i + ".Invert=" + (r.Invert ? "True" : "False"));
                 l.Add("Reactor" + i + ".On=" + (r.On ? "True" : "False"));
+                l.Add("Reactor" + i + ".Beat=" + (r.Beat ? "True" : "False"));
             }
             return l;
         }

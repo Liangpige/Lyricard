@@ -175,6 +175,10 @@ namespace Amc
             Both("reactor.bandHint", "自定义频段按 FFT 频点取 RMS 能量；拖动时会自动保持至少 5 Hz 间隔。", "Custom bands use the RMS energy of the FFT bins in range; a 5 Hz gap is kept automatically.");
             Both("reactor.low", "低频", "Low");
             Both("reactor.high", "高频", "High");
+            Both("reactor.trigger", "触发", "Trigger");
+            Both("reactor.trigger.continuous", "连续", "Level");
+            Both("reactor.trigger.beat", "踩点", "Beats");
+            Both("reactor.trigger.hint", "连续：跟着频段能量走；踩点：每检测到一次鼓点脉冲一下（阈值在「物理手感」里调）。", "Level follows the band energy; Beats fires a pulse per detected kick (threshold lives under Feel).");
             Both("reactor.target", "作用模块", "Module");
             Both("reactor.prop", "属性", "Property");
             Both("reactor.mod.card", "卡片", "Card");

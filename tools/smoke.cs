@@ -60,6 +60,7 @@ static class Smoke
         Run("update refuses a release without a digest", UpdateNeedsDigest);
         Run("update refuses a zip whose digest differs", UpdateBadDigest);
         Run("update installs a matching zip", UpdateGoodDigest);
+        Run("beat mode fires on a transient, not on a steady tone", BeatMode);
 
         Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
         Environment.Exit(fail == 0 ? 0 : 1);
@@ -698,6 +699,50 @@ static class Smoke
         finally { TryDelete(dir); }
     }
 
+    /// <summary>
+    /// Beat mode must be an edge detector. A constant bass line has to stay quiet (otherwise the
+    /// card would pulse the whole song) and a single jump above the running average has to fire
+    /// exactly one pulse.
+    /// </summary>
+    static void BeatMode()
+    {
+        Type rt = asm.GetType("Amc.Reactor");
+        Expect(rt != null, "Amc.Reactor is not in the exe");
+        object r = Activator.CreateInstance(rt);
+        Expect(r != null, "Reactors cannot be constructed");
+        Action<string, object> set = delegate(string name, object v)
+        {
+            FieldInfo f = rt.GetField(name);
+            Expect(f != null, "field " + name + " is gone");
+            f.SetValue(r, v);
+        };
+        set("On", true);
+        set("Beat", true);
+        set("Threshold", 0.35);
+        set("Release", 0.16);
+        set("Attack", 0.008);
+        MethodInfo step = rt.GetMethod("StepBeat");
+        Expect(step != null, "StepBeat is gone");
+        FieldInfo hit = rt.GetField("LastHit");
+        Expect(hit != null, "LastHit is gone");
+
+        double dt = 1.0 / 60.0;
+        int fires = 0;
+        for (int i = 0; i < 180; i++)          // 3 s of steady 0.55
+        {
+            step.Invoke(r, new object[] { dt, 0.55 });
+            if ((bool)hit.GetValue(r)) fires++;
+        }
+        Expect(fires == 0, "a steady tone fired " + fires + " times");
+
+        step.Invoke(r, new object[] { dt, 0.95 });   // one transient
+        Expect((bool)hit.GetValue(r), "a transient did not fire");
+
+        // And the level must have left the floor, or the spring would never move.
+        double env = (double)rt.GetProperty("Meter").GetValue(r, null);
+        Expect(env > 0.02, "pulse did not raise the envelope (" + env + ")");
+    }
+
     static void Run(string name, Action test)
     {
         try
@@ -711,6 +756,8 @@ static class Smoke
             fail++;
             Exception inner = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
             Console.WriteLine("FAIL " + name + " -> " + inner.Message);
+            if (Environment.GetEnvironmentVariable("SMOKE_TRACE") == "1" && inner.StackTrace != null)
+                Console.WriteLine(inner.StackTrace);
         }
     }
 

@@ -43,6 +43,7 @@ namespace Amc
         public double Zeta = 0.75;                // damping ratio
         public bool Invert;                       // true: base - amount
         public bool On = true;
+        public bool Beat;                         // true: pulse on a detected kick, not a continuous level
 
         // Runtime only. None of these are saved.
         public bool Open;                         // row expanded
@@ -54,6 +55,14 @@ namespace Amc
         public double OriginX = 0.5;              // scale/rotation pivot, 0..1 of the module box
         public double OriginY = 0.5;
         internal double X, V, Env, Level, Smoothed;
+        // Beat mode state: running average of the band, the decaying pulse, and the
+        // refractory clock that stops one kick from firing the row twice.
+        internal double BeatAvg, BeatPulse, BeatHold;
+        internal double BeatPrev = -1.0;              // -1 until the first frame primes it
+        /// <summary>True on the one frame where a kick fired. Read by the engine for AMC_BEAT_LOG.</summary>
+        public bool LastHit;
+        /// <summary>How far the band sat above the running average on the frame that fired.</summary>
+        public double LastDelta;
         // Numbers from the last analysis frame, for the AMC_BAND_LOG trace.
         public double LastRms, LastLevel, LastLo, LastHi;
 
@@ -64,6 +73,9 @@ namespace Amc
             Env = 0.0;
             Level = 0.0;
             Smoothed = 0.0;
+            BeatPulse = 0.0;
+            BeatHold = 0.0;
+            BeatPrev = -1.0;                        // -1: not primed yet
         }
 
         /// <summary>A fresh row aimed at <paramref name="target"/>.</summary>
@@ -116,6 +128,75 @@ namespace Amc
             if (e < Threshold) e = 0.0;
             if (e > 0.0) e = Math.Pow(e, Curve);
 
+            Advance(dt, e);
+        }
+
+        /// <summary>
+        /// One frame in beat mode: an attack transient fires a pulse instead of the level
+        /// following the band. Without this a 20-150 Hz row just breathes with the kick -
+        /// readable, but it never "hits". The pulse decays with Release, so the same slider
+        /// means "how fast it drops back" in both modes.
+        /// </summary>
+        public void StepBeat(double dt, double level)
+        {
+            if (!On) { Reset(); return; }
+            if (dt <= 0.0 || dt > 0.25) dt = 1.0 / 60.0;
+
+            // First frame only seeds the two followers. Without this a song that starts loud
+            // makes the average chase it from zero and every frame looks like a transient.
+            if (BeatPrev < 0.0)
+            {
+                BeatPrev = level;
+                BeatAvg = level;
+                BeatHold = 0.0;
+                BeatPulse = 0.0;
+                LastHit = false;
+                LastDelta = 0.0;
+                Advance(dt, 0.0);
+                return;
+            }
+
+            // Running average of the band: it may climb slowly (so a long crescendo keeps
+            // raising the bar) but must fall quickly, or a quiet passage would keep the
+            // threshold out of reach for 10+ seconds.
+            double k = dt / 1.20;
+            if (level < BeatAvg) k = dt / 0.45;
+            if (k > 1.0) k = 1.0;
+            BeatAvg += (level - BeatAvg) * k;
+
+            double th = Threshold < 0.0 ? 0.0 : (Threshold > 1.0 ? 1.0 : Threshold);
+            double need = 0.06 + 0.40 * th;
+            if (BeatHold > 0.0) BeatHold -= dt;
+
+            // It has to be an actual step up this frame, not just "louder than the average":
+            // a sustained bass line keeps draining the average upwards and would otherwise
+            // re-fire until the two meet.
+            double rise = level - BeatPrev;
+            BeatPrev = level;
+
+            LastHit = false;
+            LastDelta = 0.0;
+            double pulse = BeatPulse;
+            if (BeatHold <= 0.0 && rise > 0.02 && level > 0.05 && level - BeatAvg > need)
+            {
+                pulse = 1.0;
+                BeatHold = 0.12;                       // one kick, one hit; not a stutter
+                LastHit = true;
+                LastDelta = level - BeatAvg;
+            }
+            double tau = Release < 0.05 ? 0.05 : (Release > 1.2 ? 1.2 : Release);
+            pulse *= Math.Exp(-dt / tau);
+            if (pulse < 0.002) pulse = 0.0;
+            BeatPulse = pulse;
+
+            double curve = Curve < 0.2 ? 0.2 : Curve;
+            double e = pulse <= 0.0 ? 0.0 : Math.Pow(pulse, curve);
+            Advance(dt, e);
+        }
+
+        /// <summary>Spring + floor + meter, shared by both trigger modes.</summary>
+        void Advance(double dt, double e)
+        {
             double a = Attack < 0.002 ? 0.002 : Attack;
             double r = Release < 0.002 ? 0.002 : Release;
             double k = e > Env ? dt / a : dt / r;
@@ -212,6 +293,10 @@ namespace Amc
         // A short synthetic hit so the editor can be judged without music playing. It is
         // deliberately not routed through the speakers: the card reads the same envelope a
         // real kick would produce, and the engine works even when the audio probe is off.
+        /// <summary>AMC_BEAT_LOG=1 traces every detected kick (row index and how far above the
+        /// running average it landed), the only way to tune a threshold without staring at the card.</summary>
+        public static readonly bool BeatLog = Environment.GetEnvironmentVariable("AMC_BEAT_LOG") == "1";
+
         static double _testAt = -1.0;
         public static bool TestActive { get { return _testAt >= 0.0; } }
 
@@ -292,7 +377,17 @@ namespace Amc
                 r.LastHi = hi;
                 double band = lvl;
                 if (test > band) band = test;
-                r.Step(dt, band);
+                if (r.Beat)
+                {
+                    r.StepBeat(dt, band);
+                    if (r.LastHit && BeatLog)
+                        LyricsService.Log("beat hit row=" + i + " delta=" + r.LastDelta.ToString("0.000"));
+                }
+                else
+                {
+                    r.LastHit = false;
+                    r.Step(dt, band);
+                }
             }
         }
 

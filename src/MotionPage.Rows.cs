@@ -67,6 +67,37 @@ namespace Amc
                 box.Children.Add(bandHint);
             }
 
+            box.Children.Add(LineRow(Strings.T("reactor.trigger"), Segmented(
+                new[] { Strings.T("reactor.trigger.continuous"), Strings.T("reactor.trigger.beat") },
+                r.Beat ? 1 : 0, delegate(int i)
+                {
+                    bool beat = i == 1;
+                    if (beat != r.Beat)
+                    {
+                        r.Beat = beat;
+                        LyricsService.Log("reactor trigger " + (beat ? "beat" : "level"));
+                        if (beat)
+                        {
+                            // A beat row is punched, not breathed: fast attack, short fall, and a
+                            // threshold that is a real rise above the running average.
+                            if (r.Attack > 0.05) r.Attack = 0.008;
+                            if (r.Release < 0.08 || r.Release > 0.6) r.Release = 0.16;
+                            // In level mode Threshold is "how loud before it moves" and usually
+                            // sits near 0; in beat mode it is "how far above the running average
+                            // counts as a kick", where 0 would fire on every frame.
+                            r.Threshold = 0.35;
+                        }
+                        _cfg.SaveDebounced();
+                    }
+                    RebuildAll();
+                })));
+            if (r.Beat)
+            {
+                TextBlock beatHint = Hint(Strings.T("reactor.trigger.hint"));
+                beatHint.Margin = new Thickness(0, 4, 0, 0);
+                box.Children.Add(beatHint);
+            }
+
             string[] mods = ReactorCatalog.Modules();
             string[] modLabels = { Strings.T("reactor.mod.card"), Strings.T("reactor.mod.cover"),
                                    Strings.T("reactor.mod.title"), Strings.T("reactor.mod.artist"),

@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // MotionPage.cs  ·  律动 (top-level tab)
 //
 // The matrix used to live as the eleventh stop under 外观, which made it look like
@@ -205,6 +205,7 @@ namespace Amc
         string ReactorSummary(Reactor r, ReactorTarget t)
         {
             string s = Strings.T("reactor.prop." + t.Property) + "  " + AmountText(t, r.Amount);
+            if (r.Beat) s += "  " + Strings.T("reactor.trigger.beat");
             if (t.Property == "offset") s += "  " + Num(r.Angle, "0") + "\u00b0";
             if (t.Scalable && r.Mode == "scale") s += "  " + Strings.T("reactor.mode.scale");
             if (r.Invert) s += "  " + Strings.T("motion.inverted");

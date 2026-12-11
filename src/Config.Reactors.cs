@@ -109,6 +109,7 @@ namespace Amc
                 case "Smoothing": if (ParseD(v, out d)) r.Smoothing = d; break;
                 case "Invert": r.Invert = v == "True" || v == "true" || v == "1"; break;
                 case "On": r.On = v == "True" || v == "true" || v == "1"; break;
+                case "Beat": r.Beat = v == "True" || v == "true" || v == "1"; break;
                 // Min/Max are safety rails now; older configs still parse, the values are ignored.
             }
         }
