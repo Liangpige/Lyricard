@@ -72,6 +72,13 @@ namespace Amc
             Make("netease", "网易云音乐", new string[] { "cloudmusic", "netease" }, new string[] { "cloudmusic.exe" }),
             Make("qqmusic", "QQ 音乐", new string[] { "qqmusic", "qq music" }, new string[] { "qqmusic.exe" }),
             Make("kugou", "酷狗音乐", new string[] { "kugou" }, new string[] { "kugou.exe", "kgmusic.exe" }),
+            // Myune Music (github.com/xiaobaimc/myune_music), a cross-platform client. Owner
+            // 2026-12-11: it is NOT the NetEase client and must not answer to the NetEase
+            // checkbox; it gets its own key. NOTE: its SMTC timeline can sit at 0.00 while
+            // playing, so it is deliberately left OUT of the laggy family -- the generic
+            // "never re-anchor to a number that did not move" guard (Players.ShouldResync)
+            // is what keeps it from resetting the card.
+            Make("myune", "Myune Music", new string[] { "myune" }, new string[] { "myune_music.exe" }),
             // 酷我音乐 deliberately absent: its client never registers an SMTC session
             // (no SystemMediaTransportControls string anywhere in its install tree), so a
             // binding could never light the card up. Listing it only produced dead switches.

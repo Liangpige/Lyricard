@@ -581,6 +581,14 @@ static class Smoke
         System.Reflection.MethodInfo lag = p.GetMethod("IsLaggyTimeline", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
         System.Reflection.MethodInfo ne = p.GetMethod("IsNetEase", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
         if (lag == null || ne == null) throw new Exception("IsLaggyTimeline / IsNetEase missing");
+        // Owner 2026-12-11: it has its own entry ("myune") and must not answer to NetEase.
+        {
+            var byKey = p.GetMethod("ByKey", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+            object info = byKey == null ? null : byKey.Invoke(null, new object[] { "myune" });
+            if (info == null) throw new Exception("player key myune missing");
+            var nameField = info.GetType().GetField("Name");
+            if (nameField == null || (string)nameField.GetValue(info) != "Myune Music") throw new Exception("myune display name wrong");
+        }
         // Owner 2026-12-11: this client is NOT NetEase - the NetEase checkbox must not claim it.
         if ((bool)ne.Invoke(null, new object[] { "myune_music.exe" })) throw new Exception("myune_music.exe wrongly netease");
         if ((bool)lag.Invoke(null, new object[] { "myune_music.exe" })) throw new Exception("myune_music.exe wrongly laggy");
