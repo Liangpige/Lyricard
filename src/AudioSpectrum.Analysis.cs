@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // AudioSpectrum.Analysis.cs  ·  FFT, band levels and the bass reactor filter.
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
@@ -43,6 +43,14 @@ namespace Amc
         {
             if (count < 2) return null;
             Start();
+
+            // The same 30 Hz window as FrameMagnitudes, cached on the result: this path builds its
+            // own window and its own smoothing, and repainting the bars at 60 fps from a signal
+            // that is sampled at 48 kHz buys nothing. Callers only read the array; the returned
+            // instance stays valid until the next analysis.
+            int nowB = Environment.TickCount;
+            if (_bandsOut != null && _bandsCount == count && (nowB - _bandsAt) >= 0 && (nowB - _bandsAt) < 33)
+                return _bandsOut;
 
             float[] mono = new float[FFTSize];
             int sr;
@@ -89,6 +97,9 @@ namespace Amc
                 _smooth[b] += (v - _smooth[b]) * (v > _smooth[b] ? 0.55f : 0.16f);
                 outp[b] = _smooth[b] < 0f ? 0f : _smooth[b];
             }
+            _bandsOut = outp;
+            _bandsCount = count;
+            _bandsAt = nowB;
             return outp;
         }
 
@@ -140,6 +151,11 @@ namespace Amc
         static int _frameHalf;
         static int _frameSr;
         static int _frameTick = -1;
+        // Result cache for Bands(): see the comment there. Kept next to _frameMag so the two
+        // throttles stay obviously the same idea.
+        static float[] _bandsOut;
+        static int _bandsCount = -1;
+        static int _bandsAt = -1;
 
         /// <summary>Frequency width of one FFT bin at the current device rate.</summary>
         public static double BinHz
@@ -153,7 +169,12 @@ namespace Amc
             float[] mono;
             lock (_lock)
             {
-                if (_frameMag != null && _frameTick == now)
+                // 33 ms, not "same millisecond": the card renders at up to 60 fps and every frame
+                // asks for the same window of audio. A 1024-point FFT is ~30 us, so at 60 fps the
+                // spectrum alone was ~2 ms/s of pure waste on a signal that cannot change faster
+                // than the sound card's buffer anyway. 30 analyses a second is invisible to the
+                // eye and halves the cost of the whole spectrum path.
+                if (_frameMag != null && (now - _frameTick) >= 0 && (now - _frameTick) < 33)
                 {
                     half = _frameHalf;
                     sr = _frameSr;

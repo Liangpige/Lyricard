@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // CardWindow.Frame.cs
 //
 /// The per-frame hook: pacing the tick from CompositionTarget.Rendering, the
@@ -47,7 +47,25 @@ namespace Amc
             // pushes a whole bitmap per frame, and measured on this machine 60 fps cost ~27%
             // of a core while 30 fps cost ~18% for a card that looks the same. Everything
             // else (spin, spectrum, reactors) is dt-based and does not care about the cadence.
-            double fps = _cfg.FrameCap >= 60 && _panActive ? 60.0 : 30.0;
+            //
+            // Below the ceiling the cadence follows what is actually moving. A layered window
+            // pays for every frame it paints, so a hidden card polling for a session, or a
+            // paused card that only has to notice "play pressed", must not ride the 30/60
+            // clock: measured on this machine the whole app sat at ~15% of a core while a
+            // paused card was doing nothing but repainting the same pixels 30 times a second.
+            //   4 fps  hidden        - only the session poll and the show/hide edges run
+            //   8 fps  paused        - the clock is frozen; spectrum and spin are dt-based
+            //  20 fps  playing, none of pan/spin/reactors/spectrum on - just the progress bar
+            //  30 fps  anything animating (spin, spectrum, reactors)
+            //  60 fps  a long lyric line scrolling, when the user allowed 60
+            double fps;
+            var live = _smtc.Current;
+            bool playingNow = live != null && live.Has && live.Playing;
+            if (!IsVisible) fps = 4.0;
+            else if (!playingNow) fps = 8.0;
+            else if (_cfg.FrameCap >= 60 && _panActive) fps = 60.0;
+            else if (AnyMotionOn()) fps = 30.0;
+            else fps = 20.0;
             double step = 1.0 / fps;
             // One line per change: "the card is at 30 but the scroll looks steppy" is
             // otherwise impossible to confirm or deny from a log. Two lines per long
@@ -69,6 +87,21 @@ namespace Amc
             _lastBody = now;
             if (dt > 0.5) dt = 0.5;
             TickBody(dt);
+        }
+
+        /// <summary>Whether anything on the card animates every frame. Spin is the cover's own
+        /// timer flag, the spectrum and reactors are config switches; all of them are dt-based,
+        /// so a lower cadence only changes how smooth they look, never how fast they run.</summary>
+        bool AnyMotionOn()
+        {
+            if (_spinOn) return true;
+            if (_cfg.AdaptBars || _cfg.RadialOn) return true;
+            if (_cfg.MotionEnabled)
+            {
+                var list = _cfg.Reactors;
+                if (list != null) for (int i = 0; i < list.Count; i++) if (list[i].On) return true;
+            }
+            return false;
         }
 
         /// <summary>Reasons to stay off the desktop: the menu toggled us off, or a fullscreen app owns the screen.</summary>
@@ -113,7 +146,13 @@ namespace Amc
                 if (_bgBright) { _bgBright = false; ApplyLook(); }
                 return;
             }
-            if (++_bgTick < 6) return;   // ~10 Hz: a flip lands well inside a blink
+            // Sampling costs a screen grab of the whole ring (~5.5 ms fixed, measured). The ring
+            // only changes when something outside the card moves, and moving or resizing the card
+            // itself resets _bgTick so the next frame samples straight away; reactors and the
+            // spectrum move things *inside* the window and cannot change what sits behind it.
+            // 12 frames is ~0.4 s at 30 fps and ~1.5 s on the idle cadence, both well under the
+            // time it takes to drag a window across the card and read the flip.
+            if (++_bgTick < 12) return;
             _bgTick = 0;
             try
             {
