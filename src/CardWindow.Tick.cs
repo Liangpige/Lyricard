@@ -303,14 +303,12 @@ namespace Amc
                 _seenKey = rawKey;
                 _seenSince = nowT;
                 if (_unstableSince == DateTime.MinValue) _unstableSince = nowT;
-                // A new title means a new track: the playhead and the "parked at the end" latch
-                // belong to the old one. Without this, a player that never reports a usable
-                // position (NetEase, Kugou, Soda) kept last track's seconds -- the bar started
-                // mid-song or pinned at 100%, and the first lyric line was picked at the wrong
-                // offset because the line index is derived from that same position.
-                _pos = -1;
-                _endHold = false;
-                _lineIdx = -1;
+                // Do NOT touch the playhead here. A title that merely wobbles (a player that
+                // re-publishes metadata, or two SMTC sessions fighting) used to wipe the
+                // position and the line index on every wobble, then the settling branch below
+                // re-showed "waiting" with a zero bar: users read that as the card "refreshing"
+                // mid-song (2026-12-11 report on v0.5.10). The real track switch -- once the
+                // key has held still -- resets the clock in the trackKey block instead.
                 _gateLine = -1;
                 _gateOffSong = false;
                 _gateLines = 0;
@@ -437,7 +435,9 @@ namespace Amc
             // New song: start the bar at zero instead of carrying the old position over. This used
             // to happen by accident (the old anchor snapped us to the reported 0.0); now that an
             // untrusted player is never snapped, it has to be explicit.
-            string trackKey = settled ? rawKey : _trackKey;
+            // Keyed on the title only: some players hand out a new AUMID (or flip between two
+            // sessions) without changing the song, and that must not look like a track change.
+            string trackKey = settled ? (np.Title ?? "") : _trackKey;
             if (trackKey != _trackKey)
             {
                 _trackKey = trackKey;
@@ -464,16 +464,22 @@ namespace Amc
                 _switchUntil = nowT.AddMilliseconds(900);
             }
             _lastPos = _pos;
-            if (nowT < _switchUntil || !settled)
+            if (nowT < _switchUntil)
             {
-                // Settling: one clean state, no half-updated lyric lines. !settled covers the
-                // window right after the title starts moving, where the old key is still the
-                // only thing we can trust.
+                // A real new track: one clean state, so the first frame of the new song never
+                // shows the old line or a half-moved bar.
                 _pos = 0;
                 _lineIdx = -1;
                 _lineText = TxtWait;
                 ShowWaiting(TxtWait);
                 _barFill.Width = 0;
+                return;
+            }
+            if (!settled)
+            {
+                // The title is wobbling right after it changed. Freeze on the last good frame
+                // instead of blanking: a wobble is not a new song (2026-12-11: this blanking is
+                // what made the card look like it "refreshed" during playback).
                 return;
             }
             double total = np.Dur.TotalSeconds;
