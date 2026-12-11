@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+﻿﻿// ---------------------------------------------------------------------------
 // Players.cs
 //
 /// Which players we can see, and which of them lie about the timeline. Detection is
@@ -192,10 +192,9 @@ namespace Amc
         /// * A seek always brings a *new* number. A value the player keeps repeating while our
         ///   own clock walks on is drift; re-anchoring to it is what dragged the position back.
         /// </summary>
-        public static bool IsBackwardSeek(bool kugouDriven, bool laggy, bool playing,
+        public static bool IsBackwardSeek(bool laggy, bool playing,
                                           double reported, double lastReported, double delta)
         {
-            if (kugouDriven) return false;
             if (!laggy || !playing) return false;
             if (reported <= 1.0) return false;
             if (delta >= -6.0) return false;

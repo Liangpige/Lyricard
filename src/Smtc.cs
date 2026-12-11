@@ -145,9 +145,6 @@ namespace Amc
         /// <summary>True when the "waiting for music" idle card is allowed (Apple Music bound).</summary>
         public static bool AppleMusicWanted = true;
 
-        /// <summary>Read KuGou's ini for its position at all. Off means KuGou is treated like
-        /// any other player that publishes no position: the clock just free-runs.</summary>
-        public static bool KugouIni = true;
         /// <summary>AUMIDs of every media session seen during the last poll, for the player list.</summary>
         public static string[] SessionAumids = new string[0];
 
@@ -196,8 +193,6 @@ namespace Amc
         int _audiblePolls;
         double _deltaSum;
         int _deltaN;
-        string _kugouLogged;
-        DateTime _kugouStamp;
         long _cdpSeq;
         string _phLogged;
 
@@ -359,14 +354,6 @@ namespace Amc
         static bool _woLogged;
         static bool _woDurEstimated;
         static string _kugouDurSeen = "";
-        // Track whose clock the KuGou ini already drives. Sticky on purpose: one failed read
-        // (the file is rewritten non-atomically, and a value older than 40 s is rejected) must
-        // not hand this track to the generic seek detector, which would read the stale ini
-        // number as a backward seek and jump the lyrics back to "waiting".
-        static string _kugouIniKey = null;
-        static string _kugouStaleLogged = null;
-        static string _kugouNoIniSeen = "";
-        string _kugouNoIniLogged = _kugouNoIniSeen;
 
         /// <summary>
         /// Builds a snapshot without touching SMTC: the track comes from NetEase's window title,
@@ -1027,47 +1014,30 @@ namespace Amc
             // A placeholder reading carries no duration either; the last real one still applies.
             if (placeholder && np.Dur.TotalSeconds < 1 && _fbDur.TotalSeconds > 1) np.Dur = _fbDur;
 
-            // KuGou publishes no position at all: no debug port (its UI is drawn with Skia),
-            // an empty accessibility tree, and a media session whose position and duration
-            // stay at zero. It does write the real position into its own ini about every
-            // thirty seconds, so anchor on that and let our clock carry the gap.
-            bool kugouDriven = false;
-            // Remembers which track already reported its lyric-derived length, so the log line
-            // appears once per song instead of on every poll.
+            // KuGou publishes no position: no debug port, an empty accessibility tree, and a
+            // media session whose position and length stay at zero. We used to read the position
+            // out of its ini, but that file answers only every thirty seconds and goes unreadable
+            // for a poll or two while KuGou rewrites it - which is exactly how the lyrics jumped
+            // back to "waiting" on the first line (2026-12-11). The position is therefore our own
+            // clock and nothing else; the ini is read once per track only for the song hash, the
+            // one way to ask KuGou for an exact length.
             string _kugouDurKey = _kugouDurSeen;
             if (Players.IsKugou(np.Aumid))
             {
-                double kpos = 0.0, kage = 0.0;
-                string kname = null;
-                // The ini is the only source of KuGou's position, and it can be switched off
-                // (config `KugouIni`). Its length does not have to come from there, so the bar
-                // keeps a scale even when the position is left alone.
-                bool iniOk = KugouIni && KugouState.TryRead(out kpos, out kage, out kname) &&
-                             KugouState.TitleMatches(kname, np.Title);
-                if (iniOk) { kugouDriven = true; _kugouIniKey = np.Key; }
-                else if (_kugouIniKey != null && _kugouIniKey == np.Key)
-                {
-                    // This track already proved the ini drives it; keep that even while a single
-                    // read fails. The clock simply free-runs until the next write lands.
-                    kugouDriven = true;
-                    if (_kugouStaleLogged != np.Key)
-                    {
-                        _kugouStaleLogged = np.Key;
-                        LyricsService.Log("kugou ini unreadable; clock keeps free-running (no seek)");
-                    }
-                }
-
-                // KuGou never publishes a length, so the bar would have no scale at all.
-                // Runs on every tick: the probe below finishes asynchronously and the next
-                // tick has to pick the number up. Probing is de-duplicated inside.
+                // Its SMTC timeline is a constant zero, never a reading: refusing it lets the
+                // clock chain fall through to the stopwatch, which starts at zero on every track
+                // and advances with wall time.
+                tlOk = false;
                 if (np.Dur.TotalSeconds < 1)
                 {
                     double knownDur = LyricsService.DurationOf(np.Title, np.Artist);
-                    // KuGou knows the length but never publishes it. Its own catalogue
-                    // answers by the hash the ini wrote - exact, and immune to the version
-                    // suffixes and covers that make title matching unreliable. The lookup
-                    // runs in the background, so this tick may still get zero.
-                    double hashDur = (KugouIni && knownDur <= 1) ? KugouState.DurationByHash(KugouState.Hash) : 0.0;
+                    // KuGou knows the length but never publishes it. Its own catalogue answers by
+                    // the hash the ini wrote - exact, and immune to the version suffixes and
+                    // covers that make title matching unreliable. The lookup runs in the
+                    // background, so this tick may still get zero.
+                    string kugouHash;
+                    double hashDur = knownDur <= 1 && KugouState.TryHash(out kugouHash)
+                        ? KugouState.DurationByHash(kugouHash) : 0.0;
                     if (knownDur > 1)
                     {
                         np.Dur = TimeSpan.FromSeconds(knownDur);
@@ -1086,19 +1056,19 @@ namespace Amc
                     }
                     else
                     {
-                        // KuGou publishes no length at all. If its lyric is already in hand,
-                        // the last timestamp is a usable end: the bar needs a scale, and being
-                        // a few seconds off beats having no bar at all. Marked as an estimate
-                        // so nothing downstream pretends it came from the player. The probe
-                        // below still runs and will replace this with a measured length.
+                        // KuGou publishes no length at all. If its lyric is already in hand, the
+                        // last timestamp is a usable end: the bar needs a scale, and being a few
+                        // seconds off beats having no bar at all. Marked as an estimate so nothing
+                        // downstream pretends it came from the player. The probe below still runs
+                        // and will replace this with a measured length.
                         double last = LyricsService.LastLineSeconds(np.Title, np.Artist);
                         double est = DurationFromLastLine(last);
                         if (est > 0)
                         {
                             np.Dur = TimeSpan.FromSeconds(est);
                             np.DurEstimated = true;
-                            // Once per track: the estimate is the same every tick until the
-                            // probe replaces it, and a line per 300 ms poll is just noise.
+                            // Once per track: the estimate is the same every tick until the probe
+                            // replaces it, and a line per 300 ms poll is just noise.
                             if (_kugouDurKey != np.Key)
                             {
                                 _kugouDurKey = np.Key;
@@ -1107,83 +1077,6 @@ namespace Amc
                             }
                         }
                         LyricsService.PrimeDurationAsync(np.Title, np.Artist);
-                    }
-                }
-                if (iniOk)
-                {
-    DateTime ks = KugouState.Stamp;
-                    if (ks != _kugouStamp)
-                    {
-                        // A new write: re-anchor once and let our own clock carry the next
-                        // thirty seconds. Re-planting the same value every tick would drag the
-                        // bar back by however long we had already run since the write.
-                        _kugouStamp = ks;
-                        double live = kpos + (np.Playing ? kage : 0.0) + KugouState.UILag;
-                        // Our clock may already be a few tenths past the freshly written anchor
-                        // (the file lags the window and both estimates are coarse), and stepping
-                        // back for that reads as a stutter. But a large gap means our clock ran
-                        // while the player was paused: KuGou keeps claiming it is playing, so the
-                        // file is the only honest witness there. Only absorb the small case.
-                        // Adopt the file's number every time. The old rule ("never step back while
-                        // the drift is below three seconds") sounded safe, but it let our own clock
-                        // keep whatever lead it had picked up: each interval the estimate stayed a
-                        // little ahead, the fresher write was ignored, and the lyrics ended up early
-                        // by a margin that grew as the track went on.
-                        double err = 0.0;
-                        bool haveErr = false;
-                        if (_anchorValid)
-                        {
-                            double nowEst = _anchorPos.TotalSeconds +
-                                            (_anchorPlaying ? (DateTime.Now - _anchorAt).TotalSeconds : 0.0);
-                            err = live - nowEst;
-                            haveErr = true;
-                            if (err < -2.0 || err > 2.0)
-                                LyricsService.Log("kugou big jump " + err.ToString("0.00") + "s");
-                        }
-                        if (np.Dur.TotalSeconds > 1 && live > np.Dur.TotalSeconds) live = np.Dur.TotalSeconds;
-                        if (live < 0) live = 0;
-                        tlOk = true;
-                        tlPos = TimeSpan.FromSeconds(live);
-                        tlStart = TimeSpan.Zero;
-                        _anchorValid = false;      // take this reading as the new anchor
-                        _frozenPolls = 0;
-                        // This number is the player's own, not a guess: whatever SMTC was
-                        // claiming before the anchor arrived does not taint it.
-                        _trusted = true;
-                        // One line per write (about every thirty seconds): enough to see the
-                        // clock being pushed around without flooding the log.
-                        LyricsService.Log("kugou anchor pos=" + kpos.ToString("0.0") + " age=" +
-                                          kage.ToString("0.0") + " live=" + live.ToString("0.0") +
-                                          (haveErr ? " err=" + err.ToString("0.00") : ""));
-                        if (_kugouLogged != np.Key)
-                        {
-                            _kugouLogged = np.Key;
-                            LyricsService.Log("kugou ini pos=" + kpos.ToString("0.0") + "s age=" +
-                                              kage.ToString("0.0") + "s live=" + live.ToString("0.0") +
-                                              "s file=" + kname);
-                        }
-                    }
-                    else
-                    {
-                        // Same reading as last tick. KuGou's own timeline still hands back a
-                        // zero here, and believing it would drag the bar to the start and mark
-                        // the position untrusted; let our clock carry the gap instead.
-                        tlOk = false;
-                    }
-                }
-                else
-                {
-                    // No ini (not installed, moved, unreadable, or switched off): KuGou's SMTC
-                    // timeline is a constant zero, and treating that as a real reading pins the
-                    // bar at the start for the whole song. Refusing it lets the clock chain fall
-                    // through to the stopwatch, which starts at zero on every track and advances
-                    // with wall time - the same behaviour the player had before the ini existed,
-                    // so a user without it loses nothing.
-                    tlOk = false;
-                    if (_kugouNoIniLogged != np.Key)
-                    {
-                        _kugouNoIniLogged = np.Key;
-                        LyricsService.Log("kugou running on the fallback clock (no ini)");
                     }
                 }
             }
@@ -1313,21 +1206,13 @@ namespace Amc
                 // A seek shows up as one big jump between polls; drifting 1% slower than wall
                 // clock does not. Only the former may re-anchor a free-running clock.
                 double repJump = _lastReported > 0.0 ? Math.Abs(reported - _lastReported) : 0.0;
-                if (kugouDriven)
-                {
-                    // KuGou's number only changes when its ini is rewritten (about every 30 s);
-                    // between writes our own clock is the better source, so an unchanged value
-                    // there is the design, not a frozen player.
-                    _frozenPolls = 0;
-                    _lastReported = reported; _lastRepAt = nowLocal;
-                }
-                else if (!reportedMoved) _frozenPolls++;
+                if (!reportedMoved) _frozenPolls++;
                 else
                 {
                     _frozenPolls = 0;
                     _lastReported = reported;
                     _lastRepAt = nowLocal;
-                    if (_phasePending && phaseComp && !kugouDriven)
+                    if (_phasePending && phaseComp)
                     {
                         // The audio crossed this second just now: re-anchor exactly.
                         _phasePending = false;
@@ -1338,7 +1223,7 @@ namespace Amc
                             + reported.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
                     }
                 }
-                frozen = !kugouDriven && _frozenPolls > 15;   // ~3s at the 200ms poll rate
+                frozen = _frozenPolls > 15;   // ~3s at the 200ms poll rate
 
                 // Apple reports the position truncated to whole seconds and refreshes it in
                 // 3-8s chunks, so it is only good to a second or two. Our own clock runs at 1x:
@@ -1363,11 +1248,12 @@ namespace Amc
                 // look exactly like the bogus jump-to-zero on pause. Distinguish them by value and
                 // state: a *playing* player that suddenly reports a plausible, much smaller number
                 // (> 1 s, so not the 0.3 s lie) really was moved.
-                // While KuGou's ini drives the clock the reported value is our own anchor, so
-                // the growing gap to "predicted" is not a seek - treating it as one dragged the
-                // bar back every few seconds.
-                bool seekBack = Players.IsBackwardSeek(kugouDriven, Players.IsLaggyTimeline(np.Aumid),
-                                                       np.Playing, reported, _lastReported, delta);
+                // Only a timeline we actually accepted may report a seek. KuGou's own number is
+                // refused above (it trails the audio by many seconds and updates in big jumps),
+                // so a growing gap to "predicted" there is drift, not a drag of the bar - acting
+                // on it was what threw the lyrics back to "waiting" on the first line.
+                bool seekBack = tlOk && Players.IsBackwardSeek(Players.IsLaggyTimeline(np.Aumid),
+                                                               np.Playing, reported, _lastReported, delta);
                 // The DevTools reading is the player's own progress bar, not a guess: a jump is a
                 // real seek, so follow it immediately - playing or paused - and skip the "laggy
                 // timeline" heuristics that exist only because NetEase's SMTC numbers wander.

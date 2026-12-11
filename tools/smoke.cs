@@ -565,30 +565,30 @@ static class Smoke
     // The 1.6s report lag and the whole-second phase guess were tuned by ear against Apple
     // Music; if they ever leak to another player its lyrics sit ~0.5s early. Pin the split.
     /// <summary>
-    /// The KuGou "refresh" (2026-12-11): its ini number is deliberately far behind the audio,
-    /// so a single failed read used to hand the track to the seek detector, which jumped the
-    /// clock back and the lyrics returned to "waiting". A seek also has to bring a NEW number:
-    /// a value the player keeps repeating is drift, not a drag of the bar.
+    /// The KuGou "refresh" (2026-12-11): a seek has to bring a NEW number. A value the player
+    /// keeps repeating while our own clock walks ahead is drift, not a drag of the bar, and
+    /// acting on it dragged the lyrics back to "waiting". KuGou no longer reads its ini for
+    /// its position at all (removed the same day), so there is no "ini-driven" case left.
     /// </summary>
     static void SeekNeedsNewNumber()
     {
         Type p = asm.GetType("Amc.Players", true);
         System.Reflection.MethodInfo seek = p.GetMethod("IsBackwardSeek", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
         if (seek == null) throw new Exception("IsBackwardSeek is missing");
-        Func<bool, bool, bool, double, double, double, bool> ask =
-            delegate(bool drv, bool laggy, bool playing, double rep, double last, double d)
-            { return (bool)seek.Invoke(null, new object[] { drv, laggy, playing, rep, last, d }); };
+        Func<bool, bool, double, double, double, bool> ask =
+            delegate(bool laggy, bool playing, double rep, double last, double d)
+            { return (bool)seek.Invoke(null, new object[] { laggy, playing, rep, last, d }); };
 
-        // KuGou still on its ini clock: never a seek, however far behind the number is.
-        if (ask(true, true, true, 17.1, 17.1, -6.1)) throw new Exception("kuGou ini-driven treated as seek");
         // Same number repeated while our clock walked ahead: drift, not a seek.
-        if (ask(false, true, true, 17.1, 17.1, -6.1)) throw new Exception("repeated number treated as seek");
+        if (ask(true, true, 17.1, 17.1, -6.1)) throw new Exception("repeated number treated as seek");
         // A real backward drag: new number, big gap.
-        if (!ask(false, true, true, 5.0, 30.0, -25.0)) throw new Exception("real seek ignored");
+        if (!ask(true, true, 5.0, 30.0, -25.0)) throw new Exception("real seek ignored");
         // The 0.3 s pause lie is not a seek.
-        if (ask(false, true, true, 0.3, 30.0, -29.7)) throw new Exception("0.3s lie treated as seek");
+        if (ask(true, true, 0.3, 30.0, -29.7)) throw new Exception("0.3s lie treated as seek");
         // Small gaps are drift.
-        if (ask(false, true, true, 27.0, 30.0, -3.0)) throw new Exception("small gap treated as seek");
+        if (ask(true, true, 27.0, 30.0, -3.0)) throw new Exception("small gap treated as seek");
+        // A trusted player is never "seeking" on our behalf.
+        if (ask(false, true, 5.0, 30.0, -25.0)) throw new Exception("trusted player treated as seek");
     }
 
     static void AppleLagScoped()

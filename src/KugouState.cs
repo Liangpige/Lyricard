@@ -1,45 +1,26 @@
 ﻿using System;
 using System.Globalization;
 using System.IO;
-using System.Text;
 using System.Net;
+using System.Text;
 
 namespace Amc
 {
     /// <summary>
-    /// KuGou's own play position, read from the ini file it keeps rewriting.
+    /// The one thing still read from KuGou's ini: the hash of the song it is playing.
     ///
-    /// KuGou draws its whole UI with Skia: it has no debug port, its accessibility tree is
-    /// empty and the media session it publishes carries a title and nothing else (position
-    /// and duration stay at zero, and it often says "paused" while it is audibly playing).
-    /// What it does do is write the real position into %APPDATA%\Kugou8\Kugou.ini roughly
-    /// every 30 seconds, as milliseconds, next to the song name.
+    /// KuGou draws its whole UI with Skia - no debug port, an empty accessibility tree, and a
+    /// media session that carries a title and nothing else - but its own catalogue answers a
+    /// hash with an exact timeLength, and the hash is the one identifier its ini does expose.
     ///
-    /// So the file is an anchor, not a clock: the caller adds the time elapsed since the
-    /// file was last written and the ~3 s the window itself trails behind. Two things this
-    /// class deliberately does not do: it never guesses the play state from how fresh the
-    /// file is (a paused player simply stops writing while the clock keeps running), and it
-    /// never caches a reading from a file older than <see cref="MaxAge"/> seconds.
+    /// The position used to be read from the same file too. That was removed on 2026-12-11:
+    /// KuGou rewrites the ini non-atomically, so a single unreadable poll used to hand the
+    /// track to the generic seek detector and the lyrics jumped back to "waiting" on the first
+    /// line. The position is now our own clock and nothing else (docs/clock-and-position.md).
     /// </summary>
     public static class KugouState
     {
-        /// <summary>A position written longer ago than this says nothing about now.</summary>
-        public const double MaxAge = 40.0;
-
-        /// <summary>
-        /// Extra seconds added on top of the file value, because the file trails the audio.
-        /// 2026-12-01, the owner's A/B test: with the ini switched off and the lyric offset at 0
-        /// the words line up; with the ini on, the same songs need an offset of +3 to line up.
-        /// That means the position written to disk is about three seconds behind what is coming
-        /// out of the speakers.
-        /// Do not "prove" the opposite the way I did: comparing "pos + age" with the *next*
-        /// write only shows the file agrees with itself, not that it agrees with the audio.
-        /// </summary>
-        public const double UILag = 3.0;
-
         const string Section = "PlaybackState";
-        const string PosKey = "LastPlayingSongPos";
-        const string TitleKey = "LastPlayingTitleName";
         const string HashKey = "LastPlayingSongHash";
 
         static readonly string[] Names = { @"Kugou8\Kugou.ini", @"KuGou8\Kugou.ini" };
@@ -48,10 +29,7 @@ namespace Amc
         static bool _pathTried;
         static DateTime _stamp;
         static long _length = -1;
-        static double _pos;
-        static string _title = "";
         static string _hash = "";
-        static bool _ok;
 
         // One entry is enough: the same song is the one being asked about, and a
         // re-query only costs one request when the track does change.
@@ -84,67 +62,40 @@ namespace Amc
         }
 
         /// <summary>
-        /// Last position KuGou wrote, plus how old that reading is. Returns false when the
-        /// file is missing, unreadable, has no PlaybackState, or the value is stale.
+        /// Hash of the song KuGou last wrote. Returns false when the file is missing,
+        /// unreadable, or has no PlaybackState. Never throws.
         /// </summary>
-        public static bool TryRead(out double posSeconds, out double ageSeconds, out string titleName)
+        public static bool TryHash(out string hash)
         {
-            posSeconds = 0;
-            ageSeconds = 0;
-            titleName = "";
+            hash = null;
             string path = IniPath();
             if (path == null) return false;
-
-            DateTime stamp;
-            long length;
             try
             {
                 var fi = new FileInfo(path);
-                stamp = fi.LastWriteTime;
-                length = fi.Length;
-                ageSeconds = Math.Max(0.0, (DateTime.Now - stamp).TotalSeconds);
-                if (ageSeconds > MaxAge) return false;      // too old to place the bar
-                if (stamp == _stamp && length == _length && _ok)
+                DateTime stamp = fi.LastWriteTime;
+                long length = fi.Length;
+                if (stamp == _stamp && length == _length)
                 {
-                    posSeconds = _pos;
-                    titleName = _title;
+                    if (string.IsNullOrEmpty(_hash)) return false;
+                    hash = _hash;
                     return true;
                 }
-                byte[] raw = File.ReadAllBytes(path);
-                string text = Decode(raw);
-                double ms;
-                string hash;
-                if (!Parse(text, out ms, out titleName, out hash)) { _ok = false; return false; }
+                string text = Decode(File.ReadAllBytes(path));
+                string h = ParseHash(text);
                 _stamp = stamp;
                 _length = length;
-                _pos = ms / 1000.0;
-                _title = titleName;
-                _hash = hash;
-                _ok = true;
-                posSeconds = _pos;
+                _hash = h;
+                if (string.IsNullOrEmpty(h)) return false;
+                hash = h;
                 return true;
             }
             catch
             {
-                _ok = false;
+                // A half-written file (KuGou rewrites it about every thirty seconds) simply
+                // means "no hash this tick"; the caller already has a fallback for no length.
                 return false;
             }
-        }
-
-        /// <summary>
-        /// Write time of the reading returned by <see cref="TryRead"/>. The caller compares it
-        /// between ticks: a value that has not changed carries no new information, and planting
-        /// it again would drag the bar backwards by the time we already ran on our own clock.
-        /// </summary>
-        public static DateTime Stamp
-        {
-            get { return _stamp; }
-        }
-
-        /// <summary>The song hash the player last wrote (empty when the file was cleared).</summary>
-        public static string Hash
-        {
-            get { return _hash; }
         }
 
         /// <summary>
@@ -209,44 +160,6 @@ namespace Amc
             }
         }
 
-        /// <summary>Forgets the cached reading (used when a test rewrites the file).</summary>
-        public static void Forget()
-        {
-            _stamp = DateTime.MinValue;
-            _length = -1;
-            _ok = false;
-            _pathTried = false;
-            _path = null;
-        }
-
-        /// <summary>
-        /// The file keeps "artist - title"; the session title is just the title. Compare the
-        /// tail after the last " - " so a different window's song never lands on this card.
-        /// An empty session title is accepted (nothing to contradict).
-        /// </summary>
-        public static bool TitleMatches(string fileTitle, string sessionTitle)
-        {
-            if (string.IsNullOrEmpty(fileTitle)) return false;
-            if (string.IsNullOrEmpty(sessionTitle)) return true;
-            string tail = fileTitle;
-            int cut = fileTitle.LastIndexOf(" - ", StringComparison.Ordinal);
-            if (cut >= 0) tail = fileTitle.Substring(cut + 3);
-            return Norm(tail) == Norm(sessionTitle);
-        }
-
-        static string Norm(string s)
-        {
-            if (s == null) return "";
-            var sb = new StringBuilder(s.Length);
-            for (int i = 0; i < s.Length; i++)
-            {
-                char ch = s[i];
-                if (char.IsWhiteSpace(ch)) continue;
-                sb.Append(char.ToLowerInvariant(ch));
-            }
-            return sb.ToString();
-        }
-
         static string Decode(byte[] raw)
         {
             if (raw.Length >= 2 && raw[0] == 0xFF && raw[1] == 0xFE)
@@ -259,13 +172,10 @@ namespace Amc
             catch { return Encoding.GetEncoding(936).GetString(raw); }
         }
 
-        static bool Parse(string text, out double ms, out string titleName, out string hash)
+        /// <summary>Reads [PlaybackState] LastPlayingSongHash; empty when absent.</summary>
+        static string ParseHash(string text)
         {
-            ms = 0;
-            titleName = "";
-            hash = "";
             bool inSection = false;
-            bool gotPos = false;
             string[] lines = text.Split('\n');
             for (int i = 0; i < lines.Length; i++)
             {
@@ -280,26 +190,10 @@ namespace Amc
                 int eq = line.IndexOf('=');
                 if (eq <= 0) continue;
                 string key = line.Substring(0, eq).Trim();
-                string val = line.Substring(eq + 1).Trim();
-                if (key.Equals(PosKey, StringComparison.OrdinalIgnoreCase))
-                {
-                    double parsed;
-                    if (double.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed) && parsed >= 0)
-                    {
-                        ms = parsed;
-                        gotPos = true;
-                    }
-                }
-                else if (key.Equals(TitleKey, StringComparison.OrdinalIgnoreCase))
-                {
-                    titleName = val;
-                }
-                else if (key.Equals(HashKey, StringComparison.OrdinalIgnoreCase))
-                {
-                    hash = val;
-                }
+                if (key.Equals(HashKey, StringComparison.OrdinalIgnoreCase))
+                    return line.Substring(eq + 1).Trim();
             }
-            return gotPos;
+            return "";
         }
     }
 }
