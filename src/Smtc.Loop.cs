@@ -299,8 +299,58 @@ namespace Amc
                 // The card clock interpolates between reads, so the fallback poll only has to
                 // catch what the events miss (players that never raise them). Events wake us
                 // immediately; otherwise 1 s while audio moves, 2 s when idle.
-                _wake.WaitOne(Current.Has && Current.Playing ? 1000 : 2000);
+                //
+                // Wait in 200 ms slices and cheap-poll only the play/pause flag in between: a full
+                // Read costs a media-properties round trip, one GetPlaybackInfo() does not. Without
+                // this a pause/resume could sit unnoticed for a whole idle period (up to 2 s),
+                // which reads as "the card lags behind the player" (Myune Music, 2026-12-12).
+                WaitForChange(Current.Has && Current.Playing ? 1000 : 2000);
             }
+        }
+
+        /// <summary>
+        /// Waits up to <paramref name="budgetMs"/> for a wake-up, but slices the wait and probes the
+        /// play/pause flag in between. A status flip ends the wait early so the next full read runs
+        /// immediately, instead of up to two seconds later.
+        /// </summary>
+        void WaitForChange(int budgetMs)
+        {
+            var s = _sess;
+            if (s == null)
+            {
+                _wake.WaitOne(budgetMs);
+                return;
+            }
+            bool was = Current.Has && Current.Playing;
+            int waited = 0;
+            while (waited < budgetMs)
+            {
+                int slice = Math.Min(200, budgetMs - waited);
+                if (_wake.WaitOne(slice)) return;   // real event, or a transport command asking us to re-read
+                if (_stop) return;
+                waited += slice;
+                bool now;
+                if (!TryPlaying(s, out now)) return; // session vanished: let the full poll decide
+                if (now != was)
+                {
+                    LyricsService.Log("smtc status flip -> " + (now ? "Playing" : "Paused")
+                        + " probe=" + waited + "ms");
+                    return;                          // flipped: read now
+                }
+            }
+        }
+
+        /// <summary>Cheap status probe: one GetPlaybackInfo(), no media properties.</summary>
+        static bool TryPlaying(GlobalSystemMediaTransportControlsSession s, out bool playing)
+        {
+            playing = false;
+            try
+            {
+                playing = s.GetPlaybackInfo().PlaybackStatus
+                    == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+                return true;
+            }
+            catch { return false; }
         }
 
     }
