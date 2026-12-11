@@ -27,8 +27,6 @@ namespace Amc
         public string Sha256 = "";
         public long Size;
         public string Notes = "";
-        /// <summary>sig.txt asset URL, when the release publishes a signature (S2).</summary>
-        public string SigUrl = "";
     }
 
     /// <summary>
@@ -71,28 +69,6 @@ namespace Amc
             while (dots < 2) { t += ".0"; dots++; }
             try { return new Version(t); }
             catch { return new Version(0, 0, 0); }
-        }
-
-        /// <summary>
-        /// The version string inside the signed payload: always "v" + major.minor.build, so the
-        /// signature does not depend on how the tag happens to be spelled. tools/sign-release.ps1
-        /// builds exactly the same string.
-        /// </summary>
-        public static string SignedVersion(UpdateInfo info)
-        {
-            return "v" + info.Version.Major + "." + info.Version.Minor + "." + info.Version.Build;
-        }
-
-        /// <summary>GETs a small text asset (sig.txt). Caps the read so a wrong URL cannot dump a file.</summary>
-        static string FetchText(string url)
-        {
-            using (var resp = (HttpWebResponse)Request(url).GetResponse())
-            using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.ASCII))
-            {
-                char[] buf = new char[8192];
-                int n = sr.ReadBlock(buf, 0, buf.Length);
-                return new string(buf, 0, n);
-            }
         }
 
         static HttpWebRequest Request(string url)
@@ -141,17 +117,10 @@ namespace Amc
                 foreach (J a in assets)
                 {
                     string name = a.Str("name") ?? "";
-                    // The signature rides along as its own asset; pick it up in the same pass.
-                    if (string.Equals(name, "sig.txt", StringComparison.OrdinalIgnoreCase))
-                    {
-                        info.SigUrl = a.Str("browser_download_url") ?? "";
-                        continue;
-                    }
                     if (!name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
-                    // Do NOT break here: GitHub lists assets in upload order, and sig.txt is
-                    // uploaded after the zip, so an early break would miss the signature and
-                    // reject an otherwise signed release (2026-12-11, v0.5.11).
-                    if (info.Url.Length > 0) continue;   // keep the first zip, ignore any extra
+                    // Keep the first zip and ignore any extra asset. GitHub sorts assets by name,
+                    // so the .zip is not guaranteed to be the first entry (2026-12-11).
+                    if (info.Url.Length > 0) continue;
                     info.AssetName = name;
                     info.Url = a.Str("browser_download_url") ?? "";
                     info.Size = (long)a.Num("size", 0);
@@ -227,30 +196,11 @@ namespace Amc
                 }
             }
 
-            // The digest proves "this is the file GitHub serves"; it cannot prove the publisher
-            // signed it (whoever can replace the release can replace both). The signature over
-            // "version\nsha256" closes that gap. A build with a pinned key refuses unsigned
-            // releases outright; a developer build (no key) keeps the old digest-only path.
-            if (UpdateSig.HasKey)
-            {
-                if (string.IsNullOrEmpty(info.SigUrl))
-                {
-                    try { File.Delete(zip); } catch { }
-                    throw new Exception("release is not signed (no sig.txt) - update from GitHub by hand");
-                }
-                string sig = null;
-                try { sig = FetchText(info.SigUrl); }
-                catch (Exception ex) { sig = null; Debug.WriteLine("update sig fetch: " + ex.Message); }
-                if (!UpdateSig.Verify(SignedVersion(info), info.Sha256, sig))
-                {
-                    try { File.Delete(zip); } catch { }
-                    throw new Exception("update signature is not valid");
-                }
-            }
-            else
-            {
-                try { LyricsService.Log("update sig: no publisher key in this build, digest only"); } catch { }
-            }
+            // Digest-only updates (2026-12-11, owner's call): the SHA-256 above comes from the
+            // GitHub API and was just checked against the downloaded file, so a corrupted or
+            // swapped zip is still refused. The offline RSA signature was removed; the trust
+            // anchor is now the GitHub account + TLS, i.e. whoever can edit the release.
+            try { LyricsService.Log("update: digest verified (signature check removed)"); } catch { }
             // The zip holds one exe plus docs; only the exe is replaced, so data\ and the rest of
             // the folder stay untouched.
             string exe = Path.Combine(dir, "Lyricard.exe");

@@ -23,7 +23,7 @@ REF="C:/Program Files (x86)/Reference Assemblies/Microsoft/Framework/.NETFramewo
 APP="Lyricard"
 # The one and only place the version is written. build.sh then generates
 # src/VersionInfo.g.cs so the UI strings and the updater read the same value.
-VERSION="0.5.11"
+VERSION="0.5.12"
 # Where "bash build.sh" deploys. Leave empty (or set LYRICARD_INSTALL) to only build.
 INSTALL="${LYRICARD_INSTALL:-}"
 
@@ -73,7 +73,7 @@ LOG=$(mktemp 2>/dev/null || echo /tmp/lyricard-csc.log)
   /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll \
   /r:System.Runtime.InteropServices.WindowsRuntime.dll \
   Program.cs Config.cs ConfigStore.cs ProgressBar.cs LyricRows.cs PresetSeed.cs CardConfig.cs Backdrop.cs LayoutEngine.cs ModuleRenderer.cs CardPreview.cs Players.cs AudioPeak.cs AudioSpectrum.cs Reactor.cs ReactorTargets.cs CoverSpectrum.cs MotionPage.cs AudioVoice.cs CoverArt.cs SystemVolume.cs FullscreenWatch.cs Json.cs Smtc.cs ZhScript.cs LyricCache.cs LyricResolver.cs Lyrics.cs TtmlSource.cs KugouState.cs CdpBridge.cs PlayerLaunch.cs BuildStamp.cs PlaybackClock.cs PlaybackSession.cs NcmPlugins.cs CardWindow.cs CardWindow.State.cs CardWindow.Buttons.cs CardWindow.Input.cs CardWindow.Look.cs CardWindow.Menu.cs CardWindow.Motion.cs CardWindow.Lyric.cs CardWindow.Cover.cs CardWindow.Frame.cs CardWindow.Tick.cs CardWindow.Paint.cs CardWindow.Chrome.cs CardWindow.Model.cs CardWindow.Artist.cs CardWindow.Api.cs Native.cs Tray.cs \
-  TextMetrics.cs AmProbe.cs MenuTheme.cs UiTheme.cs UiKit.cs Net.cs NetEaseQueue.cs ColorLibraryWindow.cs FontLibraryWindow.cs SongOffsetWindow.cs VersionInfo.g.cs Strings.cs MainWindow.cs LookPages.cs Uninstall.cs UserData.cs Shortcut.cs CandidateWindow.cs Updater.cs UpdateSig.cs UpdateKey.g.cs DiagDump.cs 2>&1 | tee "$LOG"
+  TextMetrics.cs AmProbe.cs MenuTheme.cs UiTheme.cs UiKit.cs Net.cs NetEaseQueue.cs ColorLibraryWindow.cs FontLibraryWindow.cs SongOffsetWindow.cs VersionInfo.g.cs Strings.cs MainWindow.cs LookPages.cs Uninstall.cs UserData.cs Shortcut.cs CandidateWindow.cs Updater.cs DiagDump.cs 2>&1 | tee "$LOG"
 rc=${PIPESTATUS[0]}
 WARN=$(grep -c "warning CS" "$LOG" 2>/dev/null || true)
 [ -z "$WARN" ] && WARN=0
@@ -119,7 +119,7 @@ if [ $rc -eq 0 ]; then
     echo "commit: $COMMIT"
     echo "compiler: csc.exe $(sha256sum "$CSC" | cut -d' ' -f1)"
     echo "flags: /target:winexe /platform:x64 /optimize+ /debug- (PE timestamp and MVID normalized)"
-    echo "signed: see sig.txt next to the zip (docs/release-signing.md)"
+    echo "signed: no code signature; update checks the SHA-256 digest only"
     echo ""
     echo "sha256  file"
     ( cd "$PROJ/src" && sha256sum *.cs | sort -k2 )
@@ -168,9 +168,9 @@ if [ "${1:-}" = "dist" ] || [ "${1:-}" = "desktop" ]; then
     ZIPW="$(cygpath -w "$ZIP")"
     powershell.exe -NoProfile -Command "Compress-Archive -Path '$OUTW\\*' -DestinationPath '$ZIPW' -Force" 2>&1 | head -3
     ls -l "$ZIP"
-    # Publish a checksum next to the zip (release asset `sha256sums.txt`, S1 in
-    # docs/release-signing.md). The updater already requires the digest that
-    # GitHub computes; this file is for people who download by hand.
+    # Publish a checksum next to the zip (release asset `sha256sums.txt`). The updater
+    # requires the digest that GitHub computes; this file is for people who download by
+    # hand and want to check the bytes themselves.
     SUMS="$PROJ/dist/sha256sums.txt"
     powershell.exe -NoProfile -Command "(Get-FileHash -Algorithm SHA256 -LiteralPath '$ZIPW').Hash.ToLower() + '  $NAME.zip'" | tr -d '\r' > "$SUMS"
     EXEW="$(cygpath -w "$EXE")"

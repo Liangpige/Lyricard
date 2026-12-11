@@ -1,4 +1,4 @@
-# 可复现构建（字节一致的 exe 与 zip）
+﻿# 可复现构建（字节一致的 exe 与 zip）
 
 目标：**同一份源码 + 同一台机器的同一个 csc**，编译两次得到 sha256 完全相同的
 `Lyricard.exe`；`bash build.sh dist` 两次得到哈希相同的发布 zip。这样发布物可以被第三方
@@ -97,5 +97,5 @@ gh release download v0.5.9 -p Lyricard-v0.5.9.zip -D dist/released
 - 同一台机器、同一个 `csc.exe`、同一份源码，才保证字节一致；跨机器用 SOURCE.txt 对照。
 - `bash build.sh dist` 同时把同一个 exe 复制成 `dist/Lyricard-v<版本>.exe`，并写两行
   `dist/sha256sums.txt`（zip + exe，纯十六进制，可 `sha256sum -c` 校验）；发布时三个附件一起传。
-- 签名（`sig.txt`，见 `docs/release-signing.md`）签的是**摘要**，所以重编产物只要摘要一致，
-  签名照样有效；重编得到不同摘要则说明源码或工具链对不上，应当拒绝。
+- 发布包不再附带离线签名（0.5.12 起）：校验只比 zip 的 SHA-256 摘要，所以**摘要对不上就等于
+  源码或工具链对不上**，应当拒绝安装。

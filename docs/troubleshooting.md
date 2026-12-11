@@ -1,4 +1,4 @@
-# 故障排查
+﻿# 故障排查
 
 先定位问题在哪一层，再动手。日志永远在 **程序目录下 `data\amc.log`**（超过 5 MB 轮转到
 `amc.log.1`，写入时已脱敏）。
@@ -96,8 +96,8 @@ Select-String -Path "data\amc.log" -Pattern "http fail|no candidate|skip preview
 | --- | --- | --- |
 | `checksum mismatch` | 下载的包和 GitHub 给的 SHA-256 不一致 | 重试；反复失败就手动下载 zip |
 | `release has no sha256 digest - ...` | 这个 release 没给 digest | 手动从 GitHub 下载安装 |
-| `release is not signed (no sig.txt) - ...` | 这个 release 没有签名文件 | 手动从 GitHub 下载安装 |
-| `update signature is not valid` | 签名对不上（包被改过 / 版本号不符） | **不要装**，去仓库确认版本 |
+| `release has no sha256 digest - ...` | 这个 release 没给摘要（极罕见） | 手动从 GitHub 下载安装 |
+| `checksum mismatch` | 下载到的 zip 摘要对不上（网络截断或包被改过） | **不要装**，去仓库确认版本 |
 | `download truncated (a/b bytes)` | 网络中途断了 | 重试 |
 | 检查更新没反应 | 已经是最新，或 `api.github.com` 不可达 | 浏览器打开 release 页面看看 |
 
