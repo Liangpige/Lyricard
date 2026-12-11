@@ -79,8 +79,12 @@ SUMS="dist/sha256sums.txt"
 # ---- 3. verify the artifacts -------------------------------------------
 step "verify artifacts"
 EXPECTED=$'INSTALL.md\nLICENSE\nLyricard.exe\nMake shortcut.cmd\nREADME.md\nSOURCE.txt'
+export ZIPW=$(cygpath -w "$(pwd)/$ZIP")
+export EXEW=$(cygpath -w "$(pwd)/$EXE")
+# Paths travel through the environment: inlining a Windows path into -Command
+# loses its quotes through MSYS and PowerShell then parses it as an expression.
 GOT=$(powershell.exe -NoProfile -Command \
-    "Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::OpenRead('$(cygpath -w "$ZIP")').Entries | ForEach-Object { \$_.FullName }" \
+    "Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::OpenRead(\$env:ZIPW).Entries | ForEach-Object { \$_.FullName }" \
     | tr -d '\r' | sort)
 [ "$GOT" = "$(printf '%s\n' "$EXPECTED" | sort)" ] || die "zip has unexpected entries:
 $GOT"
@@ -92,8 +96,8 @@ HEAD8=$(git rev-parse --short HEAD)
 grep -q "^commit: $HEAD8\$" SOURCE.txt || die "SOURCE.txt commit is not $HEAD8 (dirty tree?)"
 say "zip contents: 6 files; SOURCE.txt commits $HEAD8"
 
-ZIPSHA=$(powershell.exe -NoProfile -Command "(Get-FileHash -Algorithm SHA256 -LiteralPath '$(cygpath -w "$ZIP")').Hash.ToLower()" | tr -d '\r')
-EXESHA=$(powershell.exe -NoProfile -Command "(Get-FileHash -Algorithm SHA256 -LiteralPath '$(cygpath -w "$EXE")').Hash.ToLower()" | tr -d '\r')
+ZIPSHA=$(powershell.exe -NoProfile -Command "(Get-FileHash -Algorithm SHA256 -LiteralPath \$env:ZIPW).Hash.ToLower()" | tr -d '\r')
+EXESHA=$(powershell.exe -NoProfile -Command "(Get-FileHash -Algorithm SHA256 -LiteralPath \$env:EXEW).Hash.ToLower()" | tr -d '\r')
 ZIPSZ=$(stat -c %s "$ZIP")
 EXESZ=$(stat -c %s "$EXE")
 
