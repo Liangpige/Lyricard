@@ -1,0 +1,142 @@
+﻿// ---------------------------------------------------------------------------
+// LookPages.cs
+//
+// The appearance tab is eleven stops, one page each:
+//   画板 / 卡片 / 歌名 / 艺人 / 歌词 / 进度条 / 按钮 / 频谱 / 封面 / 律动 / 预设
+// Every builder here fills the right-hand column for exactly one stop; LookPage()
+// in MainWindow.cs only picks which one runs. A new stop is therefore a builder
+// plus one entry in RailOrder -- never a slice of an already finished page, which
+// is what broke the card grouping when it was tried.
+// ---------------------------------------------------------------------------
+using System;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+using System.Collections.Generic;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+
+namespace Amc
+{
+    public partial class MainWindow
+    {
+
+        /// <summary>卡片: the whole-widget look -- scale and opacity -- plus the panel card.
+        /// 透明背景 is that card's master switch: while it is on there is no panel to paint, so
+        /// every other panel row collapses and leaves just the switch visible.</summary>
+        void CardStop(StackPanel box)
+        {
+            box.Children.Add(Section(Strings.T("rail.card")));
+            box.Children.Add(Row(Strings.T("lbl.scale"), Stepper(_cfg.Scale, 0.55, 2.2, 0.05, "0.00", delegate(double v)
+            { _cfg.Scale = v; _card.ApplyCurrentScale(); _cfg.SaveDebounced(); })));
+            box.Children.Add(Row(Strings.T("lbl.opacity"), Stepper(_cfg.Opacity, 0.25, 1.0, 0.02, "0.00", delegate(double v)
+            { _cfg.Opacity = v; _card.ApplyCurrentOpacity(); _cfg.SaveDebounced(); })));
+            // Text shadow is a whole-card treatment (light wallpapers need it), so it sits with
+            // the other card-wide settings instead of on one of the text stops.
+            box.Children.Add(Row(Strings.T("lbl.textShadow"), Toggle(_cfg.TextShadow, delegate(bool v)
+            { _cfg.TextShadow = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); })));
+
+            // ---- 面板: master switch first, the rest of the card paints the panel ----
+            box.Children.Add(Section(Strings.T("sec.bg")));
+            FrameworkElement panelToggle = null;
+            var panelRows = new List<FrameworkElement>();
+            panelToggle = Row(Strings.T("lbl.clearBg"), Toggle(_cfg.ClearBg, delegate(bool v)
+            {
+                Border card = CardOf(panelToggle);
+                _cfg.ClearBg = v;
+                _card.SetClearBg(v);
+                _cfg.SaveDebounced();
+                List<FrameworkElement> units = new List<FrameworkElement>();
+                for (int i = 0; i < panelRows.Count; i++) units.Add(UnitOf(panelRows[i], panelToggle));
+                if (v)
+                {
+                    AnimateCardShrink(card, units, 220, delegate
+                    {
+                        for (int i = 0; i < units.Count; i++) if (units[i] != null) units[i].Visibility = Visibility.Collapsed;
+                        if (card != null)
+                        {
+                            card.BeginAnimation(FrameworkElement.HeightProperty, null);
+                            card.Height = double.NaN;
+                            card.ClipToBounds = false;
+                        }
+                    });
+                }
+                else
+                {
+                    double from = card != null ? card.ActualHeight : -1;
+                    for (int i = 0; i < units.Count; i++) if (units[i] != null) units[i].Visibility = Visibility.Visible;
+                    // Restore both layers. The initial collapse (page built while the card was
+                    // transparent) hides the two-column unit *and* the rows inside it; a row left
+                    // collapsed stays invisible even after its unit comes back, which read as
+                    // "expanding the panel lost some settings" (2026-12-11).
+                    for (int i = 0; i < panelRows.Count; i++) if (panelRows[i] != null) panelRows[i].Visibility = Visibility.Visible;
+                    if (card != null) card.UpdateLayout();
+                    AnimateCardGrow(card, from, 240);
+                }
+            }));
+            box.Children.Add(panelToggle);
+
+            // 背景边缘余量 resizes the panel instead of the content, so it belongs to this card
+            // and collapses with it while the background is transparent.
+            FrameworkElement marginRow = Row(Strings.T("lbl.bgMargin"), Stepper(_cfg.BgMargin, 0, 40, 2, "0", delegate(double v)
+            { _card.SetBgMargin(v); _cfg.SaveDebounced(); }));
+            box.Children.Add(marginRow); panelRows.Add(marginRow);
+            FrameworkElement marginHint = Hint(Strings.T("look.bgMargin.hint"));
+            box.Children.Add(marginHint); panelRows.Add(marginHint);
+
+            // Optional hairline: at scale 0.75 the 1 px stroke is sub-pixel and its coverage
+            // crawls while the card rotates, so the outline is a per-user choice. The width
+            // is drawn by an overlay (CardWindow._outline) so it never insets the content.
+            FrameworkElement borderWidthRow = Row(Strings.T("lbl.bgBorderWidth"), Stepper(_cfg.BgBorderWidth, 1, 4, 0.5, "0.0", delegate(double v)
+            { _cfg.BgBorderWidth = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); }));
+            FrameworkElement borderRow = Row(Strings.T("lbl.bgBorder"), Toggle(_cfg.BgBorder, delegate(bool v)
+            { _cfg.BgBorder = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); DimRows(new FrameworkElement[] { borderWidthRow }, !v); }));
+            box.Children.Add(borderRow); panelRows.Add(borderRow);
+            box.Children.Add(borderWidthRow); panelRows.Add(borderWidthRow);
+            DimRows(new FrameworkElement[] { borderWidthRow }, !_cfg.BgBorder);
+
+            // Panel look: alpha, where the colour comes from, corner radius and how far the cover
+            // tints it.
+            var bgRows = new List<FrameworkElement>();
+            bgRows.Add(Row(Strings.T("lbl.bgOpacity"), Stepper(_cfg.BgOpacity, 0.20, 1.0, 0.02, "0.00", delegate(double v)
+            { _cfg.BgOpacity = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); })));
+            bgRows.Add(Row(Strings.T("lbl.bgSource"), Segmented(
+                new string[] { Strings.T("opt.bgArt"), Strings.T("opt.bgSolid"), Strings.T("opt.bgGrad") },
+                _cfg.BgSource == "solid" ? 1 : (_cfg.BgSource == "gradient" ? 2 : 0), delegate(int i)
+                {
+                    _cfg.BgSource = i == 1 ? "solid" : (i == 2 ? "gradient" : "art");
+                    _card.ApplyBackdropNow();
+                    _cfg.SaveDebounced();
+                    RebuildAll();
+                })));
+            bgRows.Add(Row(Strings.T("lbl.bgRadius"), Stepper(_cfg.BgRadius, 0, 40, 2, "0", delegate(double v)
+            { _cfg.BgRadius = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); })));
+            bgRows.Add(Row(Strings.T("lbl.bgFollow"), Stepper(_cfg.BgFollow, 0, 1, 0.05, "0.00", delegate(double v)
+            { _cfg.BgFollow = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); })));
+            bgRows.Add(ColorRow(Strings.T("lbl.bgColor"), _cfg.BgColor, delegate(string v)
+            { _cfg.BgColor = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); }));
+            bgRows.Add(ColorRow(Strings.T("lbl.bgGradColor"), _cfg.BgGradColor, delegate(string v)
+            { _cfg.BgGradColor = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); }));
+            bgRows.Add(Row(Strings.T("lbl.bgGradAngle"), Stepper(_cfg.BgGradAngle, 0, 360, 15, "0", delegate(double v)
+            { _cfg.BgGradAngle = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); })));
+            foreach (FrameworkElement r in bgRows) { box.Children.Add(r); panelRows.Add(r); }
+            FrameworkElement bgHint = Hint(Strings.T("look.bg.hint"));
+            box.Children.Add(bgHint); panelRows.Add(bgHint);
+
+            if (_cfg.ClearBg)
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    // TwoColumn() reparents rows after this builder returns; collapse the whole
+                    // two-column unit, not just the row, or an empty grid keeps the gap.
+                    for (int i = 0; i < panelRows.Count; i++)
+                    {
+                        FrameworkElement u = UnitOf(panelRows[i], panelToggle);
+                        if (u != null) u.Visibility = Visibility.Collapsed;
+                        if (panelRows[i] != null) panelRows[i].Visibility = Visibility.Collapsed;
+                    }
+                }));
+        }
+    }
+}
