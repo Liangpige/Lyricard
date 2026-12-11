@@ -70,11 +70,12 @@ namespace Amc
         {
             if (string.IsNullOrEmpty(aumid)) return false;
             string s = aumid.ToLowerInvariant();
-            // "myune_music.exe" is the 4.x NetEase client (seen in a user log 2026-12-11): same
-            // lying timeline as cloudmusic, so it has to land in the same family.
+            // Deliberately NOT "myune": the owner confirmed (2026-12-11) that this client is a
+            // different player, and treating it as NetEase made the NetEase checkbox useless. Its
+            // stuck-at-zero timeline is handled by the generic "never re-anchor to a number that
+            // did not move" rule instead (Players.ShouldResync).
             return s.IndexOf("cloudmusic", StringComparison.Ordinal) >= 0
-                || s.IndexOf("netease", StringComparison.Ordinal) >= 0
-                || s.IndexOf("myune", StringComparison.Ordinal) >= 0;
+                || s.IndexOf("netease", StringComparison.Ordinal) >= 0;
         }
 
         /// <summary>Apple Music (the WinRT app). Its SMTC timeline is whole-second and a beat stale.</summary>

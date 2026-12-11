@@ -581,8 +581,9 @@ static class Smoke
         System.Reflection.MethodInfo lag = p.GetMethod("IsLaggyTimeline", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
         System.Reflection.MethodInfo ne = p.GetMethod("IsNetEase", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
         if (lag == null || ne == null) throw new Exception("IsLaggyTimeline / IsNetEase missing");
-        if (!(bool)lag.Invoke(null, new object[] { "myune_music.exe" })) throw new Exception("myune_music.exe not laggy");
-        if (!(bool)ne.Invoke(null, new object[] { "myune_music.exe" })) throw new Exception("myune_music.exe not netease");
+        // Owner 2026-12-11: this client is NOT NetEase - the NetEase checkbox must not claim it.
+        if ((bool)ne.Invoke(null, new object[] { "myune_music.exe" })) throw new Exception("myune_music.exe wrongly netease");
+        if ((bool)lag.Invoke(null, new object[] { "myune_music.exe" })) throw new Exception("myune_music.exe wrongly laggy");
         if (!(bool)lag.Invoke(null, new object[] { "cloudmusic.exe" })) throw new Exception("cloudmusic.exe regressed");
         if ((bool)lag.Invoke(null, new object[] { "AppleMusic.exe" })) throw new Exception("Apple Music wrongly laggy");
     }
