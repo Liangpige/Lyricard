@@ -1,4 +1,4 @@
-#!/bin/bash
+﻿#!/bin/bash
 # Build Lyricard (浮声) with the in-box .NET Framework C# compiler.
 # NOTE: csc.exe receives argv as ANSI, so every argument must stay ASCII.
 # That is why we cd into src/ and pass only relative paths for the project files.
@@ -23,7 +23,7 @@ REF="C:/Program Files (x86)/Reference Assemblies/Microsoft/Framework/.NETFramewo
 APP="Lyricard"
 # The one and only place the version is written. build.sh then generates
 # src/VersionInfo.g.cs so the UI strings and the updater read the same value.
-VERSION="0.5.12"
+VERSION="0.5.13"
 # Where "bash build.sh" deploys. Leave empty (or set LYRICARD_INSTALL) to only build.
 INSTALL="${LYRICARD_INSTALL:-}"
 
