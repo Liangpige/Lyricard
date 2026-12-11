@@ -69,7 +69,7 @@ namespace Amc
         public static readonly PlayerInfo[] Known = new PlayerInfo[] {
             Make("apple-music", "Apple Music", new string[] { "applemusic" }, new string[] { "applemusic.exe" }),
             Make("spotify", "Spotify", new string[] { "spotify" }, new string[] { "spotify.exe" }),
-            Make("netease", "网易云音乐", new string[] { "cloudmusic", "netease" }, new string[] { "cloudmusic.exe" }),
+            Make("netease", "网易云音乐", new string[] { "cloudmusic", "netease", "myune" }, new string[] { "cloudmusic.exe", "myune_music.exe" }),
             Make("qqmusic", "QQ 音乐", new string[] { "qqmusic", "qq music" }, new string[] { "qqmusic.exe" }),
             Make("kugou", "酷狗音乐", new string[] { "kugou" }, new string[] { "kugou.exe", "kgmusic.exe" }),
             // 酷我音乐 deliberately absent: its client never registers an SMTC session

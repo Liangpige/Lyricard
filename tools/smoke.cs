@@ -56,6 +56,8 @@ static class Smoke
         Run("source race prefers the calmer, simplified copy", SourceRaceBestOf);
         Run("apple lag stays scoped to Apple Music", AppleLagScoped);
         Run("seek detection needs a new number", SeekNeedsNewNumber);
+        Run("stuck position is never resynced", StuckPositionNotResynced);
+        Run("netease 4.x is the laggy family", NetEase4IsLaggy);
         Run("update check finds the zip wherever it sits", UpdateCheckOrder);
         Run("update refuses a release without a digest", UpdateNeedsDigest);
         Run("update refuses a zip whose digest differs", UpdateBadDigest);
@@ -551,6 +553,38 @@ static class Smoke
         if (ask(true, true, 27.0, 30.0, -3.0)) throw new Exception("small gap treated as seek");
         // A trusted player is never "seeking" on our behalf.
         if (ask(false, true, 5.0, 30.0, -25.0)) throw new Exception("trusted player treated as seek");
+    }
+
+    static void StuckPositionNotResynced()
+    {
+        Type p = asm.GetType("Amc.Players", true);
+        System.Reflection.MethodInfo f = p.GetMethod("ShouldResync", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+        if (f == null) throw new Exception("ShouldResync is missing");
+        Func<bool, double, double, double, bool> ask = delegate(bool laggy, double jump, double ad, double moved)
+        { return (bool)f.Invoke(null, new object[] { laggy, jump, ad, moved }); };
+
+        // The exact 2026-12-11 user log line: reported pinned at 0.0 while the song plays.
+        if (ask(false, 0.00, 8.15, 0.0)) throw new Exception("stuck 0.0 was resynced (bar restarts)");
+        // Same for the 8.06 case three seconds later.
+        if (ask(false, 0.00, 8.06, 0.0)) throw new Exception("stuck 0.0 was resynced again");
+        // A real jump (seek) still follows the player.
+        if (!ask(false, 19.41, 19.41, 19.41)) throw new Exception("real jump ignored");
+        // Far-off drift that moves a little is still worth a resync.
+        if (!ask(false, 0.0, 9.5, 0.5)) throw new Exception("moved drift ignored");
+        // Players we never believe keep their own clock.
+        if (ask(true, 19.41, 19.41, 19.41)) throw new Exception("laggy player was resynced");
+    }
+
+    static void NetEase4IsLaggy()
+    {
+        Type p = asm.GetType("Amc.Players", true);
+        System.Reflection.MethodInfo lag = p.GetMethod("IsLaggyTimeline", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+        System.Reflection.MethodInfo ne = p.GetMethod("IsNetEase", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+        if (lag == null || ne == null) throw new Exception("IsLaggyTimeline / IsNetEase missing");
+        if (!(bool)lag.Invoke(null, new object[] { "myune_music.exe" })) throw new Exception("myune_music.exe not laggy");
+        if (!(bool)ne.Invoke(null, new object[] { "myune_music.exe" })) throw new Exception("myune_music.exe not netease");
+        if (!(bool)lag.Invoke(null, new object[] { "cloudmusic.exe" })) throw new Exception("cloudmusic.exe regressed");
+        if ((bool)lag.Invoke(null, new object[] { "AppleMusic.exe" })) throw new Exception("Apple Music wrongly laggy");
     }
 
     static void AppleLagScoped()

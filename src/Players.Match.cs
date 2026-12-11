@@ -70,7 +70,11 @@ namespace Amc
         {
             if (string.IsNullOrEmpty(aumid)) return false;
             string s = aumid.ToLowerInvariant();
-            return s.IndexOf("cloudmusic", StringComparison.Ordinal) >= 0 || s.IndexOf("netease", StringComparison.Ordinal) >= 0;
+            // "myune_music.exe" is the 4.x NetEase client (seen in a user log 2026-12-11): same
+            // lying timeline as cloudmusic, so it has to land in the same family.
+            return s.IndexOf("cloudmusic", StringComparison.Ordinal) >= 0
+                || s.IndexOf("netease", StringComparison.Ordinal) >= 0
+                || s.IndexOf("myune", StringComparison.Ordinal) >= 0;
         }
 
         /// <summary>Apple Music (the WinRT app). Its SMTC timeline is whole-second and a beat stale.</summary>
@@ -112,6 +116,20 @@ namespace Amc
         /// * A seek always brings a *new* number. A value the player keeps repeating while our
         ///   own clock walks on is drift; re-anchoring to it is what dragged the position back.
         /// </summary>
+        /// <summary>
+        /// May the free-running clock be re-anchored to what the player reports? Only when the
+        /// number actually moved: a player that holds 0.0 while the song plays (NetEase 4.x,
+        /// LX Music) is "far behind" by definition, and re-anchoring to it restarted the bar and
+        /// the lyric line every ~8 s (user report 2026-12-11, log `smtc resync seek jump=0.00
+        /// delta=-8.15 reported=0.0`).
+        /// </summary>
+        public static bool ShouldResync(bool laggy, double repJump, double ad, double moved)
+        {
+            if (laggy) return false;
+            if (repJump > 2.5) return true;
+            return ad > 8.0 && moved >= 0.35;
+        }
+
         public static bool IsBackwardSeek(bool laggy, bool playing,
                                           double reported, double lastReported, double delta)
         {

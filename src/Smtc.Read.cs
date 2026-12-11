@@ -443,7 +443,8 @@ namespace Amc
                     _anchorPos = TimeSpan.FromSeconds(predicted);
                     _anchorAt = nowLocal;
                 }
-                else if ((repJump > 2.5 || ad > 8.0) && !Players.IsLaggyTimeline(np.Aumid))
+                else if (Players.ShouldResync(Players.IsLaggyTimeline(np.Aumid), repJump, ad,
+                                              Math.Abs(reported - _lastReported)))
                 {
                     // Not for NetEase / KuGou / MD3Music: their "position" wanders (0.35 for a
                     // while, then a jump to a number tens of seconds off), and re-anchoring to
@@ -452,6 +453,7 @@ namespace Amc
                         + repJump.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                         + " delta=" + err.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                         + " reported=" + reported.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
+                        + " moved=" + Math.Abs(reported - _lastReported).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                         + " frozen=" + frozen + " play=" + np.Playing);
                     _anchorPos = TimeSpan.FromSeconds(reported + reportLag);
                     _anchorAt = nowLocal;
