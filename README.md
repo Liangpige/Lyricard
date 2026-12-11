@@ -5,7 +5,7 @@
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](#快速使用)
-[![Version](https://img.shields.io/badge/version-v0.5.10-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
+[![Version](https://img.shields.io/badge/version-v0.5.11-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-success.svg)](#自己编译)
 
 ![](docs/card.png)
@@ -176,8 +176,8 @@ Release 页给三个文件，按需要挑一个：
 
 | 文件 | 适合 |
 | --- | --- |
-| `Lyricard-v0.5.10.zip` | 完整包（`INSTALL.md` / `LICENSE` / `README.md` / `Make shortcut.cmd` 都在里面） |
-| `Lyricard-v0.5.10.exe` | 只要程序本体；放进任意有写权限的目录就能跑，`data\` 会建在它旁边 |
+| `Lyricard-v0.5.11.zip` | 完整包（`INSTALL.md` / `LICENSE` / `README.md` / `Make shortcut.cmd` 都在里面） |
+| `Lyricard-v0.5.11.exe` | 只要程序本体；放进任意有写权限的目录就能跑，`data\` 会建在它旁边 |
 | `sha256sums.txt` | 上面两个文件的 SHA-256，想核对就核对 |
 
 1. 解压到**自己有写权限**的目录（例如 `%USERPROFILE%\Apps\Lyricard`），别放 `C:\Program Files`。
@@ -193,7 +193,7 @@ Release 页给三个文件，按需要挑一个：
 
 ```bash
 LYRICARD_INSTALL="/path/to/your/install" bash build.sh   # 编译 + 部署（不设变量只编译）
-bash build.sh dist       # 另外生成 dist/Lyricard-v0.5.10.zip（并复制到桌面、清掉桌面上其它版本的 zip）
+bash build.sh dist       # 另外生成 dist/Lyricard-v0.5.11.zip（并复制到桌面、清掉桌面上其它版本的 zip）
 bash build.sh desktop    # 同 dist
 bash tools/smoke.sh      # 编译完跑一遍冒烟测试（解析/多行窗口/更新器换文件/卸载保留歌词与版式/配置回退）
 cmd /c tools\test.cmd     # 全套测试：cfg 往返 + 布局自检 + 冒烟（CI 对 PR 跑的就是这一条）
