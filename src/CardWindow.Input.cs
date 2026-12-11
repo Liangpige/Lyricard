@@ -41,7 +41,12 @@ namespace Amc
             if (_cfg.ClickThroughMode != "off") return;
             // the progress row handles its own press (seek); dragging from there used to be
             // impossible because the bar swallowed the event - keep that rule, now via the rect
-            if (HitModule(e.GetPosition(_canvas), ModuleKind.Progress, 4.0)) return;
+            Point at = e.GetPosition(_canvas);
+            if (HitModule(at, ModuleKind.Progress, 4.0)) return;
+            // Same for the transport row: pressing prev/play/next must click the button, not
+            // grab the card and start a drag (2026-12-11: a stray drag from this row also made
+            // the card vanish under the cursor, which users read as "the panel turned itself off").
+            if (HitModule(at, ModuleKind.Controls, 2.0)) return;
             Native.POINT cur;
             if (!Native.GetCursorPos(out cur)) return;
             double sc0 = DpiScale();
@@ -529,6 +534,9 @@ namespace Amc
 
         public void SetClearBg(bool on)
         {
+            // Logged because this is the only writer of ClearBg and a silent flip here would look
+            // exactly like "the card turned its panel back on by itself" (issue seen 2026-12-11).
+            LyricsService.Log("clear bg -> " + (on ? "on" : "off"));
             _cfg.ClearBg = on;
             ApplyBackdrop();
             _cfg.SaveDebounced();
