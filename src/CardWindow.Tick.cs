@@ -259,6 +259,11 @@ namespace Amc
             {
                 _titleKey = np.Key;
                 FadeIn(_title, 320);
+                // The switch has to happen here, where the new text is already in place --
+                // firing it at the trackKey branch put the motion a settle window too early.
+                PlayTitleIn();
+                PlayLyricIn();
+                LogSongAnim("title");
             }
 
             // art. A player can answer with its own grey placeholder tile (Kugou does): that is
@@ -453,7 +458,6 @@ namespace Amc
                 _artPending = true;
                 _artPendingAt = DateTime.Now;
                 LyricsService.Log("art pending " + trackKey);
-                PlaySongChangeAnim();
             }
             else if (_lastPos - _pos > 3.0
                 && !(np.Dur.TotalSeconds > 1 && _lastPos > np.Dur.TotalSeconds - 1.5))

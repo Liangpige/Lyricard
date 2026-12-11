@@ -224,6 +224,7 @@ namespace Amc
                 _artEllipse.Opacity = 1.0;
                 _artPending = false;
                 _artHost.Opacity = 1.0;
+                if (PlayCoverIn()) LogSongAnim("cover");
                 LyricsService.Log("art shown");
 
                 var c = AverageColor(bi);
