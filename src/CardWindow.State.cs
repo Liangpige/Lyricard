@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // CardWindow.State.cs
 //
 /// Every mutable field of the card, in one place. The constructor, the look pass, the tick
@@ -140,6 +140,11 @@ namespace Amc
         Canvas _barsHost;
         Rectangle[] _bars;
         double[] _barsEnv;
+        // Peak-hold: one thin cap per bar, plus the value it is falling from. Only allocated when
+        // the style asks for caps, so the default row keeps its old object count.
+        Rectangle[] _barPeaks;
+        double[] _barPeakV;
+        string _barsLastStyle = "line";   // geometry key: switching the look rebuilds the row
         string _barsColorKey;
         double _barsLastT;
         double _barsLastW = -1.0;

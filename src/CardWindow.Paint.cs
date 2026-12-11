@@ -245,8 +245,10 @@ namespace Amc
             if (n > 96) n = 96;
             Color c = ResolveBarsColour();
             string ckey = BarsColourKey();
+            string style = Config.NormalizeBarsStyle(_cfg.BarsStyle);
+            bool wantPeak = _cfg.BarsPeak;
             if (_bars != null && _bars.Length == n && Math.Abs(_barsLastW - r.W) < 0.5 && Math.Abs(_barsLastH - r.H) < 0.5
-                && Math.Abs(_barsLastT - barW) < 0.01)
+                && Math.Abs(_barsLastT - barW) < 0.01 && style == _barsLastStyle && wantPeak == (_barPeaks != null))
             {
                 // Same geometry, different colour: retint in place. This early return used to swallow
                 // colour edits, so the row kept its old colour until the app was restarted.
@@ -260,12 +262,15 @@ namespace Amc
             }
 
             _barsLastW = r.W;
+            _barsLastStyle = style;
             _barsLastH = r.H;
             _barsLastT = barW;
             _bars = new Rectangle[n];
             _barsEnv = new double[n];
             _barsHost.Children.Clear();
             _barsColorKey = ckey;
+            _barPeaks = wantPeak ? new Rectangle[n] : null;
+            _barPeakV = wantPeak ? new double[n] : null;
             double bw = barW;
             // Spread the leftover over the n-1 gaps BETWEEN the bars, not over n slots, so the first
             // bar starts at the box's left edge and the last one ENDS ON the right edge. With the old
@@ -273,13 +278,38 @@ namespace Amc
             // spectrum's right end never lined up with a full-width progress bar (2026-12-09).
             double gap = n > 1 ? (r.W - n * bw) / (n - 1) : 0;
             if (gap < 0.5) gap = 0.5;
+            // Three looks, one row: line grows up from the floor, dot keeps a square footprint so
+            // the cap reads as a round tick, mirror grows out of the vertical centre in both
+            // directions. The mirror gap is what makes the row read as a waveform rather than a
+            // spectrum, so it is a style of its own rather than a flag.
+            double radius = style == "dot" ? bw * 0.5 : bw * 0.35;
             for (int i = 0; i < n; i++)
             {
-                Rectangle q = new Rectangle { Width = bw, Height = 1.0, Fill = new SolidColorBrush(ResolveBarColour(i, n)), RadiusX = bw * 0.35, RadiusY = bw * 0.35 };
+                Rectangle q = new Rectangle { Width = bw, Height = 1.0, Fill = new SolidColorBrush(ResolveBarColour(i, n)), RadiusX = radius, RadiusY = radius };
                 Canvas.SetLeft(q, i * (bw + gap));
                 Canvas.SetTop(q, r.H - 1.0);
                 _barsHost.Children.Add(q);
                 _bars[i] = q;
+            }
+            if (_barPeaks != null)
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    double capH = Math.Max(1.0, bw * 0.42);
+                    Rectangle cap = new Rectangle
+                    {
+                        Width = bw,
+                        Height = capH,
+                        Fill = new SolidColorBrush(ResolveBarColour(i, n)),
+                        Opacity = 0.85,
+                        RadiusX = Math.Min(radius, capH * 0.5),
+                        RadiusY = Math.Min(radius, capH * 0.5)
+                    };
+                    Canvas.SetLeft(cap, i * (bw + gap));
+                    Canvas.SetTop(cap, r.H - capH);
+                    _barsHost.Children.Add(cap);
+                    _barPeaks[i] = cap;
+                }
             }
         }
 
@@ -340,11 +370,43 @@ namespace Amc
                 if (alpha < 0.0) alpha = 0.0; else if (alpha > 1.0) alpha = 1.0;
                 cur += (target - cur) * alpha;
                 _barsEnv[i] = cur;
-                double bh = cur * h;
+                bool dot = _barsLastStyle == "dot";
                 double minH = Math.Min(h, Math.Max(0.0, _cfg.BarsMinHeight));
+                if (dot) minH = Math.Max(minH, _bars[i].Width);
+                double bh = cur * h;
                 if (bh < minH) bh = minH;
                 _bars[i].Height = bh;
-                Canvas.SetTop(_bars[i], h - bh);
+                if (_barsLastStyle == "mirror")
+                {
+                    // Out of the centre: a symmetric growth reads as a waveform even though the
+                    // numbers are the same spectrum.
+                    Canvas.SetTop(_bars[i], (h - bh) * 0.5);
+                }
+                else
+                {
+                    Canvas.SetTop(_bars[i], h - bh);
+                }
+
+                if (_barPeaks != null)
+                {
+                    // Hold the highest point for a moment, then let it fall at a fixed rate. Faster
+                    // than the bar's release on purpose: a slow cap would sit on top of the row and
+                    // hide the music.
+                    double pv = _barPeakV[i];
+                    if (cur >= pv) pv = cur;
+                    else
+                    {
+                        pv -= dt * 0.55;
+                        if (pv < cur) pv = cur;
+                    }
+                    _barPeakV[i] = pv;
+                    double ph = pv * h;
+                    if (ph < minH) ph = minH;
+                    double capH = Math.Max(1.0, _bars[i].Width * 0.42);
+                    _barPeaks[i].Height = capH;
+                    if (_barsLastStyle == "mirror") Canvas.SetTop(_barPeaks[i], (h - ph) * 0.5);
+                    else Canvas.SetTop(_barPeaks[i], h - ph - capH * 0.55);
+                }
             }
         }
 

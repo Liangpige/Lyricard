@@ -138,6 +138,8 @@ namespace Amc
             l.Add("BarsAttack=" + BarsAttack.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("BarsRelease=" + BarsRelease.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("BarsThickness=" + BarsThickness.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("BarsStyle=" + BarsStyle);
+            l.Add("BarsPeak=" + (BarsPeak ? "True" : "False"));
             l.Add("BarsLength=" + BarsLength.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("BarsMaxHeight=" + BarsMaxHeight.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("BarsMinHeight=" + BarsMinHeight.ToString("0.###", CultureInfo.InvariantCulture));

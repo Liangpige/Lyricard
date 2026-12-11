@@ -287,6 +287,8 @@ namespace Amc
         public double BarsLength = 300.0;      // module width in DIP
         public double BarsMaxHeight = 18.0;    // module height in DIP
         public double BarsMinHeight = 1.0;     // silent-line height in DIP, so the row never disappears
+        public string BarsStyle = "line";      // line | dot (round ticks) | mirror (gap in the middle)
+        public bool BarsPeak;                  // true: a thinning cap floats on top of each bar
         public string BarsColor = "";          // "" = white; no longer follows the bar colours
         public string FlashColor = "#FFFFFFFF";   // wash used by the "colour flash" reactor property
         public double BarScale = 1.0;

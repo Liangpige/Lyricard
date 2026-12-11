@@ -208,6 +208,11 @@ namespace Amc
             Both("common.ok", "确定", "OK");
             Both("common.cancel", "取消", "Cancel");
             Both("reactor.targets.more", "另加 {0} 个", "+{0}");
+            Both("lbl.barsStyle", "频谱样式", "Bar style");
+            Both("bars.style.line", "线条", "Bars");
+            Both("bars.style.dot", "圆点", "Dots");
+            Both("bars.style.mirror", "镜面", "Mirror");
+            Both("lbl.barsPeak", "峰值保持", "Peak hold");
             Both("reactor.mode", "模式", "Mode");
             Both("reactor.mode.add", "叠加", "Add");
             Both("reactor.mode.scale", "缩放", "Scale");

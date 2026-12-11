@@ -254,6 +254,8 @@ namespace Amc
                         case "BarsCount": { int bn; if (int.TryParse(v, out bn)) BarsCount = bn; } break;
                         case "BarsAttack": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BarsAttack = d; break;
                         case "BarsRelease": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BarsRelease = d; break;
+                        case "BarsStyle": BarsStyle = NormalizeBarsStyle(v); break;
+                        case "BarsPeak": BarsPeak = v == "True" || v == "true" || v == "1"; break;
                         case "BarsThickness": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BarsThickness = d; break;
                         case "BarsLength": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BarsLength = d; break;
                         case "BarsMaxHeight": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BarsMaxHeight = d; break;
@@ -327,6 +329,15 @@ namespace Amc
                         default: return false;
                     }
             return true;
+        }
+
+        /// <summary>Only the three known bar styles get through; anything else falls back to line.</summary>
+        internal static string NormalizeBarsStyle(string v)
+        {
+            if (string.IsNullOrEmpty(v)) return "line";
+            string s = v.Trim().ToLowerInvariant();
+            if (s == "dot" || s == "mirror") return s;
+            return "line";
         }
 
         public static double Clamp(double v, double lo, double hi)

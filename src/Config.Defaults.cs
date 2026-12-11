@@ -1,4 +1,4 @@
-﻿// Config.Defaults.cs - part of the partial Config class; see Config.cs for the data fields.
+// Config.Defaults.cs - part of the partial Config class; see Config.cs for the data fields.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -114,6 +114,8 @@ namespace Amc
             BarsLength = 300.0;
             BarsMaxHeight = 18.0;
             BarsMinHeight = 1.0;
+            BarsStyle = "line";
+            BarsPeak = false;
             BarsColor = "";
         }
 

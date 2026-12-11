@@ -61,6 +61,23 @@ namespace Amc
                 _cfg.SaveDebounced();
             });
             box.Children.Add(barsColorRow);
+            // Look of the row. Three styles share one renderer: line (the old default), dot (round
+            // ticks) and mirror (grows out of the vertical centre).
+            box.Children.Add(Row(Strings.T("lbl.barsStyle"), Segmented(
+                new string[] { Strings.T("bars.style.line"), Strings.T("bars.style.dot"), Strings.T("bars.style.mirror") },
+                _cfg.BarsStyle == "dot" ? 1 : (_cfg.BarsStyle == "mirror" ? 2 : 0),
+                delegate(int i)
+                {
+                    _cfg.BarsStyle = i == 1 ? "dot" : (i == 2 ? "mirror" : "line");
+                    _card.ApplyLook();
+                    _cfg.SaveDebounced();
+                })));
+            box.Children.Add(Row(Strings.T("lbl.barsPeak"), Toggle(_cfg.BarsPeak, delegate(bool v)
+            {
+                _cfg.BarsPeak = v;
+                _card.ApplyLook();
+                _cfg.SaveDebounced();
+            })));
             box.Children.Add(Row(Strings.T("lbl.barsGradient"), Toggle(_cfg.BarsGradient, delegate(bool v)
             {
                 _cfg.BarsGradient = v;

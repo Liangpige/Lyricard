@@ -322,6 +322,8 @@ namespace Amc
             sb.AppendLine("BarsAttack=" + BarsAttack.ToString("0.###", CultureInfo.InvariantCulture));
             sb.AppendLine("BarsRelease=" + BarsRelease.ToString("0.###", CultureInfo.InvariantCulture));
             sb.AppendLine("BarsThickness=" + BarsThickness.ToString("0.##", CultureInfo.InvariantCulture));
+            sb.AppendLine("BarsStyle=" + BarsStyle);
+            sb.AppendLine("BarsPeak=" + (BarsPeak ? "True" : "False"));
             sb.AppendLine("BarsLength=" + BarsLength.ToString("0.#", CultureInfo.InvariantCulture));
             sb.AppendLine("BarsMaxHeight=" + BarsMaxHeight.ToString("0.#", CultureInfo.InvariantCulture));
             sb.AppendLine("BarsColor=" + (BarsColor ?? ""));
