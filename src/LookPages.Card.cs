@@ -126,14 +126,21 @@ namespace Amc
             bgRows.Add(Row(Strings.T("lbl.bgOpacity"), Stepper(_cfg.BgOpacity, 0.20, 1.0, 0.02, "0.00", delegate(double v)
             { _cfg.BgOpacity = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); })));
             bgRows.Add(Row(Strings.T("lbl.bgSource"), Segmented(
-                new string[] { Strings.T("opt.bgArt"), Strings.T("opt.bgSolid"), Strings.T("opt.bgGrad") },
-                _cfg.BgSource == "solid" ? 1 : (_cfg.BgSource == "gradient" ? 2 : 0), delegate(int i)
+                new string[] { Strings.T("opt.bgArt"), Strings.T("opt.bgSolid"), Strings.T("opt.bgGrad"), Strings.T("opt.bgFrost") },
+                _cfg.BgSource == "solid" ? 1 : (_cfg.BgSource == "gradient" ? 2 : (_cfg.BgSource == "frost" ? 3 : 0)), delegate(int i)
                 {
-                    _cfg.BgSource = i == 1 ? "solid" : (i == 2 ? "gradient" : "art");
+                    _cfg.BgSource = i == 1 ? "solid" : (i == 2 ? "gradient" : (i == 3 ? "frost" : "art"));
                     _card.ApplyBackdropNow();
                     _cfg.SaveDebounced();
                     RebuildAll();
                 })));
+            if ((_cfg.BgSource ?? "") == "frost")
+            {
+                bgRows.Add(Row(Strings.T("lbl.bgFrostBlur"), Stepper(_cfg.BgFrostBlur, 0, 40, 2, "0", delegate(double v)
+                { _cfg.BgFrostBlur = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); })));
+                bgRows.Add(Row(Strings.T("lbl.bgFrostMix"), Stepper(_cfg.BgFrostMix, 0, 1, 0.05, "0.00", delegate(double v)
+                { _cfg.BgFrostMix = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); })));
+            }
             bgRows.Add(Row(Strings.T("lbl.bgRadius"), Stepper(_cfg.BgRadius, 0, 40, 2, "0", delegate(double v)
             { _cfg.BgRadius = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); })));
             bgRows.Add(Row(Strings.T("lbl.bgFollow"), Stepper(_cfg.BgFollow, 0, 1, 0.05, "0.00", delegate(double v)

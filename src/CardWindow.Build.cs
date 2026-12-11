@@ -91,7 +91,17 @@ namespace Amc
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 VerticalAlignment = VerticalAlignment.Stretch
             };
-            _card.Child = new Grid { Children = { root, _outlineGlow, _outline } };
+            // Frost style paints the blurred cover as the card background; this rectangle sits on
+            // top of it (and below the content) and holds the BgColor wash at BgFrostMix strength.
+            _frostTint = new Rectangle
+            {
+                IsHitTestVisible = false,
+                Fill = null,
+                Visibility = Visibility.Collapsed,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch
+            };
+            _card.Child = new Grid { Children = { _frostTint, root, _outlineGlow, _outline } };
 
             // --- title + artist on one line: title bold, artist dimmer and smaller ---
             var titleHost = new Grid { ClipToBounds = true };

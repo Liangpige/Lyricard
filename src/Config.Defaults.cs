@@ -22,6 +22,8 @@ namespace Amc
             BgBorderStyle = "solid";
             BgBorderColor = "";
             BgBorderColor2 = "";
+            BgFrostBlur = 18;
+            BgFrostMix = 0.35;
             BgOpacity = 238.0 / 255.0;
             BgSource = "art";
             BgColor = "";

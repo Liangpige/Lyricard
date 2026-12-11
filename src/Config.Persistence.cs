@@ -228,6 +228,8 @@ namespace Amc
             sb.AppendLine("BgBorderStyle=" + (BgBorderStyle ?? "solid"));
             sb.AppendLine("BgBorderColor=" + (BgBorderColor ?? ""));
             sb.AppendLine("BgBorderColor2=" + (BgBorderColor2 ?? ""));
+            sb.AppendLine("BgFrostBlur=" + BgFrostBlur.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("BgFrostMix=" + BgFrostMix.ToString("0.###", CultureInfo.InvariantCulture));
             sb.AppendLine("BgOpacity=" + BgOpacity.ToString("0.####", CultureInfo.InvariantCulture));
             sb.AppendLine("BgSource=" + BgSource);
             sb.AppendLine("BgColor=" + BgColor);

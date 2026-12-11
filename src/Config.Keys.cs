@@ -170,6 +170,14 @@ namespace Amc
                             break;
                         case "BgBorderColor": BgBorderColor = v; break;
                         case "BgBorderColor2": BgBorderColor2 = v; break;
+                        case "BgFrostBlur":
+                            if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d))
+                                BgFrostBlur = Math.Max(0.0, Math.Min(40.0, d));
+                            break;
+                        case "BgFrostMix":
+                            if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d))
+                                BgFrostMix = Math.Max(0.0, Math.Min(1.0, d));
+                            break;
                         case "BgBorderWidth":
                             if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d))
                                 BgBorderWidth = Math.Max(1.0, Math.Min(4.0, d));
@@ -179,7 +187,7 @@ namespace Amc
                                 BgOpacity = Math.Max(0.0, Math.Min(1.0, d));
                             break;
                         case "BgSource":
-                            BgSource = (v == "solid" || v == "gradient") ? v : "art";
+                            BgSource = (v == "solid" || v == "gradient" || v == "frost") ? v : "art";
                             break;
                         case "BgColor": BgColor = v ?? ""; break;
                         case "BgGradColor": BgGradColor = v ?? ""; break;

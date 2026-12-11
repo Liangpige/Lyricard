@@ -596,6 +596,9 @@ namespace Amc
             Both("opt.bgArt", "跟随封面", "From cover");
             Both("opt.bgSolid", "纯色", "Solid");
             Both("opt.bgGrad", "渐变", "Gradient");
+            Both("opt.bgFrost", "柔雾", "Frost");
+            Both("lbl.bgFrostBlur", "柔雾模糊", "Frost blur");
+            Both("lbl.bgFrostMix", "颜色混合", "Colour mix");
             Both("lbl.bgRadius", "圆角大小", "Corner radius");
             Both("lbl.bgFollow", "跟随程度", "Cover blend");
             Both("lbl.bgColor", "底色", "Base colour");

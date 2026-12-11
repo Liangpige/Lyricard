@@ -77,7 +77,11 @@ namespace Amc
         bool _menuOpen;
         Border _card;
         Rectangle _outline;      // sibling stroke overlay (dashed/gradient capable), see BuildUi
-        Rectangle _outlineGlow;  // wider, dimmer stroke behind it; only used by the glow style
+        Rectangle _outlineGlow;
+        BitmapSource _artRaw;      // decoded cover, kept for the frosted panel style
+        BitmapSource _frostImg;    // blurred copy, rebuilt when the cover or the radius changes
+        double _frostBlurKey = -1;
+        Rectangle _frostTint;      // colour wash drawn between the frosted picture and the content  // wider, dimmer stroke behind it; only used by the glow style
         Canvas _root;
         // Step 4: the card is a canvas of module hosts; LayoutEngine decides the rectangles and
         // ModuleRenderer pushes them onto these hosts (keeping the elements alive across passes).

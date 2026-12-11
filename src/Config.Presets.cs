@@ -37,6 +37,8 @@ namespace Amc
             l.Add("BgBorderStyle=" + (BgBorderStyle ?? "solid"));
             l.Add("BgBorderColor=" + (BgBorderColor ?? ""));
             l.Add("BgBorderColor2=" + (BgBorderColor2 ?? ""));
+            l.Add("BgFrostBlur=" + BgFrostBlur.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("BgFrostMix=" + BgFrostMix.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("BgOpacity=" + BgOpacity.ToString("0.####", CultureInfo.InvariantCulture));
             l.Add("BgSource=" + BgSource);
             l.Add("BgColor=" + BgColor);

@@ -140,6 +140,7 @@ namespace Amc
                 }
                 finally { src.Dispose(); }
                 bi.Freeze();
+                _artRaw = bi;
 
                 BitmapSource shown = bi;
                 if (_cfg.ArtTint || _cfg.ArtSat < 0.999 || _cfg.ArtBlackAlpha < 0.999 || _cfg.ArtHiCut > 0.0005
@@ -164,6 +165,9 @@ namespace Amc
                 else if (luma <= 0.46) _artBright = false;
 
                 LyricsService.Log("art apply " + bytes.Length + " bytes");
+                // The frosted panel reads the raw (untuned) cover, so rebuild its background once
+                // the new artwork is in. ApplyBackdrop is cheap: it only re-creates brushes.
+                if ((_cfg.BgSource ?? "") == "frost") { _frostImg = null; ApplyBackdrop(); }
                 var brush = new ImageBrush(shown) { Stretch = Stretch.UniformToFill };
                 // Cross-fade: the base ellipse keeps the *old* cover and the new artwork lands on the
                 // overlay, fading in. Whatever delay the image brush needs before it paints, the

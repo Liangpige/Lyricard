@@ -128,6 +128,12 @@ namespace Amc
 
         /// <summary>Second stop for the gradient style (empty reuses the panel's gradient end).</summary>
         public string BgBorderColor2 = "";
+
+        /// <summary>Blur radius (0–40) used by the "frost" panel style.</summary>
+        public double BgFrostBlur = 18;
+
+        /// <summary>How much BgColor tints the frosted cover behind the card (0 = pure picture).</summary>
+        public double BgFrostMix = 0.35;
         /// <summary>Panel alpha (0..1). The default is 238/255 -- the exact alpha every version
         /// up to v0.5.9 baked into the brushes in code, so untouched configs look identical.</summary>
         public double BgOpacity = 238.0 / 255.0;

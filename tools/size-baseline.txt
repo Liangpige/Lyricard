@@ -2,8 +2,8 @@
 1436 src/UiKit.cs
 609 src/AudioSpectrum.cs
 622 src/CardWindow.Look.cs
-679 src/Strings.cs
-679 src/Strings.cs
+682 src/Strings.cs
+682 src/Strings.cs
 717 src/Smtc.Read.cs
 832 src/Players.cs
 866 src/CdpBridge.cs

@@ -87,6 +87,17 @@ namespace Amc
             if (src == "solid")
                 return new SolidColorBrush(Color.FromArgb(alpha, baseC.R, baseC.G, baseC.B));
 
+            if (src == "frost")
+            {
+                BitmapSource pic = FrostImage();
+                if (pic == null)
+                    return new SolidColorBrush(Color.FromArgb(alpha, baseC.R, baseC.G, baseC.B));
+                // Opacity on the brush realises BgOpacity without touching the tint layer.
+                var ib = new ImageBrush(pic) { Stretch = Stretch.UniformToFill, Opacity = a };
+                ib.Freeze();
+                return ib;
+            }
+
             Color from = baseC, to = endC;
             if (src != "gradient")
             {
@@ -182,6 +193,50 @@ namespace Amc
             }
         }
 
+        /// <summary>
+        /// Colour wash over the frosted picture. Kept as a separate rectangle (not baked into the
+        /// brush) so changing BgFrostMix does not re-blur the cover.
+        /// </summary>
+        void ApplyFrostTint()
+        {
+            if (_frostTint == null) return;
+            bool on = (_cfg.BgSource ?? "") == "frost" && !_cfg.ClearBg && _cfg.BgFrostMix > 0.001;
+            if (!on) { _frostTint.Visibility = Visibility.Collapsed; _frostTint.Fill = null; return; }
+            Color baseC = HexOr(_cfg.BgColor, Color.FromRgb(18, 18, 21));
+            byte a = (byte)Math.Round(255 * Math.Max(0.0, Math.Min(1.0, _cfg.BgFrostMix)) *
+                                      Math.Max(0.0, Math.Min(1.0, _cfg.BgOpacity)));
+            _frostTint.Fill = new SolidColorBrush(Color.FromArgb(a, baseC.R, baseC.G, baseC.B));
+            _frostTint.Visibility = Visibility.Visible;
+        }
+
+        /// <summary>
+        /// Blurred cover for the frost style, cached by (cover, radius). The cover is decoded at
+        /// 192 px, so it is scaled up to about 480 px before blurring — blurring the small bitmap
+        /// and letting the brush stretch it leaves visible blocks.
+        /// </summary>
+        BitmapSource FrostImage()
+        {
+            if (_artRaw == null) return null;
+            double blur = Math.Max(0, Math.Min(40, _cfg.BgFrostBlur));
+            if (_frostImg != null && Math.Abs(_frostBlurKey - blur) < 0.01) return _frostImg;
+
+            BitmapSource src = _artRaw;
+            try
+            {
+                double scale = 480.0 / Math.Max(1, src.PixelWidth);
+                if (scale > 1.05)
+                {
+                    var tb = new TransformedBitmap(src, new ScaleTransform(scale, scale));
+                    tb.Freeze();
+                    src = tb;
+                }
+                _frostImg = blur > 0.01 ? BlurImage(src, blur) : src;
+            }
+            catch { _frostImg = src; }
+            _frostBlurKey = blur;
+            return _frostImg;
+        }
+
         static Color HexOr(string hex, Color fallback)
         {
             Color? c = TryHex(hex);
@@ -208,6 +263,7 @@ namespace Amc
                 _card.BorderBrush = null;
                 if (_outline != null) _outline.Stroke = null;
                 if (_outlineGlow != null) _outlineGlow.Visibility = Visibility.Collapsed;
+                if (_frostTint != null) _frostTint.Visibility = Visibility.Collapsed;
                 _shadowHost.Effect = null;
                 // halo goes on the static host, not on _artEllipse: the ellipse carries the
                 // spin transform, so an effect there would rotate the shadow with the cover
@@ -231,6 +287,7 @@ namespace Amc
                 _artEllipse.Effect = null;
                 _artHost.Effect = null;   // the glow is gone: it bled over the neighbouring text
                 _card.Background = BgBrush();
+                ApplyFrostTint();
                 _card.CornerRadius = new CornerRadius(Math.Max(0, Math.Min(40, _cfg.BgRadius)));
 
                 _title.Effect = null;
