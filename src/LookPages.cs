@@ -233,6 +233,11 @@ namespace Amc
                 {
                     double from = card != null ? card.ActualHeight : -1;
                     for (int i = 0; i < units.Count; i++) if (units[i] != null) units[i].Visibility = Visibility.Visible;
+                    // Restore both layers. The initial collapse (page built while the card was
+                    // transparent) hides the two-column unit *and* the rows inside it; a row left
+                    // collapsed stays invisible even after its unit comes back, which read as
+                    // "expanding the panel lost some settings" (2026-12-11).
+                    for (int i = 0; i < panelRows.Count; i++) if (panelRows[i] != null) panelRows[i].Visibility = Visibility.Visible;
                     if (card != null) card.UpdateLayout();
                     AnimateCardGrow(card, from, 240);
                 }
@@ -623,6 +628,9 @@ namespace Amc
                 {
                     double from = card != null ? card.ActualHeight : -1;
                     for (int i = 0; i < units.Count; i++) if (units[i] != null) units[i].Visibility = Visibility.Visible;
+                    // Restore the rows as well: a collapse hides the two-column unit *and* every
+                    // row inside it, so bringing back the unit alone left settings invisible.
+                    for (int i = 0; i < multiRows.Count; i++) if (multiRows[i] != null) multiRows[i].Visibility = Visibility.Visible;
                     if (card != null) card.UpdateLayout();
                     AnimateCardGrow(card, from, 240);
                 }
@@ -888,6 +896,8 @@ namespace Amc
                 {
                     double from = card != null ? card.ActualHeight : -1;
                     for (int i = 0; i < units.Count; i++) if (units[i] != null) units[i].Visibility = Visibility.Visible;
+                    // Same two-layer restore as the other collapsible cards: unit plus rows.
+                    for (int i = 0; i < radialRows.Count; i++) if (radialRows[i] != null) radialRows[i].Visibility = Visibility.Visible;
                     if (card != null) card.UpdateLayout();
                     AnimateCardGrow(card, from, 240);
                 }
