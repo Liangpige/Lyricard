@@ -90,7 +90,9 @@ GOT=$(powershell.exe -NoProfile -Command \
 $GOT"
 
 if grep -qi 'data/' SOURCE.txt; then die "SOURCE.txt lists data/ (user data leaked into the zip?)"; fi
-if grep -qi '^signed: .*sig' SOURCE.txt; then die "SOURCE.txt still claims a signature"; fi
+# "signed: no code signature; ..." is the expected line - fail only if the
+# manifest still points at a detached signature file.
+if grep -qi 'sig\.txt' SOURCE.txt; then die "SOURCE.txt still mentions sig.txt"; fi
 
 HEAD8=$(git rev-parse --short HEAD)
 grep -q "^commit: $HEAD8\$" SOURCE.txt || die "SOURCE.txt commit is not $HEAD8 (dirty tree?)"
