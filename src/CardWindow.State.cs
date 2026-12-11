@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // CardWindow.State.cs
 //
 /// Every mutable field of the card, in one place. The constructor, the look pass, the tick
@@ -76,7 +76,8 @@ namespace Amc
         int _topTicks;
         bool _menuOpen;
         Border _card;
-        Border _outline;   // sibling stroke overlay, see BuildUi
+        Rectangle _outline;      // sibling stroke overlay (dashed/gradient capable), see BuildUi
+        Rectangle _outlineGlow;  // wider, dimmer stroke behind it; only used by the glow style
         Canvas _root;
         // Step 4: the card is a canvas of module hosts; LayoutEngine decides the rectangles and
         // ModuleRenderer pushes them onto these hosts (keeping the elements alive across passes).

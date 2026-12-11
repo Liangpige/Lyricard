@@ -211,6 +211,13 @@ namespace Amc
             Both("bars.style.dot", "圆点", "Dots");
             Both("bars.style.mirror", "镜面", "Mirror");
             Both("lbl.barsPeak", "峰值保持", "Peak hold");
+            Both("lbl.bgBorderStyle", "描边样式", "Border style");
+            Both("border.solid", "实线", "Solid");
+            Both("border.dashed", "虚线", "Dashed");
+            Both("border.gradient", "渐变", "Gradient");
+            Both("border.glow", "发光", "Glow");
+            Both("lbl.bgBorderColor", "描边颜色", "Border colour");
+            Both("lbl.bgBorderColor2", "描边渐变末端", "Border gradient end");
             Both("reactor.mode", "模式", "Mode");
             Both("reactor.mode.add", "叠加", "Add");
             Both("reactor.mode.scale", "缩放", "Scale");

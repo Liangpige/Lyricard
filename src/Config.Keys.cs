@@ -162,6 +162,14 @@ namespace Amc
                                 BgMargin = Math.Max(0.0, Math.Min(40.0, d));
                             break;
                         case "BgBorder": if (bool.TryParse(v, out b)) BgBorder = b; break;
+                        case "BgBorderStyle":
+                            {
+                                string bs = (v ?? "").Trim().ToLowerInvariant();
+                                BgBorderStyle = (bs == "dashed" || bs == "gradient" || bs == "glow") ? bs : "solid";
+                            }
+                            break;
+                        case "BgBorderColor": BgBorderColor = v; break;
+                        case "BgBorderColor2": BgBorderColor2 = v; break;
                         case "BgBorderWidth":
                             if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d))
                                 BgBorderWidth = Math.Max(1.0, Math.Min(4.0, d));

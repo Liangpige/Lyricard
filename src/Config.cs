@@ -119,6 +119,15 @@ namespace Amc
         /// <summary>Outline stroke width in DIP (1..4). Drawn as an overlay inside the card so
         /// the layout (BorderThickness is a layout property) never moves.</summary>
         public double BgBorderWidth = 1;
+
+        /// <summary>"solid" | "dashed" | "gradient" | "glow" — how the hairline is painted.</summary>
+        public string BgBorderStyle = "solid";
+
+        /// <summary>Stroke colour; empty keeps the old 10% white.</summary>
+        public string BgBorderColor = "";
+
+        /// <summary>Second stop for the gradient style (empty reuses the panel's gradient end).</summary>
+        public string BgBorderColor2 = "";
         /// <summary>Panel alpha (0..1). The default is 238/255 -- the exact alpha every version
         /// up to v0.5.9 baked into the brushes in code, so untouched configs look identical.</summary>
         public double BgOpacity = 238.0 / 255.0;

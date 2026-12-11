@@ -1,4 +1,4 @@
-// Config.Defaults.cs - part of the partial Config class; see Config.cs for the data fields.
+﻿// Config.Defaults.cs - part of the partial Config class; see Config.cs for the data fields.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -19,6 +19,9 @@ namespace Amc
             BgMargin = 0;
             BgBorder = true;
             BgBorderWidth = 1;
+            BgBorderStyle = "solid";
+            BgBorderColor = "";
+            BgBorderColor2 = "";
             BgOpacity = 238.0 / 255.0;
             BgSource = "art";
             BgColor = "";

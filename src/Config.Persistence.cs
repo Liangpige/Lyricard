@@ -225,6 +225,9 @@ namespace Amc
             sb.AppendLine("BgMargin=" + BgMargin.ToString("0.###", CultureInfo.InvariantCulture));
             sb.AppendLine("BgBorder=" + BgBorder);
             sb.AppendLine("BgBorderWidth=" + BgBorderWidth.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("BgBorderStyle=" + (BgBorderStyle ?? "solid"));
+            sb.AppendLine("BgBorderColor=" + (BgBorderColor ?? ""));
+            sb.AppendLine("BgBorderColor2=" + (BgBorderColor2 ?? ""));
             sb.AppendLine("BgOpacity=" + BgOpacity.ToString("0.####", CultureInfo.InvariantCulture));
             sb.AppendLine("BgSource=" + BgSource);
             sb.AppendLine("BgColor=" + BgColor);

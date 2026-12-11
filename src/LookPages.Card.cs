@@ -95,7 +95,30 @@ namespace Amc
             { _cfg.BgBorder = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); DimRows(new FrameworkElement[] { borderWidthRow }, !v); }));
             box.Children.Add(borderRow); panelRows.Add(borderRow);
             box.Children.Add(borderWidthRow); panelRows.Add(borderWidthRow);
-            DimRows(new FrameworkElement[] { borderWidthRow }, !_cfg.BgBorder);
+
+            // Hairline look. Dashed needs a Shape (Border cannot dash), gradient reads the panel's
+            // angle, glow paints a second wider stroke behind the normal one.
+            string[] borderStyles = new string[] { "solid", "dashed", "gradient", "glow" };
+            int borderIdx = 0;
+            for (int i = 0; i < borderStyles.Length; i++) if (_cfg.BgBorderStyle == borderStyles[i]) borderIdx = i;
+            FrameworkElement borderStyleRow = Row(Strings.T("lbl.bgBorderStyle"), Segmented(
+                new string[] { Strings.T("border.solid"), Strings.T("border.dashed"), Strings.T("border.gradient"), Strings.T("border.glow") },
+                borderIdx, delegate(int i)
+                {
+                    _cfg.BgBorderStyle = borderStyles[i];
+                    _card.ApplyBackdropNow();
+                    _cfg.SaveDebounced();
+                    RebuildAll();
+                }));
+            FrameworkElement borderColorRow = ColorRow(Strings.T("lbl.bgBorderColor"), _cfg.BgBorderColor, delegate(string v)
+            { _cfg.BgBorderColor = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); });
+            FrameworkElement borderColor2Row = ColorRow(Strings.T("lbl.bgBorderColor2"), _cfg.BgBorderColor2, delegate(string v)
+            { _cfg.BgBorderColor2 = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); });
+            box.Children.Add(borderStyleRow); panelRows.Add(borderStyleRow);
+            box.Children.Add(borderColorRow); panelRows.Add(borderColorRow);
+            if (_cfg.BgBorderStyle == "gradient") { box.Children.Add(borderColor2Row); panelRows.Add(borderColor2Row); }
+
+            DimRows(new FrameworkElement[] { borderWidthRow, borderStyleRow, borderColorRow, borderColor2Row }, !_cfg.BgBorder);
 
             // Panel look: alpha, where the colour comes from, corner radius and how far the cover
             // tints it.

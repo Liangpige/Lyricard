@@ -104,6 +104,84 @@ namespace Amc
                 _cfg.BgGradAngle);
         }
 
+        /// <summary>
+        /// Paints the hairline. Solid is the old look; dashed swaps in a StrokeDashArray (units are
+        /// multiples of the thickness, hence the division); gradient interpolates the two colours at
+        /// BgGradAngle; glow adds a wider, dimmer rectangle behind the normal stroke — cheap, because
+        /// an element-level BlurEffect on a layered window would cost a full-frame effect pass.
+        /// </summary>
+        void ApplyOutline()
+        {
+            if (_outline == null) return;
+            double r = Math.Max(0, Math.Min(40, _cfg.BgRadius));
+            double w = Math.Max(1.0, Math.Min(4.0, _cfg.BgBorderWidth));
+            bool on = _cfg.BgBorder;
+            string style = (_cfg.BgBorderStyle ?? "").Trim().ToLowerInvariant();
+
+            _outline.RadiusX = r;
+            _outline.RadiusY = r;
+            _outline.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            _outline.StrokeThickness = w;
+
+            if (_outlineGlow != null)
+            {
+                _outlineGlow.RadiusX = r;
+                _outlineGlow.RadiusY = r;
+                _outlineGlow.StrokeThickness = w * 2.6;
+                double gr = Math.Max(0, Math.Min(40, _cfg.BgRadius + w * 0.8));
+                if (!on || style != "glow") _outlineGlow.Visibility = Visibility.Collapsed;
+                else { _outlineGlow.Visibility = Visibility.Visible; _outlineGlow.RadiusX = gr; _outlineGlow.RadiusY = gr; }
+            }
+
+            if (!on)
+            {
+                _outline.Stroke = null;
+                return;
+            }
+
+            Color baseC = HexOr(_cfg.BgBorderColor, Color.FromArgb(26, 255, 255, 255));
+            Color endC = HexOr(_cfg.BgBorderColor2, HexOr(_cfg.BgGradColor, baseC));
+
+            if (style == "dashed")
+            {
+                _outline.Stroke = new SolidColorBrush(baseC);
+                // Dash lengths are in multiples of StrokeThickness.
+                _outline.StrokeDashArray = new DoubleCollection(new double[] { 2.2 / w, 1.7 / w });
+                _outline.StrokeDashCap = PenLineCap.Flat;
+                if (_outlineGlow != null) _outlineGlow.Stroke = null;
+            }
+            else if (style == "gradient")
+            {
+                _outline.StrokeDashArray = null;
+                var g = new LinearGradientBrush();
+                g.StartPoint = new Point(0, 0);
+                g.EndPoint = new Point(1, 1);
+                double ang = _cfg.BgGradAngle * Math.PI / 180.0;
+                g.StartPoint = new Point(0.5 - 0.5 * Math.Cos(ang), 0.5 - 0.5 * Math.Sin(ang));
+                g.EndPoint = new Point(0.5 + 0.5 * Math.Cos(ang), 0.5 + 0.5 * Math.Sin(ang));
+                g.GradientStops.Add(new GradientStop(baseC, 0));
+                g.GradientStops.Add(new GradientStop(endC, 1));
+                _outline.Stroke = g;
+                if (_outlineGlow != null) _outlineGlow.Stroke = null;
+            }
+            else if (style == "glow")
+            {
+                _outline.StrokeDashArray = null;
+                _outline.Stroke = new SolidColorBrush(Color.FromArgb(150, baseC.R, baseC.G, baseC.B));
+                if (_outlineGlow != null)
+                {
+                    byte a2 = (byte)Math.Max(0, Math.Min(255, (int)(baseC.A * 0.35)));
+                    _outlineGlow.Stroke = new SolidColorBrush(Color.FromArgb(a2, baseC.R, baseC.G, baseC.B));
+                }
+            }
+            else
+            {
+                _outline.StrokeDashArray = null;
+                _outline.Stroke = new SolidColorBrush(baseC);
+                if (_outlineGlow != null) _outlineGlow.Stroke = null;
+            }
+        }
+
         static Color HexOr(string hex, Color fallback)
         {
             Color? c = TryHex(hex);
@@ -128,7 +206,8 @@ namespace Amc
                 // keep BorderThickness at 1 here: it is a layout property, dropping it to 0
                 // would shift the inner content (and the card height) when the option is toggled
                 _card.BorderBrush = null;
-                if (_outline != null) _outline.BorderBrush = null;
+                if (_outline != null) _outline.Stroke = null;
+                if (_outlineGlow != null) _outlineGlow.Visibility = Visibility.Collapsed;
                 _shadowHost.Effect = null;
                 // halo goes on the static host, not on _artEllipse: the ellipse carries the
                 // spin transform, so an effect there would rotate the shadow with the cover
@@ -147,13 +226,7 @@ namespace Amc
             {
                 Background = null;
                 _card.BorderBrush = null;   // the stroke lives on _outline (see BuildUi)
-                if (_outline != null)
-                {
-                    double r = Math.Max(0, Math.Min(40, _cfg.BgRadius));
-                    _outline.CornerRadius = new CornerRadius(r);
-                    _outline.BorderThickness = new Thickness(_cfg.BgBorder ? Math.Max(1.0, Math.Min(4.0, _cfg.BgBorderWidth)) : 0);
-                    _outline.BorderBrush = _cfg.BgBorder ? White(0.10) : null;
-                }
+                ApplyOutline();
                 _shadowHost.Effect = null;
                 _artEllipse.Effect = null;
                 _artHost.Effect = null;   // the glow is gone: it bled over the neighbouring text

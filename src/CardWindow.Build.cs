@@ -72,13 +72,26 @@ namespace Amc
             // The outline is a sibling overlay: BorderThickness is a layout property, so a
             // thicker stroke drawn by the card itself would inset the content. The overlay
             // fills the same box, so the stroke grows inward and nothing ever moves.
-            _outline = new Border
+            // A Rectangle rather than a Border: Shape carries StrokeDashArray, so the hairline can
+            // be dashed. The glow style paints a second, wider and dimmer rectangle behind it.
+            _outlineGlow = new Rectangle
             {
                 IsHitTestVisible = false,
-                BorderBrush = null,
-                BorderThickness = new Thickness(1)
+                Fill = null,
+                StrokeThickness = 1,
+                Visibility = Visibility.Collapsed,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch
             };
-            _card.Child = new Grid { Children = { root, _outline } };
+            _outline = new Rectangle
+            {
+                IsHitTestVisible = false,
+                Fill = null,
+                StrokeThickness = 1,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch
+            };
+            _card.Child = new Grid { Children = { root, _outlineGlow, _outline } };
 
             // --- title + artist on one line: title bold, artist dimmer and smaller ---
             var titleHost = new Grid { ClipToBounds = true };
