@@ -26,6 +26,14 @@ namespace Amc
 {
     public partial class CardWindow : Window
     {
+        /// <summary>Same song, different key. Players that re-publish metadata (Myune Music
+        /// flips the SMTC key mid-song) must not make the lyric drop to "waiting".</summary>
+        bool SameTrack()
+        {
+            return string.Equals((_docTitle ?? "").Trim(), (_seenTitle ?? "").Trim(), StringComparison.OrdinalIgnoreCase)
+                && string.Equals((_docArtist ?? "").Trim(), (_seenArtist ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
         void UpdateLyric()
         {
             if (_doc == null || _doc.Lines.Count == 0) return;
@@ -34,7 +42,7 @@ namespace Amc
             // the "previous song's words show for a second" report. Keep the document (a
             // player that bounces back to the same track then needs no second lookup) and
             // show the waiting note until the new one lands.
-            if (_docTrackKey.Length > 0 && _docTrackKey != _seenKey)
+            if (_docTrackKey.Length > 0 && _docTrackKey != _seenKey && !SameTrack())
             {
                 if (_lineShownIdx != -1 || _lineText != TxtWait)
                 {

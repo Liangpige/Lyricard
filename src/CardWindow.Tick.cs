@@ -306,6 +306,8 @@ namespace Amc
             if (rawKey != _seenKey)
             {
                 _seenKey = rawKey;
+                _seenTitle = np.Title ?? "";
+                _seenArtist = np.Artist ?? "";
                 _seenSince = nowT;
                 if (_unstableSince == DateTime.MinValue) _unstableSince = nowT;
                 // Do NOT touch the playhead here. A title that merely wobbles (a player that
@@ -416,6 +418,8 @@ namespace Amc
                             + " score=" + (doc == null ? 0 : doc.Score).ToString("0.###", CultureInfo.InvariantCulture));
                         _docKey = key;
                         _docTrackKey = _seenKey;
+                        _docTitle = t;
+                        _docArtist = a;
                         _lineIdx = -1;
                         if (doc == null || doc.Lines.Count == 0)
                         {
@@ -471,14 +475,21 @@ namespace Amc
             _lastPos = _pos;
             if (nowT < _switchUntil)
             {
-                // A real new track: one clean state, so the first frame of the new song never
-                // shows the old line or a half-moved bar.
-                _pos = 0;
-                _lineIdx = -1;
-                _lineText = TxtWait;
-                ShowWaiting(TxtWait);
-                _barFill.Width = 0;
-                return;
+                // Same song, new session. Myune Music re-publishes its SMTC session mid-song
+                // (00:49:23 in the 2026-12-12 log: same title, settle hold fired again); the
+                // blanking below then wiped the line and the bar, which the listener reads as
+                // "the lyrics dropped out". Only blank when the song actually differs.
+                if (!SameTrack() || _doc == null || _lineShownIdx < 0)
+                {
+                    // A real new track: one clean state, so the first frame of the new song never
+                    // shows the old line or a half-moved bar.
+                    _pos = 0;
+                    _lineIdx = -1;
+                    _lineText = TxtWait;
+                    ShowWaiting(TxtWait);
+                    _barFill.Width = 0;
+                    return;
+                }
             }
             if (!settled)
             {

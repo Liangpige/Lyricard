@@ -171,6 +171,8 @@ namespace Amc
         // after the title changes; until it does, the old document must not paint its last
         // line under the new song's title (that is the "previous song's words" flash).
         string _docTrackKey = "";
+        string _docTitle = "";
+        string _docArtist = "";
         string _titleKey = "";
         string _pendingKey = "";
 
@@ -189,6 +191,10 @@ namespace Amc
         // Debounce for the track key: SMTC re-reports the previous title for a moment when a
         // track ends and the player advances, which used to fire two switch transitions.
         string _seenKey = "";
+        // Title/artist that went with _seenKey: a player that re-publishes metadata flips
+        // the key without the song changing, and that must not blank the lyric line.
+        string _seenTitle = "";
+        string _seenArtist = "";
         // Hash of "aumid|title|artist" for the track on screen; keys the per-song offset map.
         string _songKey = "";
         // "Title — Artist" as shown in the per-song offset list; empty when nothing is playing.
