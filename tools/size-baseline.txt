@@ -1,4 +1,3 @@
-2240 src/MainWindow.cs
 1712 src/Smtc.cs
 1436 src/UiKit.cs
 1284 src/LookPages.cs
