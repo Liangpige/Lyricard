@@ -103,7 +103,20 @@ namespace Amc
         /// </summary>
         public static double ReportLagSeconds(string aumid)
         {
-            return IsAppleMusic(aumid) ? 1.6 : 0.0;
+            // Myune Music draws its own desktop lyrics from a clock that runs about one second
+            // ahead of the progress it publishes (measured 2026-12-12: its on-screen playhead and
+            // the SMTC reported value agree, yet the same .lrc lines up there and runs ~1 s late
+            // here). Mirroring that offset is what makes the two agree; Apple was tuned the same
+            // way (1.6 s by ear).
+            if (IsAppleMusic(aumid)) return 1.6;
+            if (IsMyune(aumid)) return 1.0;
+            return 0.0;
+        }
+
+        /// <summary>Myune Music publishes under <c>mpv_audio_kit.MyuneMusic</c>.</summary>
+        static bool IsMyune(string aumid)
+        {
+            return (aumid ?? "").IndexOf("myune", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         /// <summary>
