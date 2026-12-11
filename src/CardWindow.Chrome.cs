@@ -153,6 +153,15 @@ namespace Amc
                               " left=" + Left.ToString("0.0", CultureInfo.InvariantCulture) +
                               " top=" + Top.ToString("0.0", CultureInfo.InvariantCulture) +
                               " scale=" + _cfg.Scale.ToString("0.00", CultureInfo.InvariantCulture));
+            // One line per launch recording the panel switches: if a card ever shows a plate that the
+            // user did not ask for, this is the first thing to check (a stale ClearBg looks exactly
+            // like "the panel came back by itself").
+            LyricsService.Log("look clearBg=" + _cfg.ClearBg
+                              + " bgSource=" + (_cfg.BgSource ?? "")
+                              + " bgOpacity=" + _cfg.BgOpacity.ToString("0.00", CultureInfo.InvariantCulture)
+                              + " border=" + _cfg.BgBorder
+                              + " borderStyle=" + (_cfg.BgBorderStyle ?? "")
+                              + " borderWidth=" + _cfg.BgBorderWidth.ToString("0.0", CultureInfo.InvariantCulture));
             Dispatcher.BeginInvoke(new Action(delegate
             {
                 LyricsService.Log("measured w=" + ActualWidth.ToString("0.0", CultureInfo.InvariantCulture) +
