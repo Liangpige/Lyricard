@@ -66,6 +66,7 @@ namespace Amc
                     c.FinishReactors();
                     c.ClampAll();
                     c.Save();          // write the seeds out, so the presets exist before the first edit
+                    c.SelfCheck();     // same drift check as the normal path, but on the seed defaults
                     return c;
                 }
                 foreach (string raw in ReadConfigLines())
@@ -132,6 +133,9 @@ namespace Amc
             // re-deriving the same two rows from the legacy Bass* values.
             if (!hadReactors) c.Save();
             if (presetSeeded) c.Save();
+            // Runs on every start: one dump fed back through the reader, one log line. It
+            // catches the "Save() writes a key ApplyKey() does not read" class of drift.
+            c.SelfCheck();
             return c;
         }
 
@@ -171,147 +175,149 @@ namespace Amc
             Save();
         }
 
-        public void Save()
+        /// <summary>
+        /// The exact text <see cref="Save"/> would write. Kept separate so the self-check can
+        /// round-trip a config through the reader without touching the disk.
+        /// </summary>
+        public string Dump()
         {
-            try
+            var sb = new StringBuilder();
+            sb.AppendLine("# Apple Music 桌面卡片配置");
+            // Unset means "let the placement code decide"; writing "NaN" here only invites
+            // confusion (and any strict parser downstream would choke on it).
+            if (!double.IsNaN(Left)) sb.AppendLine("Left=" + Left.ToString("0.##", CultureInfo.InvariantCulture));
+            if (!double.IsNaN(Top)) sb.AppendLine("Top=" + Top.ToString("0.##", CultureInfo.InvariantCulture));
+            sb.AppendLine("Scale=" + Scale.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("Opacity=" + Opacity.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("LyricOffset=" + LyricOffset.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("SongOffsetOn=" + (SongOffsetOn ? "True" : "False"));
+            foreach (KeyValuePair<string, double> kv in SongOffsets)
+                if (Math.Abs(kv.Value) > 0.001)
+                    sb.AppendLine("SongOffset." + kv.Key + "=" + kv.Value.ToString("0.##", CultureInfo.InvariantCulture));
+            foreach (KeyValuePair<string, string> kv in SongNames)
+                if (!string.IsNullOrEmpty(kv.Value))
+                    sb.AppendLine("SongName." + kv.Key + "=" + kv.Value);
+            sb.AppendLine("FrameCap=" + FrameCap);
+            sb.AppendLine("ClickThrough=" + ClickThrough);
+            sb.AppendLine("ClickThroughMode=" + ClickThroughMode);
+            sb.AppendLine("HideFullscreen=" + HideFullscreen);
+            sb.AppendLine("HidePaused=" + HidePaused);
+            sb.AppendLine("NetEaseWindowMode=" + NetEaseWindowMode);
+            sb.AppendLine("TtmlLyrics=" + TtmlLyrics);
+            sb.AppendLine("AudioProbe=" + AudioProbe);
+            sb.AppendLine("AudioGate=" + AudioGate);
+            sb.AppendLine("FirstRunShown=" + FirstRunShown);
+            sb.AppendLine("MissPurge=" + MissPurge);
+            foreach (var kv in Players.LearnedPairs())
+                sb.AppendLine("PlayerPath." + kv.Key + "=" + kv.Value);
+            sb.AppendLine("CdpProgress=" + CdpProgress);
+            sb.AppendLine("CdpPort=" + CdpPort.ToString(CultureInfo.InvariantCulture));
+            sb.AppendLine("WheelAction=" + WheelAction);
+            sb.AppendLine("AutoStart=" + AutoStart);
+            sb.AppendLine("AutoCheckUpdate=" + AutoCheckUpdate);
+            sb.AppendLine("SkippedVersion=" + SkippedVersion);
+            sb.AppendLine("AutoCleanCache=" + AutoCleanCache);
+            sb.AppendLine("CacheCleanDays=" + CacheCleanDays);
+            sb.AppendLine("CacheMaxMb=" + CacheMaxMb);
+            sb.AppendLine("LastCacheClean=" + LastCacheClean);
+            sb.AppendLine("ListenAll=" + ListenAll);
+            sb.AppendLine("ClearBg=" + ClearBg);
+            sb.AppendLine("BgMargin=" + BgMargin.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("BgBorder=" + BgBorder);
+            sb.AppendLine("BgBorderWidth=" + BgBorderWidth.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("BgOpacity=" + BgOpacity.ToString("0.####", CultureInfo.InvariantCulture));
+            sb.AppendLine("BgSource=" + BgSource);
+            sb.AppendLine("BgColor=" + BgColor);
+            sb.AppendLine("BgGradColor=" + BgGradColor);
+            sb.AppendLine("BgGradAngle=" + BgGradAngle.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("BgFollow=" + BgFollow.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("BgRadius=" + BgRadius.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("ArtSat=" + ArtSat.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("BassReact=" + (BassReact ? "True" : "False"));
+            sb.AppendLine("BassGain=" + BassGain.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("BassAttack=" + BassAttack.ToString("0.####", CultureInfo.InvariantCulture));
+            sb.AppendLine("BassRelease=" + BassRelease.ToString("0.####", CultureInfo.InvariantCulture));
+            sb.AppendLine("BassFreq=" + BassFreq.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("BassZeta=" + BassZeta.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("BassOffset=" + BassOffset.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("BassScale=" + BassScale.ToString("0.####", CultureInfo.InvariantCulture));
+            sb.AppendLine("BassPreset=" + BassPreset.ToString(CultureInfo.InvariantCulture));
+            sb.AppendLine("MotionEnabled=" + (MotionEnabled ? "True" : "False"));
+            foreach (string line in ReactorPairs()) sb.AppendLine(line);
+            sb.AppendLine("MotionPresetCount=" + MotionPresets.Count.ToString(CultureInfo.InvariantCulture));
+            for (int i = 0; i < MotionPresets.Count; i++)
             {
-                var sb = new StringBuilder();
-                sb.AppendLine("# Apple Music 桌面卡片配置");
-                // Unset means "let the placement code decide"; writing "NaN" here only invites
-                // confusion (and any strict parser downstream would choke on it).
-                if (!double.IsNaN(Left)) sb.AppendLine("Left=" + Left.ToString("0.##", CultureInfo.InvariantCulture));
-                if (!double.IsNaN(Top)) sb.AppendLine("Top=" + Top.ToString("0.##", CultureInfo.InvariantCulture));
-                sb.AppendLine("Scale=" + Scale.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("Opacity=" + Opacity.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("LyricOffset=" + LyricOffset.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("SongOffsetOn=" + (SongOffsetOn ? "True" : "False"));
-                foreach (KeyValuePair<string, double> kv in SongOffsets)
-                    if (Math.Abs(kv.Value) > 0.001)
-                        sb.AppendLine("SongOffset." + kv.Key + "=" + kv.Value.ToString("0.##", CultureInfo.InvariantCulture));
-                foreach (KeyValuePair<string, string> kv in SongNames)
-                    if (!string.IsNullOrEmpty(kv.Value))
-                        sb.AppendLine("SongName." + kv.Key + "=" + kv.Value);
-                sb.AppendLine("FrameCap=" + FrameCap);
-                sb.AppendLine("ClickThrough=" + ClickThrough);
-                sb.AppendLine("ClickThroughMode=" + ClickThroughMode);
-                sb.AppendLine("HideFullscreen=" + HideFullscreen);
-                sb.AppendLine("HidePaused=" + HidePaused);
-                sb.AppendLine("NetEaseWindowMode=" + NetEaseWindowMode);
-                sb.AppendLine("TtmlLyrics=" + TtmlLyrics);
-                sb.AppendLine("AudioProbe=" + AudioProbe);
-                sb.AppendLine("AudioGate=" + AudioGate);
-                sb.AppendLine("FirstRunShown=" + FirstRunShown);
-                sb.AppendLine("MissPurge=" + MissPurge);
-                foreach (var kv in Players.LearnedPairs())
-                    sb.AppendLine("PlayerPath." + kv.Key + "=" + kv.Value);
-                sb.AppendLine("CdpProgress=" + CdpProgress);
-                sb.AppendLine("CdpPort=" + CdpPort.ToString(CultureInfo.InvariantCulture));
-                sb.AppendLine("WheelAction=" + WheelAction);
-                sb.AppendLine("AutoStart=" + AutoStart);
-                sb.AppendLine("AutoCheckUpdate=" + AutoCheckUpdate);
-                sb.AppendLine("SkippedVersion=" + SkippedVersion);
-                sb.AppendLine("AutoCleanCache=" + AutoCleanCache);
-                sb.AppendLine("CacheCleanDays=" + CacheCleanDays);
-                sb.AppendLine("CacheMaxMb=" + CacheMaxMb);
-                sb.AppendLine("LastCacheClean=" + LastCacheClean);
-                sb.AppendLine("ListenAll=" + ListenAll);
-                sb.AppendLine("ClearBg=" + ClearBg);
-                sb.AppendLine("BgMargin=" + BgMargin.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("BgBorder=" + BgBorder);
-                sb.AppendLine("BgBorderWidth=" + BgBorderWidth.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("BgOpacity=" + BgOpacity.ToString("0.####", CultureInfo.InvariantCulture));
-                sb.AppendLine("BgSource=" + BgSource);
-                sb.AppendLine("BgColor=" + BgColor);
-                sb.AppendLine("BgGradColor=" + BgGradColor);
-                sb.AppendLine("BgGradAngle=" + BgGradAngle.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("BgFollow=" + BgFollow.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("BgRadius=" + BgRadius.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("ArtSat=" + ArtSat.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("BassReact=" + (BassReact ? "True" : "False"));
-                sb.AppendLine("BassGain=" + BassGain.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("BassAttack=" + BassAttack.ToString("0.####", CultureInfo.InvariantCulture));
-                sb.AppendLine("BassRelease=" + BassRelease.ToString("0.####", CultureInfo.InvariantCulture));
-                sb.AppendLine("BassFreq=" + BassFreq.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("BassZeta=" + BassZeta.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("BassOffset=" + BassOffset.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("BassScale=" + BassScale.ToString("0.####", CultureInfo.InvariantCulture));
-                sb.AppendLine("BassPreset=" + BassPreset.ToString(CultureInfo.InvariantCulture));
-                sb.AppendLine("MotionEnabled=" + (MotionEnabled ? "True" : "False"));
-                foreach (string line in ReactorPairs()) sb.AppendLine(line);
-                sb.AppendLine("MotionPresetCount=" + MotionPresets.Count.ToString(CultureInfo.InvariantCulture));
-                for (int i = 0; i < MotionPresets.Count; i++)
-                {
-                    MotionPreset mp = MotionPresets[i];
-                    sb.AppendLine("MotionPreset" + i + "=" + mp.Name + "|" + mp.Data);
-                }
-                sb.AppendLine("ArtBlur=" + ArtBlur.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("ArtBlackAlpha=" + ArtBlackAlpha.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("ArtHiCut=" + ArtHiCut.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("ArtSpin=" + ArtSpin);
-                sb.AppendLine("ArtShape=" + ArtShape);
-                sb.AppendLine("ArtShadow=" + ArtShadow);
-                sb.AppendLine("TextShadow=" + TextShadow);
-                sb.AppendLine("ControlsColor=" + ControlsColor);
-                sb.AppendLine("AdaptTitle=" + AdaptTitle);
-                sb.AppendLine("AdaptArtist=" + AdaptArtist);
-                sb.AppendLine("AdaptLyric=" + AdaptLyric);
-                sb.AppendLine("AdaptBar=" + AdaptBar);
-                sb.AppendLine("AdaptBtn=" + AdaptBtn);
-                sb.AppendLine("AdaptBars=" + AdaptBars);
-                sb.AppendLine("BarsAdaptMode=" + BarsAdaptMode);
-                sb.AppendLine("TitleLight=" + TitleLight);
-                sb.AppendLine("TitleDark=" + TitleDark);
-                sb.AppendLine("ArtistLight=" + ArtistLight);
-                sb.AppendLine("ArtistDark=" + ArtistDark);
-                sb.AppendLine("LyricLight=" + LyricLight);
-                sb.AppendLine("LyricDark=" + LyricDark);
-                sb.AppendLine("BarFillLight=" + BarFillLight);
-                sb.AppendLine("BarFillDark=" + BarFillDark);
-                sb.AppendLine("BarTrackLight=" + BarTrackLight);
-                sb.AppendLine("BarTrackDark=" + BarTrackDark);
-                sb.AppendLine("ControlsLight=" + ControlsLight);
-                sb.AppendLine("ControlsDark=" + ControlsDark);
-                sb.AppendLine("BarsLight=" + BarsLight);
-                sb.AppendLine("BarsDark=" + BarsDark);
-                sb.AppendLine("Lang=" + (Lang == 1 ? "zh" : Lang == 2 ? "en" : "auto"));
-                // Only persist the key when the user has actually made a choice. Writing an empty
-                // list would read back as "configured, nobody bound", permanently killing the card.
-                if (BoundConfigured || BoundPlayers.Count > 0)
-                    sb.AppendLine("BoundPlayers=" + string.Join(",", BoundPlayers.ToArray()));
-                sb.AppendLine("TitleScale=" + TitleScale.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("ArtistScale=" + ArtistScale.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("LyricScale=" + LyricScale.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("LyricScroll=" + (LyricScroll ? "True" : "False"));
-                sb.AppendLine("LyricMulti=" + (LyricMulti ? "True" : "False"));
-                sb.AppendLine("LyricRows=" + LyricRows.ToString(CultureInfo.InvariantCulture));
-                sb.AppendLine("LyricActiveRow=" + LyricActiveRow.ToString(CultureInfo.InvariantCulture));
-                sb.AppendLine("LyricInactiveColor=" + LyricInactiveColor);
-                sb.AppendLine("LyricInactiveOpacity=" + LyricInactiveOpacity.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("LyricActiveScale=" + LyricActiveScale.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("LyricLineGap=" + LyricLineGap.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("TitleWeight=" + TitleWeight.ToString(CultureInfo.InvariantCulture));
-                sb.AppendLine("ArtistWeight=" + ArtistWeight.ToString(CultureInfo.InvariantCulture));
-                sb.AppendLine("LyricWeight=" + LyricWeight.ToString(CultureInfo.InvariantCulture));
-                sb.AppendLine("TitleFont=" + TitleFont);
-                sb.AppendLine("ArtistFont=" + ArtistFont);
-                sb.AppendLine("LyricFont=" + LyricFont);
-                sb.AppendLine("TitleGradient=" + (TitleGradient ? "True" : "False"));
-                sb.AppendLine("ArtistGradient=" + (ArtistGradient ? "True" : "False"));
-                sb.AppendLine("LyricGradient=" + (LyricGradient ? "True" : "False"));
-                sb.AppendLine("TitleGradientColor=" + TitleGradientColor);
-                sb.AppendLine("ArtistGradientColor=" + ArtistGradientColor);
-                sb.AppendLine("LyricGradientColor=" + LyricGradientColor);
-                sb.AppendLine("TitleGradientAngle=" + TitleGradientAngle.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("ArtistGradientAngle=" + ArtistGradientAngle.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("LyricGradientAngle=" + LyricGradientAngle.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("TitleColor=" + TitleColor);
-                sb.AppendLine("ArtistColor=" + ArtistColor);
-                sb.AppendLine("LyricColor=" + LyricColor);
-                sb.AppendLine("BarThickness=" + BarThickness.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("BarsGradient=" + (BarsGradient ? "True" : "False"));
-                sb.AppendLine("BarsColor2=" + (BarsColor2 ?? ""));
-                sb.AppendLine("ProgressBarStyle=" + ProgressBar.Normalize(ProgressBarStyle));
-                sb.AppendLine("ProgressBarRadius=" + ProgressBarRadius.ToString("0.###", CultureInfo.InvariantCulture));
+                MotionPreset mp = MotionPresets[i];
+                sb.AppendLine("MotionPreset" + i + "=" + mp.Name + "|" + mp.Data);
+            }
+            sb.AppendLine("ArtBlur=" + ArtBlur.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("ArtBlackAlpha=" + ArtBlackAlpha.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("ArtHiCut=" + ArtHiCut.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("ArtSpin=" + ArtSpin);
+            sb.AppendLine("ArtShape=" + ArtShape);
+            sb.AppendLine("ArtShadow=" + ArtShadow);
+            sb.AppendLine("TextShadow=" + TextShadow);
+            sb.AppendLine("ControlsColor=" + ControlsColor);
+            sb.AppendLine("AdaptTitle=" + AdaptTitle);
+            sb.AppendLine("AdaptArtist=" + AdaptArtist);
+            sb.AppendLine("AdaptLyric=" + AdaptLyric);
+            sb.AppendLine("AdaptBar=" + AdaptBar);
+            sb.AppendLine("AdaptBtn=" + AdaptBtn);
+            sb.AppendLine("AdaptBars=" + AdaptBars);
+            sb.AppendLine("BarsAdaptMode=" + BarsAdaptMode);
+            sb.AppendLine("TitleLight=" + TitleLight);
+            sb.AppendLine("TitleDark=" + TitleDark);
+            sb.AppendLine("ArtistLight=" + ArtistLight);
+            sb.AppendLine("ArtistDark=" + ArtistDark);
+            sb.AppendLine("LyricLight=" + LyricLight);
+            sb.AppendLine("LyricDark=" + LyricDark);
+            sb.AppendLine("BarFillLight=" + BarFillLight);
+            sb.AppendLine("BarFillDark=" + BarFillDark);
+            sb.AppendLine("BarTrackLight=" + BarTrackLight);
+            sb.AppendLine("BarTrackDark=" + BarTrackDark);
+            sb.AppendLine("ControlsLight=" + ControlsLight);
+            sb.AppendLine("ControlsDark=" + ControlsDark);
+            sb.AppendLine("BarsLight=" + BarsLight);
+            sb.AppendLine("BarsDark=" + BarsDark);
+            sb.AppendLine("Lang=" + (Lang == 1 ? "zh" : Lang == 2 ? "en" : "auto"));
+            // Only persist the key when the user has actually made a choice. Writing an empty
+            // list would read back as "configured, nobody bound", permanently killing the card.
+            if (BoundConfigured || BoundPlayers.Count > 0)
+                sb.AppendLine("BoundPlayers=" + string.Join(",", BoundPlayers.ToArray()));
+            sb.AppendLine("TitleScale=" + TitleScale.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("ArtistScale=" + ArtistScale.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("LyricScale=" + LyricScale.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("LyricScroll=" + (LyricScroll ? "True" : "False"));
+            sb.AppendLine("LyricMulti=" + (LyricMulti ? "True" : "False"));
+            sb.AppendLine("LyricRows=" + LyricRows.ToString(CultureInfo.InvariantCulture));
+            sb.AppendLine("LyricActiveRow=" + LyricActiveRow.ToString(CultureInfo.InvariantCulture));
+            sb.AppendLine("LyricInactiveColor=" + LyricInactiveColor);
+            sb.AppendLine("LyricInactiveOpacity=" + LyricInactiveOpacity.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("LyricActiveScale=" + LyricActiveScale.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("LyricLineGap=" + LyricLineGap.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("TitleWeight=" + TitleWeight.ToString(CultureInfo.InvariantCulture));
+            sb.AppendLine("ArtistWeight=" + ArtistWeight.ToString(CultureInfo.InvariantCulture));
+            sb.AppendLine("LyricWeight=" + LyricWeight.ToString(CultureInfo.InvariantCulture));
+            sb.AppendLine("TitleFont=" + TitleFont);
+            sb.AppendLine("ArtistFont=" + ArtistFont);
+            sb.AppendLine("LyricFont=" + LyricFont);
+            sb.AppendLine("TitleGradient=" + (TitleGradient ? "True" : "False"));
+            sb.AppendLine("ArtistGradient=" + (ArtistGradient ? "True" : "False"));
+            sb.AppendLine("LyricGradient=" + (LyricGradient ? "True" : "False"));
+            sb.AppendLine("TitleGradientColor=" + TitleGradientColor);
+            sb.AppendLine("ArtistGradientColor=" + ArtistGradientColor);
+            sb.AppendLine("LyricGradientColor=" + LyricGradientColor);
+            sb.AppendLine("TitleGradientAngle=" + TitleGradientAngle.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("ArtistGradientAngle=" + ArtistGradientAngle.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("LyricGradientAngle=" + LyricGradientAngle.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("TitleColor=" + TitleColor);
+            sb.AppendLine("ArtistColor=" + ArtistColor);
+            sb.AppendLine("LyricColor=" + LyricColor);
+            sb.AppendLine("BarThickness=" + BarThickness.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("BarsGradient=" + (BarsGradient ? "True" : "False"));
+            sb.AppendLine("BarsColor2=" + (BarsColor2 ?? ""));
+            sb.AppendLine("ProgressBarStyle=" + ProgressBar.Normalize(ProgressBarStyle));
+            sb.AppendLine("ProgressBarRadius=" + ProgressBarRadius.ToString("0.###", CultureInfo.InvariantCulture));
             sb.AppendLine("BarsCount=" + BarsCount.ToString(CultureInfo.InvariantCulture));
             sb.AppendLine("BarsAttack=" + BarsAttack.ToString("0.###", CultureInfo.InvariantCulture));
             sb.AppendLine("BarsRelease=" + BarsRelease.ToString("0.###", CultureInfo.InvariantCulture));
@@ -319,32 +325,36 @@ namespace Amc
             sb.AppendLine("BarsLength=" + BarsLength.ToString("0.#", CultureInfo.InvariantCulture));
             sb.AppendLine("BarsMaxHeight=" + BarsMaxHeight.ToString("0.#", CultureInfo.InvariantCulture));
             sb.AppendLine("BarsColor=" + (BarsColor ?? ""));
-                sb.AppendLine("BarScale=" + BarScale.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("BarColor=" + BarColor);
-                sb.AppendLine("BarFillColor=" + BarFillColor);
-                sb.AppendLine("ArtSize=" + ArtSize.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("RadialOn=" + RadialOn);
-                sb.AppendLine("RadialFollowSpin=" + RadialFollowSpin);
-                sb.AppendLine("RadialInside=" + RadialInside);
-                sb.AppendLine("RadialLength=" + RadialLength.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("RadialThickness=" + RadialThickness.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("RadialGap=" + RadialGap.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("RadialGain=" + RadialGain.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("RadialMinLength=" + RadialMinLength.ToString("0.###", CultureInfo.InvariantCulture));
-                sb.AppendLine("RadialBandsMode=" + RadialBandsMode);
-                sb.AppendLine("RadialEdgeStyle=" + RadialEdgeStyle);
-                sb.AppendLine("RadialDualSymmetry=" + RadialDualSymmetry);
-                sb.AppendLine("RadialReverse=" + (RadialReverse ? "True" : "False"));
-                sb.AppendLine("RadialColor=" + (RadialColor ?? ""));
-                sb.AppendLine("RadialAdaptMode=" + RadialAdaptMode);
-                sb.AppendLine("RadialLight=" + (RadialLight ?? ""));
-                sb.AppendLine("RadialDark=" + (RadialDark ?? ""));
-                sb.AppendLine("ArtistMaxChars=" + ArtistMaxChars);
-                sb.AppendLine("PresetSeedRev=" + PresetSeedRevision.ToString(CultureInfo.InvariantCulture));
-                for (int i = 0; i < Presets.Count; i++)
-                    sb.AppendLine("Preset" + i + "=" + Presets[i].Name + "|" + Presets[i].Data);
-                ConfigStore.WriteAtomic(ConfigPath, sb.ToString());
-            }
+            sb.AppendLine("BarScale=" + BarScale.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("BarColor=" + BarColor);
+            sb.AppendLine("BarFillColor=" + BarFillColor);
+            sb.AppendLine("ArtSize=" + ArtSize.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("RadialOn=" + RadialOn);
+            sb.AppendLine("RadialFollowSpin=" + RadialFollowSpin);
+            sb.AppendLine("RadialInside=" + RadialInside);
+            sb.AppendLine("RadialLength=" + RadialLength.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("RadialThickness=" + RadialThickness.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("RadialGap=" + RadialGap.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("RadialGain=" + RadialGain.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("RadialMinLength=" + RadialMinLength.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("RadialBandsMode=" + RadialBandsMode);
+            sb.AppendLine("RadialEdgeStyle=" + RadialEdgeStyle);
+            sb.AppendLine("RadialDualSymmetry=" + RadialDualSymmetry);
+            sb.AppendLine("RadialReverse=" + (RadialReverse ? "True" : "False"));
+            sb.AppendLine("RadialColor=" + (RadialColor ?? ""));
+            sb.AppendLine("RadialAdaptMode=" + RadialAdaptMode);
+            sb.AppendLine("RadialLight=" + (RadialLight ?? ""));
+            sb.AppendLine("RadialDark=" + (RadialDark ?? ""));
+            sb.AppendLine("ArtistMaxChars=" + ArtistMaxChars);
+            sb.AppendLine("PresetSeedRev=" + PresetSeedRevision.ToString(CultureInfo.InvariantCulture));
+            for (int i = 0; i < Presets.Count; i++)
+                sb.AppendLine("Preset" + i + "=" + Presets[i].Name + "|" + Presets[i].Data);
+            return sb.ToString();
+        }
+
+        public void Save()
+        {
+            try { ConfigStore.WriteAtomic(ConfigPath, Dump()); }
             catch { }
         }
     }

@@ -21,29 +21,37 @@ namespace Amc
             return "#" + ((int)(r * k)).ToString("X2") + ((int)(g * k)).ToString("X2") + ((int)(b * k)).ToString("X2");
         }
 
-        void ApplyKey(string k, string v)
+        /// <summary>Compatibility wrapper for callers that do not care whether the key was known.</summary>
+        void ApplyKey(string k, string v) { ApplyKeyCore(k, v); }
+
+        /// <summary>
+        /// Applies one config line. Returns false when this build does not read that key at
+        /// all, which is what the startup self-check reports: a key Save() keeps writing but
+        /// nobody parses silently snaps back to its default on the next save.
+        /// </summary>
+        bool ApplyKeyCore(string k, string v)
         {
                     if (k != null && k.StartsWith("Reactor", StringComparison.OrdinalIgnoreCase))
                     {
                         ApplyReactorKey(k, v);
-                        return;
+                        return true;
                     }
                     if (k != null && k.StartsWith("SongName.", StringComparison.OrdinalIgnoreCase))
                     {
                         if (!string.IsNullOrEmpty(v)) SongNames[k.Substring("SongName.".Length)] = v;
-                        return;
+                        return true;
                     }
                     if (k != null && k.StartsWith("SongOffset.", StringComparison.OrdinalIgnoreCase))
                     {
                         double sd;
                         if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out sd) && Math.Abs(sd) > 0.001)
                             SongOffsets[k.Substring("SongOffset.".Length)] = sd;
-                        return;
+                        return true;
                     }
                     if (k != null && k.StartsWith("PlayerPath.", StringComparison.OrdinalIgnoreCase))
                     {
                         Players.LearnPath(k.Substring("PlayerPath.".Length), v);
-                        return;
+                        return true;
                     }
                     double d;
                     bool b;
@@ -315,7 +323,9 @@ namespace Amc
                         case "ArtTintMix": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtTintMix = d; break;
                         case "ArtistMaxChars": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) ArtistMaxChars = n; break;
 
+                        default: return false;
                     }
+            return true;
         }
 
         public static double Clamp(double v, double lo, double hi)
