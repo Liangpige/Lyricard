@@ -12,5 +12,11 @@ if [ ! -f bin/Lyricard.exe ]; then
   exit 1
 fi
 
-"$CSC" -nologo "-out:tools\smoke.exe" "tools\smoke.cs" || { echo "smoke.cs did not compile"; exit 1; }
+# Keep every scratch file inside the repo: the workspace runs processes with a low-integrity
+# token, and %TEMP% is not always writable for them (nine tests failed that way once).
+export LYRICARD_SMOKE_TMP="$(pwd)/bin/smoke-tmp"
+mkdir -p "$LYRICARD_SMOKE_TMP"
+
+# ZipArchive lives in System.IO.Compression (the updater tests build a small release zip).
+"$CSC" -nologo -r:System.IO.Compression.dll -r:System.IO.Compression.FileSystem.dll "-out:tools\\smoke.exe" "tools\\smoke.cs" || { echo "smoke.cs did not compile"; exit 1; }
 exec ./tools/smoke.exe "$@"

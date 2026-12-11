@@ -56,6 +56,10 @@ static class Smoke
         Run("source race prefers the calmer, simplified copy", SourceRaceBestOf);
         Run("apple lag stays scoped to Apple Music", AppleLagScoped);
         Run("seek detection needs a new number", SeekNeedsNewNumber);
+        Run("update check finds the zip wherever it sits", UpdateCheckOrder);
+        Run("update refuses a release without a digest", UpdateNeedsDigest);
+        Run("update refuses a zip whose digest differs", UpdateBadDigest);
+        Run("update installs a matching zip", UpdateGoodDigest);
 
         Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
         Environment.Exit(fail == 0 ? 0 : 1);
@@ -567,6 +571,133 @@ static class Smoke
 
     // ---------- helpers ----------
 
+    // ---- updater (the 2026-12-11 incident: GitHub sorts assets by name, sig.txt sat after the
+    // zip, the old loop broke early and every check reported "not signed") ----------------
+
+    static Type UpdaterType()
+    {
+        Type t = asm.GetType("Amc.Updater");
+        if (t == null) throw new Exception("Amc.Updater is missing");
+        return t;
+    }
+
+    static void UpdaterField(Type t, string name, object value)
+    {
+        FieldInfo f = t.GetField(name, BindingFlags.Public | BindingFlags.Static);
+        if (f == null) throw new Exception("Updater." + name + " is missing");
+        f.SetValue(null, value);
+    }
+
+    /// <summary>Writes a fake /releases/latest payload and points the updater at it.</summary>
+    static string UpdateFixture(string dir, string digest, string zipPath)
+    {
+        string exe = "Lyricard-v9.9.9.exe";
+        string json =
+            "{\"tag_name\":\"v9.9.9\",\"draft\":false,\"body\":\"# Notes\\nFirst line\",\"assets\":[" +
+            "{\"name\":\"" + exe + "\",\"size\":10,\"browser_download_url\":\"file:///nope.exe\"}," +
+            "{\"name\":\"sha256sums.txt\",\"size\":12,\"browser_download_url\":\"file:///nope.txt\"}," +
+            "{\"name\":\"Lyricard-v9.9.9.zip\",\"size\":100,\"digest\":\"" +
+            (digest == null ? "" : "sha256:" + digest) + "\",\"browser_download_url\":\"" +
+            new Uri(zipPath).AbsoluteUri + "\"}," +
+            "{\"name\":\"sig.txt\",\"size\":9,\"browser_download_url\":\"file:///nope.sig\"}]}";
+        string file = Path.Combine(dir, "release.json");
+        File.WriteAllText(file, json, new UTF8Encoding(false));
+        return new Uri(file).AbsoluteUri;
+    }
+
+    static string MakeReleaseZip(string dir)
+    {
+        string zip = Path.Combine(dir, "Lyricard-v9.9.9.zip");
+        byte[] payload = new byte[4096];
+        for (int i = 0; i < payload.Length; i++) payload[i] = (byte)(i * 7 + 3);
+        using (var fs = File.Create(zip))
+        using (var za = new System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            var e = za.CreateEntry("Lyricard.exe");
+            using (var s = e.Open()) s.Write(payload, 0, payload.Length);
+            var r = za.CreateEntry("README.md");
+            using (var s = r.Open()) { byte[] t = Encoding.UTF8.GetBytes("readme"); s.Write(t, 0, t.Length); }
+        }
+        return zip;
+    }
+
+    static void UpdateCheckOrder()
+    {
+        string dir = Temp("updorder");
+        try
+        {
+            Type t = UpdaterType();
+            string zip = MakeReleaseZip(dir);
+            string digest = Sha(zip).ToLowerInvariant();
+            string api = UpdateFixture(dir, digest, zip);
+            UpdaterField(t, "ApiUrl", api);
+            object info = t.GetMethod("Check").Invoke(null, null);
+            Expect(info != null, "no update found");
+            string url = (string)info.GetType().GetField("Url").GetValue(info);
+            string sha = (string)info.GetType().GetField("Sha256").GetValue(info);
+            string tag = (string)info.GetType().GetField("Tag").GetValue(info);
+            Expect(url.EndsWith(".zip", StringComparison.OrdinalIgnoreCase), "picked the wrong asset: " + url);
+            Expect(sha == digest, "digest not carried over");
+            Expect(tag == "v9.9.9", "tag lost");
+        }
+        finally { TryDelete(dir); }
+    }
+
+    static void UpdateNeedsDigest()
+    {
+        string dir = Temp("updnodigest");
+        try
+        {
+            Type t = UpdaterType();
+            string zip = MakeReleaseZip(dir);
+            UpdaterField(t, "ApiUrl", UpdateFixture(dir, null, zip));
+            UpdaterField(t, "WorkDir", Path.Combine(dir, "work"));
+            object info = t.GetMethod("Check").Invoke(null, null);
+            Expect(info != null, "no update found");
+            bool threw = false;
+            try { t.GetMethod("DownloadExe").Invoke(null, new object[] { info, null }); }
+            catch (TargetInvocationException ex) { threw = true; Expect(ex.InnerException.Message.Contains("no sha256"), "wrong error: " + ex.InnerException.Message); }
+            Expect(threw, "a release without digest was accepted");
+        }
+        finally { TryDelete(dir); }
+    }
+
+    static void UpdateBadDigest()
+    {
+        string dir = Temp("updbad");
+        try
+        {
+            Type t = UpdaterType();
+            string zip = MakeReleaseZip(dir);
+            UpdaterField(t, "ApiUrl", UpdateFixture(dir, new string('0', 64), zip));
+            UpdaterField(t, "WorkDir", Path.Combine(dir, "work"));
+            object info = t.GetMethod("Check").Invoke(null, null);
+            bool threw = false;
+            try { t.GetMethod("DownloadExe").Invoke(null, new object[] { info, null }); }
+            catch (TargetInvocationException ex) { threw = true; Expect(ex.InnerException.Message.Contains("checksum mismatch"), "wrong error: " + ex.InnerException.Message); }
+            Expect(threw, "a zip with a wrong digest was accepted");
+        }
+        finally { TryDelete(dir); }
+    }
+
+    static void UpdateGoodDigest()
+    {
+        string dir = Temp("updgood");
+        try
+        {
+            Type t = UpdaterType();
+            string zip = MakeReleaseZip(dir);
+            string digest = Sha(zip).ToLowerInvariant();
+            UpdaterField(t, "ApiUrl", UpdateFixture(dir, digest, zip));
+            UpdaterField(t, "WorkDir", Path.Combine(dir, "work"));
+            object info = t.GetMethod("Check").Invoke(null, null);
+            string exe = (string)t.GetMethod("DownloadExe").Invoke(null, new object[] { info, null });
+            Expect(File.Exists(exe), "exe not extracted: " + exe);
+            Expect(new FileInfo(exe).Length == 4096, "payload length changed");
+        }
+        finally { TryDelete(dir); }
+    }
+
     static void Run(string name, Action test)
     {
         try
@@ -682,7 +813,16 @@ static class Smoke
         foreach (string c in candidates)
         {
             if (string.IsNullOrEmpty(c)) continue;
-            try { Directory.CreateDirectory(c); _tempRoot = c; return c; }
+            try
+            {
+                Directory.CreateDirectory(c);
+                // The folder may exist with an ACL that forbids children (a smoke run from a
+                // low-integrity process can leave it that way), so prove it is usable.
+                string probe = Path.Combine(c, ".probe-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(probe);
+                Directory.Delete(probe, true);
+                _tempRoot = c; return c;
+            }
             catch { }
         }
         throw new Exception("no writable scratch folder for the smoke tests");

@@ -42,6 +42,26 @@ namespace Amc
     {
         public const string Repo = "Liangpige/Lyricard";
 
+        /// <summary>
+        /// Release endpoint. Tests point this at a file:// fixture: the updater is the only place
+        /// that talks to GitHub, so this is the seam that makes "old build upgrades to the new
+        /// release" testable without a network (2026-12-11).
+        /// </summary>
+        public static string ApiUrl = "https://api.github.com/repos/" + Repo + "/releases/latest";
+
+        /// <summary>Scratch folder for the downloaded zip; tests redirect it, the app keeps the default.</summary>
+        public static string WorkDir;
+
+        static bool IsLocal(string url)
+        {
+            return url != null && url.StartsWith("file:", StringComparison.OrdinalIgnoreCase);
+        }
+
+        static string LocalPath(string url)
+        {
+            return new Uri(url).LocalPath;
+        }
+
         /// <summary>Release found by the silent startup probe, picked up by the About page.</summary>
         public static UpdateInfo Pending;
 
@@ -92,11 +112,20 @@ namespace Amc
         /// </summary>
         public static UpdateInfo Check()
         {
-            string url = "https://api.github.com/repos/" + Repo + "/releases/latest";
+            string url = string.IsNullOrEmpty(ApiUrl)
+                ? "https://api.github.com/repos/" + Repo + "/releases/latest"
+                : ApiUrl;
             string body;
-            using (var resp = (HttpWebResponse)Request(url).GetResponse())
-            using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
-                body = sr.ReadToEnd();
+            if (IsLocal(url))
+            {
+                body = File.ReadAllText(LocalPath(url), Encoding.UTF8);
+            }
+            else
+            {
+                using (var resp = (HttpWebResponse)Request(url).GetResponse())
+                using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                    body = sr.ReadToEnd();
+            }
 
             J root = J.Parse(body);
             if (root == null) throw new Exception("empty release payload");
@@ -148,11 +177,21 @@ namespace Amc
         /// Returns the path of the extracted exe, or throws.</summary>
         public static string DownloadExe(UpdateInfo info, Action<int, int> progress)
         {
-            string dir = Path.Combine(Path.GetTempPath(), "Lyricard-updater");
+            string dir = string.IsNullOrEmpty(WorkDir)
+                ? Path.Combine(Path.GetTempPath(), "Lyricard-updater")
+                : WorkDir;
             try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
             Directory.CreateDirectory(dir);
             string zip = Path.Combine(dir, info.AssetName);
 
+            if (IsLocal(info.Url))
+            {
+                // file:// fixture for the upgrade regression test; same length/digest checks follow.
+                File.Copy(LocalPath(info.Url), zip, true);
+                long got = new FileInfo(zip).Length;
+                if (progress != null) progress((int)got, (int)got);
+            }
+            else
             using (var resp = (HttpWebResponse)Request(info.Url).GetResponse())
             using (var input = resp.GetResponseStream())
             using (var file = File.Create(zip))
