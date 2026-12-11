@@ -109,6 +109,14 @@ namespace Amc
         public string LastCacheClean = "";
         public bool ListenAll = false;
         public bool ClearBg = true;
+
+        /// <summary>
+        /// 【主题配色】跟随封面: when on, every new cover re-derives the whole palette instead of
+        /// colouring just the song that was playing when the button was pressed.
+        /// Deliberately NOT part of the presets: a preset is an explicit palette, and applying one
+        /// must not silently turn the follow mode back off (or on).
+        /// </summary>
+        public bool ThemeFromCover = false;
         /// <summary>Extra space between the content and the panel edge, in DIP. 0 keeps the
         /// panel hugging the module union, which is how every template before v0.5.9 was
         /// drawn; the value grows the panel outward on all four sides.</summary>

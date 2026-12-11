@@ -144,6 +144,8 @@ namespace Amc
         double[] _barPeakV;
         string _barsLastStyle = "line";   // geometry key: switching the look rebuilds the row
         string _barsColorKey;
+        // Last seed the follow-cover theme produced, so re-decoding the same artwork is a no-op.
+        string _themeSeed;
         double _barsLastT;
         double _barsLastW = -1.0;
         double _barsLastH = -1.0;

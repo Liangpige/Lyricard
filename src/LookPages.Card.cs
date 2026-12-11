@@ -70,8 +70,15 @@ namespace Amc
                 string hex = ThemeKit.Presets[i].Hex;
                 themeRow.Children.Add(Pill(Strings.T(ThemeKit.Presets[i].Key), delegate { ApplyTheme(hex, false); }, false));
             }
-            themeRow.Children.Add(Pill(Strings.T("theme.fromCover"), delegate { ApplyTheme("", true); }, true));
             box.Children.Add(themeRow);
+            // Follow mode: recolours on every new cover, instead of colouring only the current song.
+            box.Children.Add(Row(Strings.T("theme.follow"), Toggle(_cfg.ThemeFromCover, delegate(bool on)
+            {
+                _cfg.ThemeFromCover = on;
+                if (on) _card.FollowCoverNow();
+                _cfg.SaveDebounced();
+                RebuildAll();
+            })));
 
             box.Children.Add(Section(Strings.T("sec.bg")));
             FrameworkElement panelToggle = null;

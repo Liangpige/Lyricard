@@ -157,6 +157,7 @@ namespace Amc
                             }
                             break;
                         case "ClearBg": if (bool.TryParse(v, out b)) ClearBg = b; break;
+                        case "ThemeFromCover": if (bool.TryParse(v, out b)) ThemeFromCover = b; break;
                         case "BgMargin":
                             if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d))
                                 BgMargin = Math.Max(0.0, Math.Min(40.0, d));

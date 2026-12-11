@@ -27,6 +27,32 @@ namespace Amc
 {
     public partial class CardWindow : Window
     {
+        /// <summary>
+        /// 【主题配色】跟随封面: re-derives text/buttons/bar/spectrum from the cover average.
+        /// Called from ApplyArt(), so it also covers the first cover of a run; the seed is cached so
+        /// re-decoding the same artwork neither repaints nor re-saves.
+        /// </summary>
+        void FollowCoverColour()
+        {
+            if (_cfg == null || !_cfg.ThemeFromCover) return;
+            Color seed;
+            if (!CoverSeed(out seed)) return;
+            string hex = ThemeKit.Hex(seed);
+            if (hex == _themeSeed) return;
+            _themeSeed = hex;
+            ThemeKit.Apply(_cfg, seed, Backdrop.Bright);
+            ApplyLook();
+            _cfg.SaveDebounced();
+            LyricsService.Log("theme follow seed=" + hex + " light=" + Backdrop.Bright);
+        }
+
+        /// <summary>Public entry for the settings toggle: colour the current song immediately.</summary>
+        public void FollowCoverNow()
+        {
+            _themeSeed = null;
+            FollowCoverColour();
+        }
+
         public void ApplyLook()
         {
             // Colour edits change no geometry, so nothing used to push them through ApplyBars().

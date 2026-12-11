@@ -222,6 +222,7 @@ namespace Amc
             sb.AppendLine("LastCacheClean=" + LastCacheClean);
             sb.AppendLine("ListenAll=" + ListenAll);
             sb.AppendLine("ClearBg=" + ClearBg);
+            sb.AppendLine("ThemeFromCover=" + ThemeFromCover);
             sb.AppendLine("BgMargin=" + BgMargin.ToString("0.###", CultureInfo.InvariantCulture));
             sb.AppendLine("BgBorder=" + BgBorder);
             sb.AppendLine("BgBorderWidth=" + BgBorderWidth.ToString("0.###", CultureInfo.InvariantCulture));

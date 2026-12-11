@@ -235,6 +235,7 @@ namespace Amc
                 ApplyBackdrop();
                 if (_cfg.BarsAdaptMode == "cover") Render();
                 if (_coverSpectrum != null) _coverSpectrum.SetColor(ResolveRadialColour());
+                FollowCoverColour();
                 return true;
             }
             catch (Exception ex)
