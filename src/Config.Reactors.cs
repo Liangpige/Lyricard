@@ -77,6 +77,23 @@ namespace Amc
                     }
                     break;
                 }
+                case "Targets":
+                {
+                    // Extra targets for this row, comma separated. Unknown ids are dropped
+                    // so a typo (or a preset from a newer build) cannot wedge the engine.
+                    var keep = new List<string>();
+                    if (!string.IsNullOrEmpty(v))
+                    {
+                        string[] parts = v.Split(',');
+                        for (int i = 0; i < parts.Length; i++)
+                        {
+                            string id = ReactorCatalog.NormalizeId(parts[i].Trim());
+                            if (id.Length > 0 && ReactorCatalog.Exists(id) && keep.IndexOf(id) < 0) keep.Add(id);
+                        }
+                    }
+                    r.Targets = string.Join(",", keep.ToArray());
+                    break;
+                }
                 case "Mode": r.Mode = string.Equals(v, "scale", StringComparison.OrdinalIgnoreCase) ? "scale" : "add"; break;
                 case "Base": if (ParseD(v, out d)) { r.Base = d; r.HasBase = true; } break;
                 case "OriginX": if (ParseD(v, out d)) r.OriginX = d; break;

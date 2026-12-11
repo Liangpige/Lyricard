@@ -184,6 +184,7 @@ namespace Amc
                 l.Add("Reactor" + i + ".Invert=" + (r.Invert ? "True" : "False"));
                 l.Add("Reactor" + i + ".On=" + (r.On ? "True" : "False"));
                 l.Add("Reactor" + i + ".Beat=" + (r.Beat ? "True" : "False"));
+                if (!string.IsNullOrEmpty(r.Targets)) l.Add("Reactor" + i + ".Targets=" + r.Targets);
             }
             return l;
         }

@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // Strings.cs
 //
 /// Every user-visible string, in Chinese and English, behind one lookup. Language is
@@ -200,6 +200,14 @@ namespace Amc
             Both("reactor.prop.rotation", "旋转", "Rotation");
             Both("reactor.prop.flash", "颜色脉冲", "Colour flash");
             Both("reactor.flashcolor", "脉冲颜色", "Flash colour");
+            Both("reactor.targets.title", "多目标（一行驱动多个属性）", "Several targets");
+            Both("reactor.targets.hint",
+                 "勾上的属性都会跟着这一行的音量和手感走。幅度是共用的：6 在位移上是 6 px、在旋转上是 6°，混合「px」和「°」记得调小。",
+                 "Every ticked property follows this row's signal and feel. Amount is shared: 6 means 6 px on an offset and 6 degrees on a rotation, so keep it small when you mix units.");
+            Both("reactor.targets.btn", "多目标…", "Targets…");
+            Both("common.ok", "确定", "OK");
+            Both("common.cancel", "取消", "Cancel");
+            Both("reactor.targets.more", "另加 {0} 个", "+{0}");
             Both("reactor.mode", "模式", "Mode");
             Both("reactor.mode.add", "叠加", "Add");
             Both("reactor.mode.scale", "缩放", "Scale");

@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // Reactor.cs
 //
 // The modulation matrix behind the 律动 page. One Reactor is one row: a frequency
@@ -29,6 +29,7 @@ namespace Amc
         public double StartFreq = 20.0;            // custom band, Hz
         public double EndFreq = 150.0;             // custom band, Hz
         public string Target = "cover/offset";   // see ReactorCatalog
+        public string Targets = "";              // extra ids joined by ',': one row can drive several properties
         public string Mode = "add";               // add | scale (scale only on scalable targets)
         public double Base;                       // resting value: 0 for offsets, 1 for scale/opacity
         public double Amount = 6.0;               // DIP, degrees, or ratio (0.05 = 5 %)

@@ -133,6 +133,32 @@ namespace Amc
 
         /// <summary>The target's neutral value: what the property sits at without any modulation.</summary>
         public static double BaseOf(string id) { return Get(id).Base; }
+
+        /// <summary>
+        /// Does this row write that target? True for the primary id and for any extra id the
+        /// row carries in <see cref="Reactor.Targets"/> (comma separated, set by the
+        /// 多目标… picker). One row can therefore drive several modules.
+        /// </summary>
+        public static bool Drives(Reactor r, string id)
+        {
+            if (r == null || string.IsNullOrEmpty(id)) return false;
+            if (string.Equals(r.Target, id, StringComparison.OrdinalIgnoreCase)) return true;
+            if (string.IsNullOrEmpty(r.Targets)) return false;
+            string[] parts = r.Targets.Split(',');
+            for (int i = 0; i < parts.Length; i++)
+                if (string.Equals(parts[i].Trim(), id, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        /// <summary>Count of extra ids, for the row summary ("+2").</summary>
+        public static int ExtraCount(Reactor r)
+        {
+            if (r == null || string.IsNullOrEmpty(r.Targets)) return 0;
+            int n = 0;
+            string[] parts = r.Targets.Split(',');
+            for (int i = 0; i < parts.Length; i++) if (parts[i].Trim().Length > 0) n++;
+            return n;
+        }
     }
 
     /// <summary>The transforms and elements the catalogue can drive. Lives on CardWindow.</summary>
@@ -235,7 +261,8 @@ namespace Amc
                         for (int i = 0; i < rows.Count; i++)
                         {
                             Reactor r = rows[i];
-                            if (!r.On || ModuleOf(r.Target) != bind.Module) continue;
+                            if (!r.On) continue;
+                            if (ModuleOf(r.Target) != bind.Module && ModuleOf(r.Targets) != bind.Module) continue;
                             origin = new Point(Clamp01(r.OriginX), Clamp01(r.OriginY));
                             break;
                         }
@@ -251,7 +278,7 @@ namespace Amc
                         for (int i = 0; i < rows.Count; i++)
                         {
                             Reactor r = rows[i];
-                            if (!r.On || r.Target != bind.Id) continue;
+                            if (!r.On || !ReactorCatalog.Drives(r, bind.Id)) continue;
                             double offset = r.Base + (r.Invert ? -1.0 : 1.0) * r.Amount * r.X;
                             double rad = r.Angle * Math.PI / 180.0;
                             x += offset * Math.Cos(rad);
@@ -275,7 +302,7 @@ namespace Amc
                     for (int i = 0; i < rows.Count; i++)
                     {
                         Reactor r = rows[i];
-                        if (!r.On || r.Target != bind.Id) continue;
+                        if (!r.On || !ReactorCatalog.Drives(r, bind.Id)) continue;
                         if (!any) { anchor = r.Base; any = true; }
                         double level = r.Invert ? -r.X : r.X;
                         if (r.Mode == "scale" && t.Scalable) mul *= (1.0 + r.Amount * level);

@@ -121,12 +121,35 @@ namespace Amc
                 propLabels[i] = Strings.T("reactor.prop." + props[i].Property);
                 if (props[i].Id == r.Target) pi = i;
             }
-            box.Children.Add(LineRow(Strings.T("reactor.prop"), Segmented(propLabels, pi, delegate(int i)
+            var propRow = LineRow(Strings.T("reactor.prop"), Segmented(propLabels, pi, delegate(int i)
             {
                 ApplyTargetDefaults(r, props[i]);
                 _cfg.SaveDebounced();
                 RebuildAll();
-            })));
+            }));
+            // Multi-target entry point. Sits on the same line so a row that drives three
+            // properties still reads as one line of prose in the panel.
+            Reactor rowRef = r;
+            var more = Pill(Strings.T("reactor.targets.btn"), delegate
+            {
+                ReactorTargetsWindow.Open(this, _cfg, rowRef, RebuildAll);
+            }, false);
+            more.VerticalAlignment = VerticalAlignment.Center;
+            more.Margin = new Thickness(12, 0, 0, 0);
+            int extra = ReactorCatalog.ExtraCount(r);
+            var moreText = new TextBlock
+            {
+                Text = extra > 0 ? Strings.F("reactor.targets.more", extra.ToString(CultureInfo.InvariantCulture)) : "",
+                Foreground = new SolidColorBrush(TextDim),
+                FontSize = 11,
+                Margin = new Thickness(8, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            var propHost = new StackPanel { Orientation = Orientation.Horizontal };
+            propHost.Children.Add(propRow);
+            propHost.Children.Add(more);
+            propHost.Children.Add(moreText);
+            box.Children.Add(propHost);
 
             if (t.Property == "offset")
             {
