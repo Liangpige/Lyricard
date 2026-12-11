@@ -78,7 +78,16 @@ namespace Amc
                 BorderBrush = null,
                 BorderThickness = new Thickness(1)
             };
-            _card.Child = new Grid { Children = { root, _outline } };
+            _flashBrush = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
+            _cardFlash = new Rectangle
+            {
+                Fill = _flashBrush,
+                Opacity = 0.0,
+                IsHitTestVisible = false,
+                RadiusX = Math.Max(0, Math.Min(40, _cfg.BgRadius)),
+                RadiusY = Math.Max(0, Math.Min(40, _cfg.BgRadius))
+            };
+            _card.Child = new Grid { Children = { root, _outline, _cardFlash } };
 
             // --- title + artist on one line: title bold, artist dimmer and smaller ---
             var titleHost = new Grid { ClipToBounds = true };
@@ -294,6 +303,14 @@ namespace Amc
             artGrid.Children.Add(_artSquare);
             _artSquareRing = new Rectangle { Stroke = White(0.13), StrokeThickness = 1, Visibility = Visibility.Collapsed, IsHitTestVisible = true, Fill = Brushes.Transparent };
             artGrid.Children.Add(_artSquareRing);
+            // Cover wash: the same footprint as the disc (or the sleeve), so the pulse fills the
+            // artwork instead of the whole module box.
+            _coverFlashEll = new Ellipse { Fill = _flashBrush, IsHitTestVisible = false };
+            _coverFlashRect = new Rectangle { Fill = _flashBrush, IsHitTestVisible = false, RadiusX = 3, RadiusY = 3, Visibility = Visibility.Collapsed };
+            _coverFlash = new Grid { Opacity = 0.0, IsHitTestVisible = false };
+            _coverFlash.Children.Add(_coverFlashEll);
+            _coverFlash.Children.Add(_coverFlashRect);
+            artGrid.Children.Add(_coverFlash);
             root.Children.Add(artGrid);
             ApplyArtShape();
 
@@ -306,7 +323,8 @@ namespace Amc
                 _reactorTitleShift, _hostTitle,
                 _reactorArtistShift, _hostArtist,
                 _reactorControlsShift, _content,
-                _reactorBarsShift, _reactorBarsScale, _reactorBarsRotate, _barsHost);
+                _reactorBarsShift, _reactorBarsScale, _reactorBarsRotate, _barsHost,
+                _cardFlash, _coverFlash);
 
             // --- interactions ---
             _card.MouseLeftButtonDown += OnCardMouseDown;

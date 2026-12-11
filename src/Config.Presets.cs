@@ -142,6 +142,7 @@ namespace Amc
             l.Add("BarsMaxHeight=" + BarsMaxHeight.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("BarsMinHeight=" + BarsMinHeight.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("BarsColor=" + BarsColor);
+            l.Add("FlashColor=" + FlashColor);
             l.Add("ArtistMaxChars=" + ArtistMaxChars);
             return l;
         }

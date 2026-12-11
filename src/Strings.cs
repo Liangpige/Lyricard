@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // Strings.cs
 //
 /// Every user-visible string, in Chinese and English, behind one lookup. Language is
@@ -198,6 +198,8 @@ namespace Amc
             Both("reactor.prop.scale", "缩放", "Scale");
             Both("reactor.prop.opacity", "不透明度", "Opacity");
             Both("reactor.prop.rotation", "旋转", "Rotation");
+            Both("reactor.prop.flash", "颜色脉冲", "Colour flash");
+            Both("reactor.flashcolor", "脉冲颜色", "Flash colour");
             Both("reactor.mode", "模式", "Mode");
             Both("reactor.mode.add", "叠加", "Add");
             Both("reactor.mode.scale", "缩放", "Scale");

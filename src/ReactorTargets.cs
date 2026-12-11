@@ -76,6 +76,10 @@ namespace Amc
             new ReactorTarget("bars/scale",       "bars",     "scale",    1.0,   0.5,   1.5, 0.005, 0.30, 2.0,  0.50, 0.005, 0.06, false, true, true, ""),
             new ReactorTarget("bars/rotation",    "bars",     "rotation", 0.0, -15.0,  15.0, 0.5, -30.0,  30.0, 10.0, 0.5,   2.5, false, false, false, "\u00b0"),
             new ReactorTarget("bars/opacity",     "bars",     "opacity",  1.0,   0.05,  1.0, 0.01, 0.0,   1.0,  0.60, 0.02,  0.30, true,  true, true, ""),
+            // A wash of colour over the module. Base stays 0 (invisible when the band rests) and
+            // the amount is the peak opacity, so a loud hit briefly tints the card or the cover.
+            new ReactorTarget("card/flash",       "card",     "flash",    0.0,   0.0,   0.0, 0.01, 0.0,   1.0,  1.00, 0.01,  0.35, false, false, true, ""),
+            new ReactorTarget("cover/flash",      "cover",    "flash",    0.0,   0.0,   0.0, 0.01, 0.0,   1.0,  1.00, 0.01,  0.45, false, false, true, ""),
         };
 
         public static ReactorTarget Get(string id)
@@ -159,7 +163,8 @@ namespace Amc
                               TranslateTransform titleShift, FrameworkElement titleHost,
                               TranslateTransform artistShift, FrameworkElement artistHost,
                               TranslateTransform controlsShift, FrameworkElement controlsHost,
-                              TranslateTransform barsShift, ScaleTransform barsScale, RotateTransform barsRotate, FrameworkElement barsHost)
+                              TranslateTransform barsShift, ScaleTransform barsScale, RotateTransform barsRotate, FrameworkElement barsHost,
+                              FrameworkElement cardFlash, FrameworkElement coverFlash)
         {
             if (cardShift != null) BindXY("card/offset", cardShift);
             if (cardRotate != null) BindTo("card/rotation", delegate(double v) { cardRotate.Angle = v; }, cardHost);
@@ -182,6 +187,8 @@ namespace Amc
             if (barsScale != null) BindTo("bars/scale", delegate(double v) { barsScale.ScaleX = barsScale.ScaleY = v; }, barsHost);
             if (barsRotate != null) BindTo("bars/rotation", delegate(double v) { barsRotate.Angle = v; }, barsHost);
             if (barsHost != null) BindTo("bars/opacity", delegate(double v) { barsHost.Opacity = v; }, barsHost);
+            if (cardFlash != null) BindTo("card/flash", delegate(double v) { cardFlash.Opacity = v; }, cardFlash);
+            if (coverFlash != null) BindTo("cover/flash", delegate(double v) { coverFlash.Opacity = v; }, coverFlash);
         }
 
         void BindTo(string id, Action<double> set, FrameworkElement host)
