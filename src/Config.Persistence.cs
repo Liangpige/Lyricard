@@ -327,7 +327,6 @@ namespace Amc
             sb.AppendLine("BarsLength=" + BarsLength.ToString("0.#", CultureInfo.InvariantCulture));
             sb.AppendLine("BarsMaxHeight=" + BarsMaxHeight.ToString("0.#", CultureInfo.InvariantCulture));
             sb.AppendLine("BarsColor=" + (BarsColor ?? ""));
-            sb.AppendLine("FlashColor=" + (FlashColor ?? ""));
             sb.AppendLine("BarScale=" + BarScale.ToString("0.###", CultureInfo.InvariantCulture));
             sb.AppendLine("BarColor=" + BarColor);
             sb.AppendLine("BarFillColor=" + BarFillColor);

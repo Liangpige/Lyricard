@@ -123,13 +123,6 @@ namespace Amc
         Ellipse _artTop;
         Rectangle _artSquare;
         Rectangle _artSquareRing;
-        // "Colour flash" reactors paint a wash over the whole card or over the cover. Both are
-        // hit-testable=false sheets whose Opacity is driven by the matrix.
-        Rectangle _cardFlash;
-        Grid _coverFlash;
-        Ellipse _coverFlashEll;
-        Rectangle _coverFlashRect;
-        SolidColorBrush _flashBrush;
         public Tray TrayRef;
         Grid _artHost;
         CoverSpectrum _coverSpectrum;

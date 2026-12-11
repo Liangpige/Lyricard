@@ -261,7 +261,6 @@ namespace Amc
                         case "BarsMaxHeight": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BarsMaxHeight = d; break;
                         case "BarsMinHeight": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) BarsMinHeight = d; break;
                         case "BarsColor": BarsColor = v; break;
-                        case "FlashColor": FlashColor = v; break;
                         case "AdaptTitle": if (bool.TryParse(v, out b)) AdaptTitle = b; break;
                         case "AdaptArtist": if (bool.TryParse(v, out b)) AdaptArtist = b; break;
                         case "AdaptLyric": if (bool.TryParse(v, out b)) AdaptLyric = b; break;

@@ -290,7 +290,6 @@ namespace Amc
         public string BarsStyle = "line";      // line | dot (round ticks) | mirror (gap in the middle)
         public bool BarsPeak;                  // true: a thinning cap floats on top of each bar
         public string BarsColor = "";          // "" = white; no longer follows the bar colours
-        public string FlashColor = "#FFFFFFFF";   // wash used by the "colour flash" reactor property
         public double BarScale = 1.0;
         public string BarColor = "";
         public string BarFillColor = "";

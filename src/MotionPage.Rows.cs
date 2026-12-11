@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // MotionPage.Rows.cs  ·  trigger and feel bodies of one reactor row.
 // ---------------------------------------------------------------------------
 using System;
@@ -165,19 +165,6 @@ namespace Amc
             if (t.Property == "scale" || t.Property == "rotation")
             {
                 box.Children.Add(AnchorRow(r));
-            }
-
-            // Colour of the wash. Only the flash rows care; the picker writes the single
-            // FlashColor key that CardWindow reads when it paints the overlay.
-            if (t.Property == "flash")
-            {
-                box.Children.Add(ColorRow(Strings.T("reactor.flashcolor"), _cfg.FlashColor,
-                    delegate(string hex)
-                    {
-                        _cfg.FlashColor = hex ?? "";
-                        _card.ApplyLook();
-                        _cfg.SaveDebounced();
-                    }));
             }
 
             if (t.Scalable)

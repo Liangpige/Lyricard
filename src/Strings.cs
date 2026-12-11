@@ -198,8 +198,6 @@ namespace Amc
             Both("reactor.prop.scale", "缩放", "Scale");
             Both("reactor.prop.opacity", "不透明度", "Opacity");
             Both("reactor.prop.rotation", "旋转", "Rotation");
-            Both("reactor.prop.flash", "颜色脉冲", "Colour flash");
-            Both("reactor.flashcolor", "脉冲颜色", "Flash colour");
             Both("reactor.targets.title", "多目标（一行驱动多个属性）", "Several targets");
             Both("reactor.targets.hint",
                  "勾上的属性都会跟着这一行的音量和手感走。幅度是共用的：6 在位移上是 6 px、在旋转上是 6°，混合「px」和「°」记得调小。",

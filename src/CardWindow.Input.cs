@@ -505,8 +505,6 @@ namespace Amc
                 if (_artSquare.Fill == null && _artEllipse != null && _artEllipse.Fill != null) _artSquare.Fill = _artEllipse.Fill;
             }
             if (_artSquareRing != null) _artSquareRing.Visibility = square ? Visibility.Visible : Visibility.Collapsed;
-            if (_coverFlashEll != null) _coverFlashEll.Visibility = square ? Visibility.Collapsed : Visibility.Visible;
-            if (_coverFlashRect != null) _coverFlashRect.Visibility = square ? Visibility.Visible : Visibility.Collapsed;
             if (square)
             {
                 _spinAngle = 0.0;
