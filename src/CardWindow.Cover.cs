@@ -117,6 +117,40 @@ namespace Amc
             th.Start();
         }
 
+        /// <summary>
+        /// Average colour of the current cover, used by the "take the cover's colour" theme action.
+        /// Sampled on a coarse grid: 24x24 samples are plenty for an average and keep this cheap.
+        /// </summary>
+        public bool CoverSeed(out Color seed)
+        {
+            seed = Colors.White;
+            BitmapSource src = _artRaw;
+            if (src == null) return false;
+            try
+            {
+                BitmapSource f = src.Format == PixelFormats.Bgra32
+                    ? src
+                    : new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
+                int w = f.PixelWidth, h = f.PixelHeight;
+                if (w <= 0 || h <= 0) return false;
+                int stride = w * 4;
+                var px = new byte[stride * h];
+                f.CopyPixels(px, stride, 0);
+                long r = 0, g = 0, b = 0; int n = 0;
+                int stepX = Math.Max(1, w / 24), stepY = Math.Max(1, h / 24);
+                for (int y = 0; y < h; y += stepY)
+                    for (int x = 0; x < w; x += stepX)
+                    {
+                        int i = y * stride + x * 4;
+                        b += px[i]; g += px[i + 1]; r += px[i + 2]; n++;
+                    }
+                if (n == 0) return false;
+                seed = Color.FromRgb((byte)(r / n), (byte)(g / n), (byte)(b / n));
+                return true;
+            }
+            catch { return false; }
+        }
+
         bool ApplyArt(byte[] bytes)
         {
             try

@@ -599,6 +599,14 @@ namespace Amc
             Both("opt.bgFrost", "柔雾", "Frost");
             Both("lbl.bgFrostBlur", "柔雾模糊", "Frost blur");
             Both("lbl.bgFrostMix", "颜色混合", "Colour mix");
+            Both("sec.theme", "主题配色", "Colour theme");
+            Both("hint.theme", "一键把文字、按钮、进度条、频谱都换成同一套色；取封面会按当前封面主色生成，之后仍可逐项手调。", "Re-colours the text, buttons, bar and spectrum in one go; the cover option samples the current artwork. Everything stays hand-editable afterwards.");
+            Both("theme.gold", "暗金", "Gold");
+            Both("theme.mint", "薄荷", "Mint");
+            Both("theme.rose", "樱粉", "Rose");
+            Both("theme.steel", "冷灰", "Steel");
+            Both("theme.sky", "天青", "Sky");
+            Both("theme.fromCover", "取封面色", "From cover");
             Both("lbl.bgRadius", "圆角大小", "Corner radius");
             Both("lbl.bgFollow", "跟随程度", "Cover blend");
             Both("lbl.bgColor", "底色", "Base colour");

@@ -26,6 +26,27 @@ namespace Amc
         /// <summary>卡片: the whole-widget look -- scale and opacity -- plus the panel card.
         /// 透明背景 is that card's master switch: while it is on there is no panel to paint, so
         /// every other panel row collapses and leaves just the switch visible.</summary>
+        /// <summary>
+        /// Applies a theme from a seed colour (or from the cover average) and then repaints. Nothing
+        /// is stored as a "theme": the derived colours land in the normal keys, so the user can keep
+        /// tweaking them and presets capture the result like any other look.
+        /// </summary>
+        void ApplyTheme(string hex, bool fromCover)
+        {
+            Color seed;
+            if (fromCover)
+            {
+                if (!_card.CoverSeed(out seed)) { LyricsService.Log("theme: no cover to sample"); return; }
+            }
+            else seed = ThemeKit.Parse(hex, Colors.White);
+
+            ThemeKit.Apply(_cfg, seed, Backdrop.Bright);
+            _card.ApplyLook();
+            _cfg.SaveDebounced();
+            LyricsService.Log("theme applied seed=" + ThemeKit.Hex(seed) + " light=" + Backdrop.Bright);
+            RebuildAll();
+        }
+
         void CardStop(StackPanel box)
         {
             box.Children.Add(Section(Strings.T("rail.card")));
@@ -39,6 +60,19 @@ namespace Amc
             { _cfg.TextShadow = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); })));
 
             // ---- 面板: master switch first, the rest of the card paints the panel ----
+            // ---- 主题配色: one seed colour drives text, controls, bars and the radial spectrum ----
+            box.Children.Add(Section(Strings.T("sec.theme")));
+            box.Children.Add(Hint(Strings.T("hint.theme")));
+            var themeRow = new StackPanel { Orientation = Orientation.Horizontal };
+            themeRow.Tag = "";   // full width: the pills do not pair into a two-column row
+            for (int i = 0; i < ThemeKit.Presets.Length; i++)
+            {
+                string hex = ThemeKit.Presets[i].Hex;
+                themeRow.Children.Add(Pill(Strings.T(ThemeKit.Presets[i].Key), delegate { ApplyTheme(hex, false); }, false));
+            }
+            themeRow.Children.Add(Pill(Strings.T("theme.fromCover"), delegate { ApplyTheme("", true); }, true));
+            box.Children.Add(themeRow);
+
             box.Children.Add(Section(Strings.T("sec.bg")));
             FrameworkElement panelToggle = null;
             var panelRows = new List<FrameworkElement>();
