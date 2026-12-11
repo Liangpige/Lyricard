@@ -80,6 +80,10 @@ namespace Amc
             l.Add("ArtistScale=" + ArtistScale.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("LyricScale=" + LyricScale.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("LyricScroll=" + (LyricScroll ? "True" : "False"));
+            l.Add("AnimSongChange=" + (AnimSongChange ? "True" : "False"));
+            l.Add("AnimTitleSlide=" + (AnimTitleSlide ? "True" : "False"));
+            l.Add("AnimCoverFade=" + (AnimCoverFade ? "True" : "False"));
+            l.Add("AnimLyricFade=" + (AnimLyricFade ? "True" : "False"));
             l.Add("LyricMulti=" + (LyricMulti ? "True" : "False"));
             l.Add("LyricRows=" + LyricRows.ToString(CultureInfo.InvariantCulture));
             l.Add("LyricActiveRow=" + LyricActiveRow.ToString(CultureInfo.InvariantCulture));

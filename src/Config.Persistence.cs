@@ -294,6 +294,10 @@ namespace Amc
             sb.AppendLine("ArtistScale=" + ArtistScale.ToString("0.###", CultureInfo.InvariantCulture));
             sb.AppendLine("LyricScale=" + LyricScale.ToString("0.###", CultureInfo.InvariantCulture));
             sb.AppendLine("LyricScroll=" + (LyricScroll ? "True" : "False"));
+            sb.AppendLine("AnimSongChange=" + (AnimSongChange ? "True" : "False"));
+            sb.AppendLine("AnimTitleSlide=" + (AnimTitleSlide ? "True" : "False"));
+            sb.AppendLine("AnimCoverFade=" + (AnimCoverFade ? "True" : "False"));
+            sb.AppendLine("AnimLyricFade=" + (AnimLyricFade ? "True" : "False"));
             sb.AppendLine("LyricMulti=" + (LyricMulti ? "True" : "False"));
             sb.AppendLine("LyricRows=" + LyricRows.ToString(CultureInfo.InvariantCulture));
             sb.AppendLine("LyricActiveRow=" + LyricActiveRow.ToString(CultureInfo.InvariantCulture));

@@ -58,6 +58,10 @@ namespace Amc
             ArtistScale = 1.0;
             LyricScale = 1.05;
             LyricScroll = true;
+            AnimSongChange = true;
+            AnimTitleSlide = true;
+            AnimCoverFade = true;
+            AnimLyricFade = true;
             LyricMulti = false;
             LyricRows = LyricWindow.DefaultRows;
             LyricActiveRow = LyricWindow.DefaultActiveRow;

@@ -263,6 +263,12 @@ namespace Amc
         public double ArtistScale = 1.0;
         public double LyricScale = 1.05;
         public bool LyricScroll = true;
+        /// <summary>Per-module entry when the track changes (title slide, cover grow, lyric fade).</summary>
+        public bool AnimSongChange = true;
+        public bool AnimTitleSlide = true;
+        public bool AnimCoverFade = true;
+        public bool AnimLyricFade = true;
+
         public bool LyricMulti = false;
         public int LyricRows = LyricWindow.DefaultRows;
         public int LyricActiveRow = LyricWindow.DefaultActiveRow;

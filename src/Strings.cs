@@ -580,6 +580,13 @@ namespace Amc
             Both("lbl.artSat", "饱和度", "Saturation");
             Both("lbl.artHiCut", "高光压制", "Highlight cut");
             Both("lbl.textShadow", "文字阴影（浅色壁纸用）", "Text shadow (for light wallpapers)");
+            Both("sec.songAnim", "换歌动效", "Track change");
+            Both("hint.songAnim", "换歌时让几个模块各自入场，而不是整卡重来。总开关关掉就全部不动。",
+                 "Animate the modules as a new track starts. The master switch turns all of them off.");
+            Both("lbl.songAnim", "换歌时播放动效", "Play on track change");
+            Both("lbl.animTitle", "标题上滑淡入", "Title slides in");
+            Both("lbl.animCover", "封面缩放淡入", "Cover grows in");
+            Both("lbl.animLyric", "歌词淡入", "Lyrics fade in");
 
             Both("lbl.scale", "整体缩放", "Scale");
             Both("lbl.opacity", "整体不透明度", "Opacity");

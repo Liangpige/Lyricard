@@ -59,6 +59,18 @@ namespace Amc
             box.Children.Add(Row(Strings.T("lbl.textShadow"), Toggle(_cfg.TextShadow, delegate(bool v)
             { _cfg.TextShadow = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); })));
 
+            // ---- 换歌动效: one master + three per-module switches ----
+            box.Children.Add(Section(Strings.T("sec.songAnim")));
+            box.Children.Add(Hint(Strings.T("hint.songAnim")));
+            box.Children.Add(Row(Strings.T("lbl.songAnim"), Toggle(_cfg.AnimSongChange, delegate(bool v)
+            { _cfg.AnimSongChange = v; _cfg.SaveDebounced(); })));
+            box.Children.Add(Row(Strings.T("lbl.animTitle"), Toggle(_cfg.AnimTitleSlide, delegate(bool v)
+            { _cfg.AnimTitleSlide = v; _cfg.SaveDebounced(); })));
+            box.Children.Add(Row(Strings.T("lbl.animCover"), Toggle(_cfg.AnimCoverFade, delegate(bool v)
+            { _cfg.AnimCoverFade = v; _cfg.SaveDebounced(); })));
+            box.Children.Add(Row(Strings.T("lbl.animLyric"), Toggle(_cfg.AnimLyricFade, delegate(bool v)
+            { _cfg.AnimLyricFade = v; _cfg.SaveDebounced(); })));
+
             // ---- 面板: master switch first, the rest of the card paints the panel ----
             // ---- 主题配色: one seed colour drives text, controls, bars and the radial spectrum ----
             box.Children.Add(Section(Strings.T("sec.theme")));

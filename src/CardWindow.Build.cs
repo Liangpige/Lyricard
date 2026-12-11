@@ -106,8 +106,15 @@ namespace Amc
             // --- title + artist on one line: title bold, artist dimmer and smaller ---
             var titleHost = new Grid { ClipToBounds = true };
             _hostTitle = titleHost;
+            // Two channels on purpose: the reactor owns _reactorTitleShift and rewrites it
+            // every frame, the song-change entry owns _songTitleShift. Sharing one transform
+            // meant the slide was stomped mid-animation.
             _reactorTitleShift = new TranslateTransform(0, 0);
-            titleHost.RenderTransform = _reactorTitleShift;
+            _songTitleShift = new TranslateTransform(0, 0);
+            var titleGroup = new TransformGroup();
+            titleGroup.Children.Add(_songTitleShift);
+            titleGroup.Children.Add(_reactorTitleShift);
+            titleHost.RenderTransform = titleGroup;
             _title = new TextBlock
             {
                 FontSize = 15.5,

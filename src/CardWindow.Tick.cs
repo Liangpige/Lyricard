@@ -453,6 +453,7 @@ namespace Amc
                 _artPending = true;
                 _artPendingAt = DateTime.Now;
                 LyricsService.Log("art pending " + trackKey);
+                PlaySongChangeAnim();
             }
             else if (_lastPos - _pos > 3.0
                 && !(np.Dur.TotalSeconds > 1 && _lastPos > np.Dur.TotalSeconds - 1.5))

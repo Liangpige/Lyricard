@@ -54,6 +54,7 @@ namespace Amc
         ScaleTransform _reactorBarScale;
         RotateTransform _reactorBarRotate;
         TranslateTransform _reactorTitleShift;
+        TranslateTransform _songTitleShift;
         TranslateTransform _reactorArtistShift;
         TranslateTransform _reactorControlsShift;
         TranslateTransform _reactorBarsShift;
