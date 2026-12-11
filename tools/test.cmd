@@ -1,10 +1,11 @@
-@echo off
+﻿@echo off
 rem ---------------------------------------------------------------------------
 rem test.cmd - one entry point for every test suite the app ships with.
 rem
 rem   1. cfg round-trip   (src\CardConfig.cs compiled with its harness)
 rem   2. layout self-test (src\CardConfig.cs + src\LayoutEngine.cs + harness)
 rem   3. smoke tests      (tools\smoke.cs, reflection over bin\Lyricard.exe)
+rem   4. motion guard     (tools\motion-check.sh, same revision vs itself)
 rem
 rem Needs bin\Lyricard.exe: run "bash build.sh" first (CI builds before this).
 rem Exit code 0 = every suite passed, 1 = something failed or is missing.
@@ -39,6 +40,16 @@ if errorlevel 1 (
 ) else (
   "%TEMP%\lyricard-smoke.exe" "%ROOT%\bin\Lyricard.exe"
   if errorlevel 1 set FAIL=1
+)
+
+echo.
+echo == motion guard self-check
+rem Same revision on both sides: proves the guard compiles and runs under this
+rem bash/git (the per-commit comparison itself happens in the pre-commit hook).
+bash "%~dp0motion-check.sh" HEAD HEAD
+if errorlevel 1 (
+  echo motion-check.sh failed its self-check
+  set FAIL=1
 )
 
 echo.
