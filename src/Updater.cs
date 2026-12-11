@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // Updater.cs
 //
 /// Self-update: one anonymous call to the GitHub releases API, a sha256-checked
@@ -148,13 +148,16 @@ namespace Amc
                         continue;
                     }
                     if (!name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
+                    // Do NOT break here: GitHub lists assets in upload order, and sig.txt is
+                    // uploaded after the zip, so an early break would miss the signature and
+                    // reject an otherwise signed release (2026-12-11, v0.5.11).
+                    if (info.Url.Length > 0) continue;   // keep the first zip, ignore any extra
                     info.AssetName = name;
                     info.Url = a.Str("browser_download_url") ?? "";
                     info.Size = (long)a.Num("size", 0);
                     string digest = a.Str("digest") ?? "";
                     if (digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
                         info.Sha256 = digest.Substring(7).ToLowerInvariant();
-                    break;
                 }
             }
             if (string.IsNullOrEmpty(info.Url)) throw new Exception("release has no zip asset");
