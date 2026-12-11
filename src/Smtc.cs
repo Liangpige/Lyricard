@@ -359,6 +359,12 @@ namespace Amc
         static bool _woLogged;
         static bool _woDurEstimated;
         static string _kugouDurSeen = "";
+        // Track whose clock the KuGou ini already drives. Sticky on purpose: one failed read
+        // (the file is rewritten non-atomically, and a value older than 40 s is rejected) must
+        // not hand this track to the generic seek detector, which would read the stale ini
+        // number as a backward seek and jump the lyrics back to "waiting".
+        static string _kugouIniKey = null;
+        static string _kugouStaleLogged = null;
         static string _kugouNoIniSeen = "";
         string _kugouNoIniLogged = _kugouNoIniSeen;
 
@@ -1038,7 +1044,18 @@ namespace Amc
                 // keeps a scale even when the position is left alone.
                 bool iniOk = KugouIni && KugouState.TryRead(out kpos, out kage, out kname) &&
                              KugouState.TitleMatches(kname, np.Title);
-                if (iniOk) kugouDriven = true;
+                if (iniOk) { kugouDriven = true; _kugouIniKey = np.Key; }
+                else if (_kugouIniKey != null && _kugouIniKey == np.Key)
+                {
+                    // This track already proved the ini drives it; keep that even while a single
+                    // read fails. The clock simply free-runs until the next write lands.
+                    kugouDriven = true;
+                    if (_kugouStaleLogged != np.Key)
+                    {
+                        _kugouStaleLogged = np.Key;
+                        LyricsService.Log("kugou ini unreadable; clock keeps free-running (no seek)");
+                    }
+                }
 
                 // KuGou never publishes a length, so the bar would have no scale at all.
                 // Runs on every tick: the probe below finishes asynchronously and the next
@@ -1349,8 +1366,8 @@ namespace Amc
                 // While KuGou's ini drives the clock the reported value is our own anchor, so
                 // the growing gap to "predicted" is not a seek - treating it as one dragged the
                 // bar back every few seconds.
-                bool seekBack = !kugouDriven && Players.IsLaggyTimeline(np.Aumid) && np.Playing
-                                && reported > 1.0 && delta < -6.0;
+                bool seekBack = Players.IsBackwardSeek(kugouDriven, Players.IsLaggyTimeline(np.Aumid),
+                                                       np.Playing, reported, _lastReported, delta);
                 // The DevTools reading is the player's own progress bar, not a guess: a jump is a
                 // real seek, so follow it immediately - playing or paused - and skip the "laggy
                 // timeline" heuristics that exist only because NetEase's SMTC numbers wander.

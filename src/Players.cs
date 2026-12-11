@@ -181,6 +181,27 @@ namespace Amc
             return IsAppleMusic(aumid) ? 1.6 : 0.0;
         }
 
+        /// <summary>
+        /// Decides whether a laggy player's reported number is a real backward seek.
+        ///
+        /// Two things kept going wrong here, so they are spelled out (2026-12-11):
+        /// * A KuGou track whose ini already drives the clock must never be judged by this
+        ///   rule: its number is deliberately tens of seconds behind the audio, so a growing
+        ///   gap looks exactly like a seek. A single failed read used to drop that flag and
+        ///   the bar jumped back a few seconds mid-song ("refresh" on 起风了).
+        /// * A seek always brings a *new* number. A value the player keeps repeating while our
+        ///   own clock walks on is drift; re-anchoring to it is what dragged the position back.
+        /// </summary>
+        public static bool IsBackwardSeek(bool kugouDriven, bool laggy, bool playing,
+                                          double reported, double lastReported, double delta)
+        {
+            if (kugouDriven) return false;
+            if (!laggy || !playing) return false;
+            if (reported <= 1.0) return false;
+            if (delta >= -6.0) return false;
+            return Math.Abs(reported - lastReported) >= 0.5;
+        }
+
         public static bool IsKugou(string aumid)
         {
             if (string.IsNullOrEmpty(aumid)) return false;

@@ -39,6 +39,8 @@ LastPlayingSongHash=40ce38d5db930f404eb26f58978bec3d
 
 锚点规则（`src/Smtc.cs` 酷狗块）：**每次新写入都直接采纳**，其余 tick 让自走时钟走。
 
+**一次读失败不许把时钟交出去（2026-12-11 修，提交待补）**：酷狗把 ini 重写是非原子的，且 `age > 40 s` 会被判成旧文件，于是某个 poll 的 `TryRead` 可能失败，`kugouDriven` 跟着变 false。那一瞬间 `smtc seek-follow` 的判据（`!kugouDriven && IsLaggyTimeline && Playing && delta < -6`）就成立了 —— ini 里的位置本来就比自走时钟落后十几秒，于是被当成「用户往回拖」，时钟跳回去，歌词退回 `♪ Waiting` 再重新开始，表现就是「刷新」一下。现在：`_kugouIniKey` 记住这首已由 ini 驱动的歌，读失败也保持 `kugouDriven=true`（只记一行 `kugou ini unreadable; clock keeps free-running (no seek)`），并且 `seekBack` 还要求 `reported` 相对上一 poll 变化≥0.5 s（真的拖动才给新数字，重复同一个数是漂移不是跳变）。
+
 ### 那个「三秒」的故事（别再加回去，也别再删掉）
 
 | 时间 | 结论 | 证据 |
