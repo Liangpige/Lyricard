@@ -30,7 +30,8 @@ namespace Amc
             var l = new System.Collections.Generic.List<string>();
             l.Add("Scale=" + Scale.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("Opacity=" + Opacity.ToString("0.###", CultureInfo.InvariantCulture));
-            l.Add("ClearBg=" + ClearBg);
+            // Not stored: the panel switch is a habit, not a colour. Old presets that still carry
+            // ClearBg are skipped in ApplyLookPreset.
             l.Add("BgMargin=" + BgMargin.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("BgBorder=" + BgBorder);
             l.Add("BgBorderWidth=" + BgBorderWidth.ToString("0.###", CultureInfo.InvariantCulture));
@@ -251,6 +252,9 @@ namespace Amc
                 if (string.Equals(k, "LyricOffset", StringComparison.OrdinalIgnoreCase)) continue;
                 // Same reason: the frame budget is a machine setting, not part of a look.
                 if (string.Equals(k, "FrameCap", StringComparison.OrdinalIgnoreCase)) continue;
+                // Whether the card is transparent is a structural habit; a look preset must not
+                // repaint a plate the user turned off (2026-12-12).
+                if (string.Equals(k, "ClearBg", StringComparison.OrdinalIgnoreCase)) continue;
                 ApplyKey(k, pair.Substring(eq + 1).Trim());
             }
             ClampAll();

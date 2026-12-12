@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // MainWindow.cs
 //
 /// The control panel (640x480, four pages: home / look / lyrics / about) plus the
@@ -56,9 +56,25 @@ namespace Amc
             m.Save(CardConfig.DefaultPath);
             _card.InvalidateModel();
             _card.ApplyLook();
+            // The board's draft was copied before this edit, so it still carries the old Align --
+            // the next 应用 (or any stop switch that snapshots it) wrote that stale copy back and
+            // the alignment appeared to change by itself. Refresh it from the live template first.
+            SyncBoardDraft();
             // Repaint the page: a hand-patched pill kept its old text colour, so let the builder draw
             // the row again. RebuildAll keeps the scroll offset, so the user stays where they were.
             RebuildAll();
+        }
+
+        /// <summary>
+        /// Drop the board's working copy and take a fresh one from the live template. Call this after
+        /// any edit that writes layout.ini directly (alignment, same-line, caps, sizes): the draft is
+        /// a snapshot taken when the board was built, so it cannot know about that edit, and letting
+        /// it survive means the next 应用 silently reverts the template to the old snapshot.
+        /// </summary>
+        void SyncBoardDraft()
+        {
+            _boardDraft = null;
+            if (_preview != null) _preview.BeginDraft(_card);
         }
 
         /// <summary>Character cap straight from the template (the steppers used to read a draft that

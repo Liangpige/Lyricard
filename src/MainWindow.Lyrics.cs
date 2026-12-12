@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // MainWindow.cs
 //
 /// The control panel (640x480, four pages: home / look / lyrics / about) plus the
@@ -63,8 +63,14 @@ namespace Amc
             _card.ApplyLook();
             _card.ApplyCurrentScale();
             _card.ApplyCurrentOpacity();
+            // A preset also carries the panel keys (ClearBg / BgSource / BgOpacity / BgBorder /
+            // BgRadius ...). ApplyLook does not paint the panel, so without this line a preset that
+            // turns the plate on left the card transparent until some *other* control happened to
+            // call ApplyBackdrop -- which is what made the background "appear by itself" after a
+            // later, unrelated tweak (2026-12-12).
+            _card.ApplyBackdropNow();
             if (template != null) _preview.RefreshFromCard();
-            LyricsService.Log("preset apply name=" + p.Name + " template=" + (template != null));
+            LyricsService.Log("preset apply name=" + p.Name + " template=" + (template != null) + " clearBg=" + _cfg.ClearBg);
             SetPage("look");
         }
 

@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // CardWindow.cs
 //
 /// The desktop card itself: one always-on-top, click-through-where-empty window that
@@ -196,11 +196,21 @@ namespace Amc
                 _artTop.Fill = null;
                 _artEllipse.Fill = done;
             }
-            if (_barRow.Visibility != Visibility.Visible)
+            // Only bring back modules that the template still has. This block exists to undo the
+            // "no session" hiding above; without the layout check it also undid a *deleted* module,
+            // so removing the progress bar on the board and pressing 应用 made it pop back on the
+            // next frame while the board insisted it was gone (2026-12-12).
+            ModuleRect probe;
+            bool hasBar = _layout != null && _layout.TryFind(ModuleKind.Progress, out probe);
+            bool hasControls = _layout != null && _layout.TryFind(ModuleKind.Controls, out probe);
+            if (hasBar && _barRow.Visibility != Visibility.Visible)
             {
                 _barRow.Visibility = Visibility.Visible;
-                _controls.Visibility = Visibility.Visible;
                 FadeIn(_barRow, 200);
+            }
+            if (hasControls && _controls.Visibility != Visibility.Visible)
+            {
+                _controls.Visibility = Visibility.Visible;
                 FadeInTo(_controls, IsMouseOver ? 1.0 : ControlsIdle, 200);
             }
 

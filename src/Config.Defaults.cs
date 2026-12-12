@@ -15,7 +15,9 @@ namespace Amc
         {
             Scale = 0.73;
             Opacity = 0.94;
-            ClearBg = true;
+            // ClearBg is deliberately NOT reset here: whether the card draws a plate is a habit the
+            // user sets once, not part of a colour scheme. Resetting it (or letting a preset carry
+            // it) made the background "come back by itself" after 恢复默认 / 套用预设 (2026-12-12).
             BgMargin = 0;
             BgBorder = true;
             BgBorderWidth = 1;

@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // LookPages.cs
 //
 // The appearance tab is eleven stops, one page each:
@@ -53,6 +53,8 @@ namespace Amc
                 LyricsService.Log("toggle inline=" + (on ? "1" : "0") + " saved=" + (saved ? "1" : "0"));
                 _card.ReloadModel();
                 _card.RefreshArtistLine();
+                // Same reason as the alignment row: the draft predates this template edit.
+                SyncBoardDraft();
                 RebuildAll();
             })));
             FrameworkElement[] titleAdapt = AdaptPairRows(Strings.T("lbl.adaptLight"), _cfg.TitleLight, delegate(string v) { _cfg.TitleLight = v; },
