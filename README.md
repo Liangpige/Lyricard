@@ -5,7 +5,7 @@
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](#快速使用)
-[![Version](https://img.shields.io/badge/version-v0.5.13-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
+[![Version](https://img.shields.io/badge/version-v0.5.14-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-success.svg)](#自己编译)
 
 ![](docs/card.png)
@@ -99,6 +99,8 @@ v0.3 起，卡片的版式不再是写死的，而是**一份可编辑的模板*
 | Esc | 关闭当前面板 |
 
 **交互穿透**（卡片菜单或主页三档）：`全部穿透` 时卡片完全不接鼠标，点击落到下层窗口，适合配壁纸或全屏游戏；`只留按钮` 时整张卡片照样透传，只有下面那排「上一首 / 播放暂停 / 下一首」还能点 —— 别人看是全透明的歌词，你随时能暂停。两种穿透下滚轮都用不了（滚轮是卡片的，不是系统的）；要关掉从托盘菜单或主页面来。
+
+**显示缩放改了会自动重启**：卡片是隐藏着的分层窗口，收不到 Windows 的 DPI 通知，以前只能靠手动重启、而且双击快捷方式只会唤出老进程。现在它会自己比对真实缩放和界面缩放，一旦对不上就带原参数重启一次（日志 `dpi drift` → `dpi restart`）；双击快捷方式也会先判一次，必要时换成新进程再显示。
 
 **暂停时隐藏卡片**（设置 → 常规，新安装默认开）：播放器一暂停，卡片 70 ms 内收缩淡出，继续播放立刻回来；老配置里这条键原本是关的，不会自己打开。
 
@@ -275,4 +277,4 @@ MIT，见 [LICENSE](LICENSE)。歌词来自 QQ 音乐 / 网易云音乐 / lrclib
 歌词里额外有两道闸：同一份歌词若把三行以上塞进三秒会被降权换源；繁体版只有在没有同等质量
 的简体版时才显示。
 
-预设完整性：套用外观预设时先回到默认外观再覆盖预设里的键。新版本新增的字体、文字渐变、进度条样式、频谱渐变等键，旧预设里没有就回到默认值，不会把当前设置残留在预设结果里。
+预设完整性：预设覆盖**全部**外观设置（颜色、字体、渐变、面板与描边、频谱样式、换歌动效、透明背景、跟随封面取色都算），套用时先把所有外观开关置为「关」，再覆盖预设里写下的键。所以旧预设里没有的新功能一律是关的，不会继承上一次套用的残留。想要透明卡片，就在套用后打开「透明背景」再「保存当前」覆盖那个预设。
