@@ -10,6 +10,29 @@ namespace Amc
 {
     public partial class Config
     {
+        /// <summary>
+        /// Baseline for applying a look preset: the tuned geometry, but every appearance *switch*
+        /// forced off and every style key left at its neutral value. A preset then only turns on
+        /// what it explicitly stores -- keys added after a preset was saved must read as "off"
+        /// instead of inheriting whatever the previous preset happened to leave behind
+        /// (2026-12-12, at the owner's request).
+        /// </summary>
+        public void ResetLookOff()
+        {
+            ResetLookDefaults();
+            // Data-driven on purpose: LookPairs() is the definition of "appearance", so a key added
+            // there is automatically part of the off-baseline. Non-boolean keys keep the tuned value.
+            foreach (string pair in LookPairs())
+            {
+                int eq = pair.IndexOf('=');
+                if (eq <= 0) continue;
+                string v = pair.Substring(eq + 1).Trim();
+                if (!string.Equals(v, "True", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(v, "False", StringComparison.OrdinalIgnoreCase)) continue;
+                ApplyKey(pair.Substring(0, eq), "False");
+            }
+        }
+
         // restore every appearance / behaviour value to the tuned defaults (position is kept)
         public void ResetLookDefaults()
         {

@@ -30,8 +30,10 @@ namespace Amc
             var l = new System.Collections.Generic.List<string>();
             l.Add("Scale=" + Scale.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("Opacity=" + Opacity.ToString("0.###", CultureInfo.InvariantCulture));
-            // Not stored: the panel switch is a habit, not a colour. Old presets that still carry
-            // ClearBg are skipped in ApplyLookPreset.
+            // The panel switch and the follow-the-cover theme are appearance too: keep every look
+            // key in the payload so a preset always describes the whole card (2026-12-12).
+            l.Add("ClearBg=" + ClearBg);
+            l.Add("ThemeFromCover=" + ThemeFromCover);
             l.Add("BgMargin=" + BgMargin.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("BgBorder=" + BgBorder);
             l.Add("BgBorderWidth=" + BgBorderWidth.ToString("0.###", CultureInfo.InvariantCulture));
@@ -236,7 +238,7 @@ namespace Amc
             // whatever font/gradient/bar-style happened to be selected, so presets were not
             // reproducible across versions. Position and the motion matrix are not touched by
             // ResetLookDefaults.
-            ResetLookDefaults();
+            ResetLookOff();
             foreach (string pair in pres.Data.Split(';'))
             {
                 int eq = pair.IndexOf('=');
@@ -252,9 +254,6 @@ namespace Amc
                 if (string.Equals(k, "LyricOffset", StringComparison.OrdinalIgnoreCase)) continue;
                 // Same reason: the frame budget is a machine setting, not part of a look.
                 if (string.Equals(k, "FrameCap", StringComparison.OrdinalIgnoreCase)) continue;
-                // Whether the card is transparent is a structural habit; a look preset must not
-                // repaint a plate the user turned off (2026-12-12).
-                if (string.Equals(k, "ClearBg", StringComparison.OrdinalIgnoreCase)) continue;
                 ApplyKey(k, pair.Substring(eq + 1).Trim());
             }
             ClampAll();
