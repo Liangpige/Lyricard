@@ -26,6 +26,11 @@ namespace Amc
         {
             if (RunCommand(args)) return;
 
+            // A DPI-driven restart (DpiWatch.SelfRestart) starts the child before the parent has
+            // released Local\Lyricard-m7Q2. Without this grace period the child would mistake
+            // itself for a second instance, signal the dying parent and exit — leaving nothing.
+            if (HasArg(args, "--resume-after-dpi")) Thread.Sleep(1800);
+
             bool createdNew;
             using (var mutex = new Mutex(true, SingleInstanceMutex, out createdNew))
             {
@@ -143,7 +148,18 @@ namespace Amc
                             catch { break; }
                             try
                             {
-                                app.Dispatcher.BeginInvoke((Action)delegate { MainWindow.Open(cfg, win); });
+                                app.Dispatcher.BeginInvoke((Action)delegate
+                                {
+                                    // If the display scale changed while we were hidden, this ping is
+                                    // the user asking "show me" — a stale 100% page is not an answer:
+                                    // hand over to a fresh process instead.
+                                    if (DpiWatch.Drifted(win, new System.Windows.Interop.WindowInteropHelper(win).Handle))
+                                    {
+                                        DpiWatch.RestartNow("second_launch");
+                                        return;
+                                    }
+                                    MainWindow.Open(cfg, win);
+                                });
                             }
                             catch { }
                         }

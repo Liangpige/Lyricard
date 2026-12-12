@@ -127,6 +127,8 @@ namespace Amc
             if (_cfg.ClickThroughMode != "off") { ex |= Native.WS_EX_TRANSPARENT; _ctTransparent = true; }
             Native.SetWindowLong(hwnd, Native.GWL_EXSTYLE, ex);
             _hwnd = hwnd;
+            _dpiHook = DpiWatch.Attach(this);
+            DpiWatch.Check(this, hwnd, "source_init");
             Native.BringToTop(_hwnd);
             // "transport" mode needs the initial hot test; "full"/"off" are already settled above.
             ApplyClickThrough();
@@ -224,7 +226,13 @@ namespace Amc
         void AttachDisplayHook()
         {
             if (_displayHook != null) return;
-            _displayHook = delegate { ScheduleClamp(); };
+            _displayHook = delegate
+            {
+                ScheduleClamp();
+                // A scale change does not always reach a hidden layered window: verify and, if WPF
+                // is still rendering with the old DPI, let the watchdog restart us (see DpiWatch).
+                DpiWatch.Check(this, new WindowInteropHelper(this).Handle, "display_changed");
+            };
             try { Microsoft.Win32.SystemEvents.DisplaySettingsChanged += _displayHook; } catch { }
         }
 

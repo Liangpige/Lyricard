@@ -54,6 +54,7 @@ namespace Amc
         readonly Dictionary<string, Rectangle> _tabLine = new Dictionary<string, Rectangle>();
         readonly List<FrameworkElement> _tabBoxes = new List<FrameworkElement>();
         readonly List<FrameworkElement> _noDragZones = new List<FrameworkElement>();
+        System.Windows.Interop.HwndSourceHook _dpiHook;
         string _page = "home";
 
         public MainWindow(Config cfg, CardWindow card)
@@ -78,6 +79,12 @@ namespace Amc
             Background = Brushes.Transparent;
             ShowInTaskbar = true;
             UseLayoutRounding = true;
+            // The page lives in the same process as the card: if the display scale changed while
+            // we were hidden, both windows are stale and only a fresh process fixes it (DpiWatch).
+            SourceInitialized += delegate
+            {
+                _dpiHook = DpiWatch.Attach(this);
+            };
             try { Icon = AppIcon(); } catch (Exception ex) { LyricsService.Log("thin scrollbar skipped: " + ex.Message); }
 
             // Deliberately NOT topmost: the desktop card is the always-on-top thing, this window

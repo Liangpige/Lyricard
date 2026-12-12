@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // CardWindow.cs
 //
 /// The desktop card itself: one always-on-top, click-through-where-empty window that
@@ -208,6 +208,7 @@ namespace Amc
         // ---------------- window plumbing ----------------
 
         EventHandler _displayHook;
+        System.Windows.Interop.HwndSourceHook _dpiHook;
 
     }
 }
