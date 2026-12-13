@@ -5,7 +5,7 @@
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](#快速使用)
-[![Version](https://img.shields.io/badge/version-v0.5.15-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
+[![Version](https://img.shields.io/badge/version-v0.5.16-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-success.svg)](#自己编译)
 
 ![](docs/card.png)
@@ -140,9 +140,11 @@ Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询
 - 本地文件按 BOM → UTF-8（严格）→ GBK 依次尝试解码，中文 `.lrc` 不会乱码；只覆盖半首、尾巴很长的歌词也照用（片段过滤只针对网络结果）。
 - 本地 `.lrc` 必须带时间轴（每行以 `[mm:ss.xx]` 开头）；纯文本歌词不接受。
 - 带译文的 `.lrc`（原文、译文、罗马音逐行并列，或译文晚 1~3 秒）**只显示原文**：文件里有重复或极近的时间戳（≤1 秒）时，同一时间戳只保留第一条 —— 原文一块、译文一块的文件按结构调整；时间戳错开的译文文件保留「按文字体系判主语言」的旧算法，但只在没有重复时间戳时启用，分段换语言的歌（韩语主歌 + 英语副歌）一行都不删。`[>zh]译文` 这类 A2 扩展行整行丢弃；每首解析完会记一行 `lrc parse kept=… same_stamp=… untimed=… tags=…` 方便对账。
-- 网络结果打分：标题（原名 / 去括号 / 去装饰四种形态取最高）×2 + 艺人 ×1 + 时长 ×1；时长差 >3.5 倍直接判 0，不到 60 秒的试听版直接丢，版本标签不同（live / DJ / 伴奏…）打 0.92；拿不到时长时封顶 0.78。单时间戳的整篇丢掉。
+- 网络结果打分是**五维**的：标题（原名 / 去括号 / 去装饰四种形态取最高）×2 + 艺人 ×1 + 时长 ×1 + **专辑 ×0.4**（两边都报专辑时才算，否则这一维整体消失、分数与旧版一致）；专辑、标题、时长三项对得上时还有一扇「专辑加成」门（标题 ≥0.95 且专辑 ≥0.90），专治同名翻唱。时长差 >3.5 倍直接判 0，不到 60 秒的试听版直接丢，版本标签不同（live / DJ / 伴奏…）打 0.92；拿不到时长时封顶 0.78。最终分数还会映射成七档（完美 / 极高 / 很高 / 高 / 中 / 低 / 很低），日志记 `mt=` 方便对账。单时间戳的整篇丢掉。
 - 网络抖动（连接被重置、超时）会立刻重试一次；这一次仍然失败的话**不会**写成「没有歌词」的负缓存，10 秒、12 秒后各再试一次 —— 否则一次断网就会让这首歌沉默六小时。升级到本版时会把旧版误写的这类标记清空一次。
 - 「选择歌词…」列出候选并显示匹配度（≥0.88 绿、≥0.70 琥珀），挑一个就固定下来。
+- **署名行不算歌词**：以 `作词 / 作曲 / 编曲 / 制作 / 混音 / 母带 / 和声 / 各类乐器 / 特别支持 / 鸣谢 / Lyrics by` 开头且不超过 30 字的行、`银：` 这种 ≤8 字的人名标注行、以及整行被括号包住且含「未经许可 / 著作权 / ALL RIGHTS」这类法定措辞的行，解析阶段就丢掉（日志 `lyrics dropped N credit line(s)`）。实测《起风了》61 行压到 58 行、首行从「小提琴：须磨和声」变成「这一路上走走停停」。
+- 搜索是**三级阶梯**：`歌名 + 艺人 + 专辑` → `歌名 + 艺人` → 只搜歌名；三级结果按「歌名 + 艺人 + 时长」去重后一起打分，末级兜底也不会把翻唱当成原唱（艺人分太低照样过不了门槛）。
 - 缓存按需清理（间隔天数可设，默认只记日期不自动删），可导出到 `data\lrc-export\`。
 - **播放帧率**（歌词页最下方）：卡片自己的刷新上限，30 / 60 两档，默认 60。60 让长句平移更顺滑，但分层窗口每帧要推一张整图，CPU 与 GPU 占用更高；30 更省电，长句滚动会有轻微台阶。改完立即生效、不用重启；显示器刷新率低于所选项时，实际帧率跟着显示器走。同一上限也管多行歌词、卡拉 OK 高亮、进度条与频谱条（它们共用卡片那一拍）。
 - 另有一路 **AMLL 公开词库**（`amll-dev/amll-ttml-db`，CC0、只取数据不并代码）：按各平台自己的歌曲 ID 去 `ncm-lyrics/`、`qq-lyrics/` 取 TTML，和平台 LRC **一起打分**（行数 + 覆盖时长，分低的让位），没命中就照旧走平台接口。缓存在 `data\ttml\`，未命中记 7 天负缓存，不会每次都白等超时。设置页「歌词增强」可以关掉。
@@ -178,8 +180,8 @@ Release 页给三个文件，按需要挑一个：
 
 | 文件 | 适合 |
 | --- | --- |
-| `Lyricard-v0.5.12.zip` | 完整包（`INSTALL.md` / `LICENSE` / `README.md` / `Make shortcut.cmd` 都在里面） |
-| `Lyricard-v0.5.12.exe` | 只要程序本体；放进任意有写权限的目录就能跑，`data\` 会建在它旁边 |
+| `Lyricard-v0.5.16.zip` | 完整包（`INSTALL.md` / `LICENSE` / `README.md` / `Make shortcut.cmd` 都在里面） |
+| `Lyricard-v0.5.16.exe` | 只要程序本体；放进任意有写权限的目录就能跑，`data\` 会建在它旁边 |
 | `sha256sums.txt` | 上面两个文件的 SHA-256，想核对就核对 |
 
 1. 解压到**自己有写权限**的目录（例如 `%USERPROFILE%\Apps\Lyricard`），别放 `C:\Program Files`。
@@ -195,7 +197,7 @@ Release 页给三个文件，按需要挑一个：
 
 ```bash
 LYRICARD_INSTALL="/path/to/your/install" bash build.sh   # 编译 + 部署（不设变量只编译）
-bash build.sh dist       # 另外生成 dist/Lyricard-v0.5.12.zip（并复制到桌面、清掉桌面上其它版本的 zip）
+bash build.sh dist       # 另外生成 dist/Lyricard-v0.5.16.zip（并复制到桌面、清掉桌面上其它版本的 zip）
 bash build.sh desktop    # 同 dist
 bash tools/smoke.sh      # 编译完跑一遍冒烟测试（解析/多行窗口/更新器换文件/卸载保留歌词与版式/配置回退）
 cmd /c tools\test.cmd     # 全套测试：cfg 往返 + 布局自检 + 冒烟（CI 对 PR 跑的就是这一条）
