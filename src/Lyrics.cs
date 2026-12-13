@@ -81,7 +81,7 @@ namespace Amc
 
 
 
-        public LyricDoc Get(string title, string artist, double duration, bool force)
+        public LyricDoc Get(string title, string artist, double duration, bool force, string album = null)
         {
             string skipSrc = SkipSource;
             SkipSource = null;
@@ -146,7 +146,7 @@ namespace Amc
                 if (LyricCache.MissFresh(key)) return null;
             }
 
-            var found = Pick(title, artist, duration, skipSrc);
+            var found = Pick(title, artist, duration, skipSrc, album);
 
             // Judge the lyric by how far it reaches. A real song keeps going for minutes; a
             // preview / TV-size edit / ringtone stops early. Two scales, because we don't always
@@ -259,7 +259,7 @@ namespace Amc
 
 
 
-        static LyricDoc Pick(string title, string artist, double duration, string skipSrc)
+        static LyricDoc Pick(string title, string artist, double duration, string skipSrc, string album = null)
         {
             var local = (skipSrc == "local") ? null : TryLocal(title, artist, duration);
             if (local != null && local.Lines.Count >= 3)
@@ -279,12 +279,12 @@ namespace Amc
             List<SrcResult> results;
             int started;
             SrcResult best = LyricResolver.Race(prefs, skipSrc,
-                delegate(string src) { return TrySource(src, title, artist, duration); },
+                delegate(string src) { return TrySource(src, title, artist, duration, album); },
                 Log, out started, out results);
             if (started == 0)
             {
                 // the user asked for "another source" on every source: start over from scratch
-                return Pick(title, artist, duration, null);
+                return Pick(title, artist, duration, null, album);
             }
 
             if (best != null)

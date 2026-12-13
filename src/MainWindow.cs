@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // MainWindow.cs
 //
 /// The control panel (640x480, four pages: home / look / lyrics / about) plus the
@@ -84,6 +84,7 @@ namespace Amc
             SourceInitialized += delegate
             {
                 _dpiHook = DpiWatch.Attach(this);
+                HookWindow();
             };
             try { Icon = AppIcon(); } catch (Exception ex) { LyricsService.Log("thin scrollbar skipped: " + ex.Message); }
 
@@ -91,7 +92,7 @@ namespace Amc
             // behaves like any other app window.
             Topmost = false;
 
-            Content = BuildUi();
+            InstallShell();
             SetPage("home");
 
 

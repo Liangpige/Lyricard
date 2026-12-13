@@ -34,7 +34,7 @@ namespace Amc
 
         // Search + fetch inside one source. Stops at the first candidate that survives the
         // "same song" gate AND yields >= 3 lyric lines.
-        static SrcResult TrySource(string src, string title, string artist, double duration)
+        static SrcResult TrySource(string src, string title, string artist, double duration, string album = "")
         {
             var res = new SrcResult();
             res.Src = src;
@@ -50,7 +50,7 @@ namespace Amc
                 return res;
             }
 
-            List<Cand> cands = Search(src, title, artist, duration);
+            List<Cand> cands = Search(src, title, artist, duration, album);
             Cand fallback = null;
             int tried = 0;
             foreach (var c in cands)
@@ -61,13 +61,19 @@ namespace Amc
                 // strong title paper over a wrong artist as long as *either* artist or length
                 // looked plausible, which is how a same-name song ended up on screen.
                 // Tight on purpose: 0.80 of the available signal, and the title itself must be close.
-                bool accept = c.Score >= 0.80 && c.TitleSim >= 0.72;
+                // Album bonus: an exact title on the exact album is the same recording even when
+                // the artist field is a mess ("Various Artists", "群星", a compilation rebrand).
+                // Only that one extra door opens - everything else still needs the 0.80 gate.
+                bool albumBonus = TextUtil.AlbumBonus(c.TitleSim, c.AlbumSim, c.DurSim);
+
+                bool accept = (c.Score >= 0.80 && c.TitleSim >= 0.72) || albumBonus;
                 if (accept && c.Dur > 0) RememberDuration(title, artist, c.Dur);
                 if (!accept)
                 {
                     Log("  skip " + c.Src + " " + c.Name + " - " + c.Artist
                         + " ts=" + F2(c.TitleSim) + " as=" + F2(c.ArtistSim)
                         + " dd=" + (c.DurSim < 0 ? "na" : F2(c.DurSim))
+                        + " al=" + (c.AlbumSim < 0 ? "na" : F2(c.AlbumSim))
                         + (c.VersionDiff ? " ver" : "") + " norm=" + F2(c.Score));
                     // Covers and obscure uploads often have no candidate with a matching
                     // artist at all. Remember the best exact-title one so that a total miss
@@ -76,6 +82,8 @@ namespace Amc
                         fallback = c;
                     continue;
                 }
+                Log("  pick " + c.Src + " " + c.Name + " - " + c.Artist
+                    + " mt=" + c.Match + (albumBonus ? " (album bonus)" : "") + " score=" + F2(c.Score));
                 var doc = FetchLyric(c);
                 if (doc == null) { Log("  nolyr " + c.Src + " " + c.Name); continue; }
                 doc = Sanitize(doc, title, artist, duration);
@@ -113,7 +121,7 @@ namespace Amc
             return res;
         }
 
-        static List<Cand> SearchRaw(string src, string q, string title, string artist, double duration)
+        static List<Cand> SearchRaw(string src, string q, string title, string artist, double duration, string album = "")
         {
             var outp = new List<Cand>();
             if (src == "kugou")
@@ -164,9 +172,13 @@ namespace Amc
                     c.Id = ((long)s.Num("id", 0)).ToString(CultureInfo.InvariantCulture);
                     c.Name = nm;
                     c.Artist = ar;
+                    // NetEase returns the album as a nested object; it is the only extra
+                    // signal we get for free, so the fifth dimension works for this source.
+                    var alb = s["album"];
+                    if (alb != null) c.Album = alb.Str("name");
                     c.InstrName = LooksInstrumental(nm);
                     c.Dur = durMs / 1000.0;
-                    Score(title, artist, duration, c);
+                    Score(title, artist, duration, c, album);
                     if (c.Score >= 0.5) outp.Add(c);
                 }
                 return outp;
@@ -207,9 +219,10 @@ namespace Amc
                     c.Id = ((long)s.Num("trackId", 0)).ToString(CultureInfo.InvariantCulture);
                     c.Name = nm;
                     c.Artist = ar;
+                    c.Album = s.Str("collectionName");   // iTunes Search always ships it
                     c.InstrName = LooksInstrumental(nm);
                     c.Dur = durMs / 1000.0;
-                    Score(title, artist, duration, c);
+                    Score(title, artist, duration, c, album);
                     if (c.TitleSim >= 0.95) hits.Add(c);
                 }
                 for (int i = 0; i < hits.Count; i++)
@@ -252,13 +265,13 @@ namespace Amc
                 c.Artist = ar;
                 c.InstrName = LooksInstrumental(nm);
                 c.Dur = s.Num("interval", 0);
-                Score(title, artist, duration, c);
+                Score(title, artist, duration, c, album);
                 if (c.Score >= 0.5 && !string.IsNullOrEmpty(c.Id)) outp.Add(c);
             }
             return outp;
         }
 
-        static void AddKugou(List<Cand> outp, string body, string title, string artist, double duration)
+        static void AddKugou(List<Cand> outp, string body, string title, string artist, double duration, string album = "")
         {
             if (string.IsNullOrEmpty(body)) return;
             int b = body.IndexOf('{');
@@ -280,7 +293,7 @@ namespace Amc
                 c.Artist = s.Str("singername");
                 c.InstrName = LooksInstrumental(nm);
                 c.Dur = s.Num("duration", 0);
-                Score(title, artist, duration, c);
+                Score(title, artist, duration, c, album);
                 if (c.Score >= 0.5 && !string.IsNullOrEmpty(c.Id)) outp.Add(c);
             }
             Log("  kugou parse -> " + outp.Count.ToString(CultureInfo.InvariantCulture) +
@@ -292,17 +305,28 @@ namespace Amc
             list.Sort(delegate (Cand x, Cand y) { return y.Score.CompareTo(x.Score); });
         }
 
-        static List<Cand> Search(string src, string title, string artist, double duration)
+        static List<Cand> Search(string src, string title, string artist, double duration, string album = "")
         {
-            string t = TextUtil.SearchTitle(title);
             var list = new List<Cand>();
             try
             {
-                list = SearchRaw(src, (t + " " + artist).Trim(), title, artist, duration);
-                SortCands(list);
-                if (list.Count == 0 || list[0].Score < 0.85)
+                // 阶梯降级：标题+艺人 -> 折叠版 -> 纯标题 -> 折叠纯标题。
+                // 第一档命中够好（>= 0.85）就停；后面的档只在「搜不到 / 分数不够」时才发，
+                // 免得每个源都多花两三次请求把 6 秒预算吃光。
+                string[] queries = TextUtil.SearchQueries(title, artist);
+                var sw = new System.Diagnostics.Stopwatch();
+                for (int i = 0; i < queries.Length; i++)
                 {
-                    var more = SearchRaw(src, t, title, artist, duration);
+                    if (i > 0)
+                    {
+                        if (list.Count > 0 && list[0].Score >= 0.85) break;
+                        // 已经花掉两秒多就别再试陌生关键词了：整源超时是 6 秒。
+                        if (list.Count > 0 && sw.ElapsedMilliseconds > 2200) break;
+                        if (sw.ElapsedMilliseconds > 4000) break;
+                    }
+                    sw.Start();
+                    var more = SearchRaw(src, queries[i], title, artist, duration, album);
+                    sw.Stop();
                     foreach (var c in more)
                     {
                         bool dup = false;
@@ -310,6 +334,8 @@ namespace Amc
                         if (!dup) list.Add(c);
                     }
                     SortCands(list);
+                    if (i > 0) Log("  " + src + " query#" + (i + 1) + " top "
+                        + (list.Count > 0 ? list[0].Score.ToString("0.00", CultureInfo.InvariantCulture) : "-"));
                 }
                 if (list.Count > 0) Log("  " + src + " top " + list[0].Score.ToString("0.00", CultureInfo.InvariantCulture) + " " + list[0].Name + " - " + list[0].Artist + " [" + list.Count + "]");
                 else Log("  " + src + " no candidate");
@@ -475,7 +501,7 @@ namespace Amc
         /// parts both sides actually provide. Duration is a gate, not a tie-breaker: more than
         /// 3.5 s apart is a different recording, unless the title and artist are both exact.
         /// </summary>
-        static double Score(string title, string artist, double duration, Cand c)
+        static double Score(string title, string artist, double duration, Cand c, string album = "")
         {
             // Compare every reasonable form of the two titles and keep the best one.
             double ts = TextUtil.Similar(TextUtil.StripBrackets(title), c.Name);
@@ -509,6 +535,17 @@ namespace Amc
 
             double asim = TextUtil.ArtistSimilar(artist, c.Artist);
 
+            // Fifth dimension: the album. Same title + same artist but a different release is
+            // how a "(Live)" or a deluxe re-recording sneaks past a title-only verdict; the
+            // album is the cheapest way to tell them apart. Kept OPTIONAL and renormalised -
+            // when either side has no album (most players), the score is exactly what it was.
+            double alsim = -1;
+            if (!string.IsNullOrEmpty(album) && !string.IsNullOrEmpty(c.Album))
+            {
+                alsim = TextUtil.Similar(album, c.Album);
+                if (alsim < 0.30) alsim = 0;   // "Greatest Hits" vs "Live at X": no signal at all
+            }
+
             bool bothKnown = duration > 20 && c.Dur > 20;
             double dsim = -1;
             double gap = 0;
@@ -524,6 +561,7 @@ namespace Amc
 
             c.TitleSim = ts;
             c.ArtistSim = asim;
+            c.AlbumSim = alsim;
             c.DurSim = dsim;
             c.VersionDiff = verDiff;
 
@@ -545,8 +583,11 @@ namespace Amc
                 return 0;
             }
 
-            double wsum = 2.0 + (bothKnown ? 1.0 : 0.0);
-            double raw = ts + asim + (bothKnown ? dsim : 0.0);
+            // Weights follow Lyricify's CompareTrack (name 1, artist 1, album 0.4,
+            // albumArtist 0.2, duration 1) but normalised over the dimensions that are
+            // actually present, so a player that reports no album never lowers a score.
+            double wsum = 2.0 + (bothKnown ? 1.0 : 0.0) + (alsim > 0 ? 0.4 : 0.0);
+            double raw = ts + asim + (bothKnown ? dsim : 0.0) + (alsim > 0 ? alsim * 0.4 : 0.0);
             c.Score = raw / wsum;
 
             // A cover or a live cut is often a minute away from the studio take. Refuse it
@@ -560,6 +601,7 @@ namespace Amc
                 if (bothKnown && gap > 1.5) c.Score = 0;
                 else if (!bothKnown && c.Score > 0.78) c.Score = 0.78;
             }
+            c.Match = TextUtil.MatchTypeOf(c.Score);
             return c.Score;
         }
 

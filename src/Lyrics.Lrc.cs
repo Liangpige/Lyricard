@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // Lyrics.cs
 //
 /// Lyric fetching, parsing and matching: local .lrc first, then QQ / NetEase / lrclib
@@ -356,6 +356,7 @@ namespace Amc
             if (doc == null) return null;
             var keep = new List<LyricLine>();
             bool instr = doc.Instrumental;
+            int credits = 0;
             string ct = TextUtil.Clean(title);
             string ca = TextUtil.Clean(artist);
             foreach (var l in doc.Lines)
@@ -373,8 +374,14 @@ namespace Amc
                     if ((ct.Length > 0 && ct2.IndexOf(ct, StringComparison.Ordinal) >= 0) ||
                         (ca.Length > 0 && ct2.IndexOf(ca, StringComparison.Ordinal) >= 0)) continue;
                 }
+                // Credit lines ("作词: 某某", "混音: 某某") are real timed lines in many Chinese
+                // LRC files, so they used to be shown as lyrics for a second or two. They are
+                // never sung, so drop them outright. The helper keeps this conservative on
+                // purpose: only short lines that start with a known role word match.
+                if (TextUtil.LooksLikeInfoLine(t)) { credits++; continue; }
                 keep.Add(l);
             }
+            if (credits > 0) Log("  lyrics dropped " + credits + " credit line(s)");
             // Some providers answer with a one-or-two-line notice in wording nobody
             // enumerated ("这首歌还没有歌词哦"). If the whole document is tiny and looks
             // like a notice, normalise it to the instrumental state so that every source

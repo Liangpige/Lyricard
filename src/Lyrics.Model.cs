@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // Lyrics.cs
 //
 /// Lyric fetching, parsing and matching: local .lrc first, then QQ / NetEase / lrclib
@@ -50,10 +50,14 @@ namespace Amc
         public string Id = "";
         public string Name = "";
         public string Artist = "";
+        public string Album = "";        // the catalogue's album name (netease/lrclib/itunes)
+        public string AlbumArtist = "";  // usually empty: only QQ/Apple expose it
         public double Dur;
         public double Score;
         public double TitleSim;
         public double ArtistSim;
+        public double AlbumSim;          // -1 when either side has no album
+        public TextUtil.MatchType Match = TextUtil.MatchType.None;
         public double DurSim;    // -1 when either side has no running time
         public bool VersionDiff; // same base title but different version tag (live/remix/伴奏…)
         public bool InstrName;   // provider says "纯音乐 / 伴奏 / instrumental" in the title

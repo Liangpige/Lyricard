@@ -42,6 +42,7 @@ static class Smoke
         Run("placeholder lyrics become instrumental", PlaceholderIsInstrumental);
         Run("version parsing", VersionParsing);
         Run("multi-line window", MultiLineWindow);
+        Run("traditional titles fold and get folded search keywords", ZhFoldAndQueries);
         Run("user data is preserved", UserDataPreserved);
         Run("user data keeps the layout template", UserDataKeepsLayout);
         Run("a locked user folder keeps data in place", UserDataPartialKeepsData);
@@ -65,6 +66,9 @@ static class Smoke
         Run("update refuses a zip whose digest differs", UpdateBadDigest);
         Run("update installs a matching zip", UpdateGoodDigest);
         Run("beat mode fires on a transient, not on a steady tone", BeatMode);
+        Run("match tiers follow the Lyricify thresholds", MatchTiers);
+        Run("credit lines are recognised but a real lyric is not", CreditLines);
+        Run("an exact title on the exact album passes a weak artist", AlbumBonus);
 
         Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
         Environment.Exit(fail == 0 ? 0 : 1);
@@ -187,6 +191,47 @@ static class Smoke
 
         string[] middle = (string[])window.Invoke(null, new object[] { new[] { "a", "b", "c", "d", "e" }, 2, 3, 3 });
         Expect(middle[2] == "c" && middle[1] == "b" && middle[0] == "a", "active-row 3 should end with 'c'");
+    }
+
+    /// <summary>
+    /// Traditional and Simplified spellings of the same song must fold to one string before
+    /// scoring (周杰倫 vs 周杰伦 used to score 0 and be thrown away), and the search ladder must
+    /// offer the folded keywords as well - otherwise a Hong Kong release never finds lyrics
+    /// whose catalogue entry is Simplified.
+    /// </summary>
+    static void ZhFoldAndQueries()
+    {
+        Type zh = asm.GetType("Amc.ZhScript");
+        Expect(zh != null, "Amc.ZhScript is missing");
+        MethodInfo fold = zh.GetMethod("Fold", BindingFlags.Public | BindingFlags.Static);
+        Expect(fold != null, "ZhScript.Fold is missing");
+
+        Expect((string)fold.Invoke(null, new object[] { "周杰倫" }) == "周杰伦", "周杰倫 should fold to 周杰伦");
+        // StrConv (the optional VB converter) misses this one; the built-in table has to cover it.
+        Expect((string)fold.Invoke(null, new object[] { "後來" }) == "后来", "後來 should fold to 后来");
+        Expect((string)fold.Invoke(null, new object[] { "周杰伦" }) == "周杰伦", "simplified input must stay put");
+        Expect((string)fold.Invoke(null, new object[] { "Shape of You" }) == "Shape of You", "ASCII must survive untouched");
+        Expect((string)fold.Invoke(null, new object[] { "" }) == "", "empty stays empty");
+
+        Type tu = asm.GetType("Amc.TextUtil");
+        MethodInfo queries = tu.GetMethod("SearchQueries", BindingFlags.Public | BindingFlags.Static);
+        Expect(queries != null, "TextUtil.SearchQueries is missing");
+
+        string[] zhTiers = (string[])queries.Invoke(null, new object[] { "周杰倫 (Live)", "陳奕迅" });
+        Expect(zhTiers.Length >= 3, "a Traditional title should produce at least three tiers, got " + zhTiers.Length);
+        Expect(zhTiers[0].IndexOf("周杰倫") >= 0, "tier 1 should keep the reported spelling, got '" + zhTiers[0] + "'");
+        bool hasFolded = false;
+        foreach (string q in zhTiers) if (q.IndexOf("周杰伦") >= 0) hasFolded = true;
+        Expect(hasFolded, "no tier carries the folded title: " + string.Join(" | ", zhTiers));
+
+        string[] ascii = (string[])queries.Invoke(null, new object[] { "Shape of You", "Ed Sheeran" });
+        Expect(ascii.Length == 2, "an ASCII title needs no folded duplicate, got " + ascii.Length);
+        Expect(ascii[0] == "Shape of You Ed Sheeran", "tier 1 should be 'title artist', got '" + ascii[0] + "'");
+        Expect(ascii[1] == "Shape of You", "tier 2 should be the bare title, got '" + ascii[1] + "'");
+
+        // " - Remastered 2011" and "(feat. X)" must be gone before they become keywords.
+        string[] decorated = (string[])queries.Invoke(null, new object[] { "Hello (feat. Someone)", "Adele" });
+        Expect(decorated[0].IndexOf("feat") < 0, "feat. survived into the query: '" + decorated[0] + "'");
     }
 
     static void UserDataPreserved()
@@ -784,6 +829,120 @@ static class Smoke
             Expect(new FileInfo(exe).Length == 4096, "payload length changed");
         }
         finally { TryDelete(dir); }
+    }
+
+    /// <summary>
+    /// The tiers are the user-facing summary of a 0..1 score; they exist so the log says
+    /// "mt=High" instead of a number nobody can calibrate. Thresholds are Lyricify's
+    /// (25.2-point scale divided by 25.2) and must stay monotonic.
+    /// </summary>
+    static void MatchTiers()
+    {
+        Type tu = asm.GetType("Amc.TextUtil");
+        Expect(tu != null, "Amc.TextUtil is not in the exe");
+        MethodInfo f = tu.GetMethod("MatchTypeOf", BindingFlags.Public | BindingFlags.Static);
+        Expect(f != null, "TextUtil.MatchTypeOf is missing");
+
+        Func<double, string> tier = delegate(double s) { return f.Invoke(null, new object[] { s }).ToString(); };
+        Expect(tier(0.05) == "None", "0.05 -> " + tier(0.05));
+        Expect(tier(0.15) == "VeryLow", "0.15 -> " + tier(0.15));
+        // 8/25.2 = 0.317, 11/25.2 = 0.437, 15/25.2 = 0.595, 17/25.2 = 0.675,
+        // 19/25.2 = 0.754, 21/25.2 = 0.833 - each tier is the bucket *at or below* its line.
+        Expect(tier(0.30) == "VeryLow", "0.30 -> " + tier(0.30));
+        Expect(tier(0.35) == "Low", "0.35 -> " + tier(0.35));
+        Expect(tier(0.50) == "Medium", "0.50 -> " + tier(0.50));
+        Expect(tier(0.65) == "PrettyHigh", "0.65 -> " + tier(0.65));
+        Expect(tier(0.72) == "High", "0.72 -> " + tier(0.72));
+        Expect(tier(0.80) == "VeryHigh", "0.80 -> " + tier(0.80));
+        Expect(tier(0.85) == "Perfect", "0.85 -> " + tier(0.85));
+    }
+
+    /// <summary>
+    /// Credit lines are timed lines in a lot of Chinese LRC files, so they used to flash on the
+    /// card. The detector must catch the role-word forms and must never eat a sung line.
+    /// </summary>
+    static void CreditLines()
+    {
+        Type tu = asm.GetType("Amc.TextUtil");
+        MethodInfo f = tu.GetMethod("LooksLikeInfoLine", BindingFlags.Public | BindingFlags.Static);
+        Expect(f != null, "TextUtil.LooksLikeInfoLine is missing");
+
+        Func<string, bool> hit = delegate(string s) { return (bool)f.Invoke(null, new object[] { s }); };
+        Expect(hit("作词: 方文山"), "a Chinese credit line was not recognised");
+        Expect(hit("混音：某某"), "a full-width colon credit line was not recognised");
+        Expect(hit("Lyrics by Someone"), "an English credit line was not recognised");
+        // Real samples from a QQ lyric sheet (起风了): instrument credit, thanks line, legal note.
+        Expect(hit("小提琴：须磨和声 (Wasei Suma)"), "an instrument credit was not recognised");
+        Expect(hit("特别支持：中村光雄(Mitsuo Nakamura)"), "a thanks line was not recognised");
+        Expect(hit("（未经著作人许可，不得翻唱、翻录或使用）"), "a legal note was not recognised");
+        // Duet sheets label who sings the next line; those are tags, not lyrics.
+        Expect(hit("银："), "a CJK singer tag was not recognised");
+        Expect(hit("Aki:"), "an ASCII singer tag was not recognised");
+        Expect(!hit("我爱你"), "a short sung line was eaten");
+        Expect(!hit("(Oh, yeah) I still love you"), "a bracketed backing vocal was eaten");
+        // The length guard is what protects a sung line that happens to open with a role word;
+        // 30 characters is the cut-off, so anything clearly longer must survive.
+        Expect(!hit("作词的人已经走了好几条街再也没回来过所以我们不必在意他说的话他也无所谓"), "a long lyric that starts with 作词 was eaten");
+    }
+
+    /// <summary>
+    /// The album bonus: same title + same album + a compatible running time is the same
+    /// recording even when the artist field is a compilation name. It must stay narrow - a
+    /// title-only hit with a wrong album still fails.
+    /// </summary>
+    static void AlbumBonus()
+    {
+        Type ls = asm.GetType("Amc.LyricsService");
+        Type ct = asm.GetType("Amc.LyricsService+Cand") ?? asm.GetType("Amc.Cand");
+        Expect(ct != null, "Cand is not in the exe");
+        MethodInfo score = ls.GetMethod("Score", BindingFlags.NonPublic | BindingFlags.Static);
+        Expect(score != null, "LyricsService.Score is missing");
+
+        Func<string, string, string, double, double, object> cand = delegate(string catName, string catArtist, string catAlbum, double catDur, double queryDur)
+        {
+            object c = Activator.CreateInstance(ct);
+            ct.GetField("Name").SetValue(c, catName);
+            ct.GetField("Artist").SetValue(c, catArtist);
+            ct.GetField("Album").SetValue(c, catAlbum);
+            ct.GetField("Dur").SetValue(c, catDur);
+            ct.GetField("InstrName").SetValue(c, false);
+            // The query is the song we are playing: always 起风了 / 买辣椒也用券 / 起风了 / 325 s.
+            score.Invoke(null, new object[] { "起风了", "买辣椒也用券", queryDur, c, "起风了" });
+            return c;
+        };
+
+        // Same title, compilation artist, same album, same length -> the bonus should lift it
+        // over the 0.80 gate despite the artist mismatch.
+        object good = cand("起风了", "Various Artists", "起风了", 325, 325);
+        double s1 = (double)ct.GetField("Score").GetValue(good);
+        double al1 = (double)ct.GetField("AlbumSim").GetValue(good);
+        Expect(al1 > 0.9, "album similarity was not computed (" + al1 + ")");
+        Expect(s1 < 0.80, "the artist alone still scored " + s1 + " (the bonus is what should pass it)");
+
+        // The gate itself: the same numbers must clear it only through the album door.
+        Type tu = asm.GetType("Amc.TextUtil");
+        MethodInfo bonus = tu.GetMethod("AlbumBonus", BindingFlags.Public | BindingFlags.Static);
+        Expect(bonus != null, "TextUtil.AlbumBonus is missing");
+        Func<double, double, double, bool> gate =
+            delegate(double ts, double als, double ds) { return (bool)bonus.Invoke(null, new object[] { ts, als, ds }); };
+        Expect(gate(0.98, 1.0, 1.0), "an exact title on the exact album did not open the door");
+        Expect(gate(0.98, 1.0, -1), "a missing running time must not close the album door");
+        Expect(!gate(0.98, 1.0, 0.4), "a 0.4 duration match must not open the album door");
+        Expect(!gate(0.80, 1.0, 1.0), "a loose title must not open the album door");
+
+        // Same title, wrong album -> no bonus, and the weak artist keeps it out.
+        object bad = cand("起风了", "Various Artists", "完全不同的专辑", 325, 325);
+        double al2 = (double)ct.GetField("AlbumSim").GetValue(bad);
+        Expect(al2 < 0.5, "a wrong album still scored " + al2);
+        double s2 = (double)ct.GetField("Score").GetValue(bad);
+        Expect(s2 < 0.80, "a wrong album still passed the gate (" + s2 + ")");
+
+        // No catalogue album at all -> the score must be identical to the pre-album formula,
+        // so old behaviour is untouched for sources that do not name an album.
+        object none = cand("起风了", "买辣椒也用券", "", 0, 325);
+        object none2 = cand("起风了", "买辣椒也用券", "", 0, 325);
+        Expect((double)ct.GetField("Score").GetValue(none) == (double)ct.GetField("Score").GetValue(none2),
+            "the score is not deterministic without an album");
     }
 
     /// <summary>

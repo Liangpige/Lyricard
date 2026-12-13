@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // CardWindow.cs
 //
 /// The desktop card itself: one always-on-top, click-through-where-empty window that
@@ -401,12 +401,13 @@ namespace Amc
                 }
                 double dur = np.Dur.TotalSeconds;
                 string t = np.Title, a = artistOut;
+                string album = np.Album ?? "";
                 _docArtistUsed = a;
                 _docDurUsed = dur;
                 var th = new System.Threading.Thread(delegate ()
                 {
                     LyricDoc doc = null;
-                    try { doc = _lyr.Get(t, a, dur, false); }
+                    try { doc = _lyr.Get(t, a, dur, false, album); }
                     catch { doc = null; }
                     // A lookup that died on the wire deserves another chance while the song is
                     // still playing (the sources were fine, the network was not). A lookup that
@@ -416,7 +417,7 @@ namespace Amc
                         System.Threading.Thread.Sleep(attempt == 0 ? 4000 : 12000);
                         if (_pendingKey != key) return;
                         LyricsService.Log("lyric retry " + (attempt + 1) + " t=" + t);
-                        try { doc = _lyr.Get(t, a, dur, true); }
+                        try { doc = _lyr.Get(t, a, dur, true, album); }
                         catch { doc = null; }
                     }
                     Dispatcher.BeginInvoke(new Action(delegate

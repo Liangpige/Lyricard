@@ -345,7 +345,7 @@ namespace Amc
             var th = new System.Threading.Thread(delegate ()
             {
                 LyricDoc doc = null;
-                try { doc = _lyr.Get(t, a, dur, true); }
+                try { doc = _lyr.Get(t, a, dur, true, np.Album ?? ""); }
                 catch { doc = null; }
                 Dispatcher.BeginInvoke(new Action(delegate
                 {

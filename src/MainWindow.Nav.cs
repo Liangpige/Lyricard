@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // MainWindow.cs
 //
 /// The control panel (640x480, four pages: home / look / lyrics / about) plus the
@@ -169,7 +169,7 @@ namespace Amc
             };
             _updWatch.Start();
 
-            controls.Children.Add(Chrome("min", delegate { WindowState = WindowState.Minimized; }));
+            controls.Children.Add(Chrome("min", delegate { MinimizeAnimated(); }));
             controls.Children.Add(Chrome("close", delegate { Hide(); }));
             Grid.SetColumn(controls, 3);
             navRow.Children.Add(controls);
@@ -409,7 +409,7 @@ namespace Amc
             _songNowLabel = null;
             if (_railHost != null) _railHost.Content = null;
             Title = Strings.T("app.title");
-            Content = BuildUi();
+            if (_shell == null) Content = BuildUi(); else SwapShellChild();
             SetPage(_page);
         }
 
