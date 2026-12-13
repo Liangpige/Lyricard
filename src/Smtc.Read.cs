@@ -102,6 +102,7 @@ namespace Amc
                 _anchorValid = false;
                 _frozenPolls = 0;
                 _lastReported = -999;
+                _seedReported = -1;
                 _trusted = true;
                 // A length belongs to one song. Keeping the previous one here showed the new
                 // track with the old track's scale until something measured it again.
@@ -321,6 +322,13 @@ namespace Amc
                 _anchorPlaying = np.Playing;
                 _anchorAt = nowLocal;
                 _anchorValid = true;
+                // Remember what we seeded from. Without this the first *different* report after a
+                // bad seed looked like "same number as before" (the value compared against was the
+                // previous track's), so repJump stayed 0 and the stale anchor survived
+                // (2026-12-12, QQ Music "后来" seeded at 194.18 while the audio was at 4.57).
+                _lastReported = reported;
+                _lastRepAt = nowLocal;
+                _seedReported = reported;
             }
             else if (np.Playing != _anchorPlaying)
             {
@@ -444,7 +452,10 @@ namespace Amc
                     _anchorAt = nowLocal;
                 }
                 else if (Players.ShouldResync(Players.IsLaggyTimeline(np.Aumid), repJump, ad,
-                                              Math.Abs(reported - _lastReported)))
+                                              Math.Abs(reported - _lastReported),
+                                              _seedReported >= 0.0
+                                              && Math.Abs(reported - _seedReported) >= 1.0
+                                              && (nowLocal - _lastRepAt).TotalSeconds >= 1.0))
                 {
                     // Not for NetEase / KuGou / MD3Music: their "position" wanders (0.35 for a
                     // while, then a jump to a number tens of seconds off), and re-anchoring to

@@ -139,9 +139,25 @@ namespace Amc
         /// </summary>
         public static bool ShouldResync(bool laggy, double repJump, double ad, double moved)
         {
+            return ShouldResync(laggy, repJump, ad, moved, false);
+        }
+
+        /// <summary>
+        /// Same decision, plus the "we are minutes away and the number stopped moving" case.
+        /// QQ Music publishes the *previous* track's position for one poll at a switch, so the
+        /// bad value is what we seed from; the corrected number then arrives once, is consumed
+        /// by whichever branch saw it, and never changes again -- no jump is left to react to,
+        /// and the bar stays minutes ahead for the rest of the song (2026-12-12, "后来": seeded
+        /// at 194.18 while the audio was at 4.57). <paramref name="farStuck"/> is only true when
+        /// the report has genuinely changed since the seed and has been stable for a second, so
+        /// a player that never updates a number (NetEase's 0.0) cannot trigger it.
+        /// </summary>
+        public static bool ShouldResync(bool laggy, double repJump, double ad, double moved, bool farStuck)
+        {
             if (laggy) return false;
             if (repJump > 2.5) return true;
-            return ad > 8.0 && moved >= 0.35;
+            if (ad > 8.0 && moved >= 0.35) return true;
+            return farStuck && ad > 8.0;
         }
 
         public static bool IsBackwardSeek(bool laggy, bool playing,

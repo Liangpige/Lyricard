@@ -57,6 +57,7 @@ static class Smoke
         Run("apple lag stays scoped to Apple Music", AppleLagScoped);
         Run("seek detection needs a new number", SeekNeedsNewNumber);
         Run("stuck position is never resynced", StuckPositionNotResynced);
+        Run("a bad seed is still resynced once the report settles", BadSeedStillResynced);
         Run("netease 4.x is the laggy family", NetEase4IsLaggy);
         Run("update check finds the zip wherever it sits", UpdateCheckOrder);
         Run("update refuses a release without a digest", UpdateNeedsDigest);
@@ -558,7 +559,8 @@ static class Smoke
     static void StuckPositionNotResynced()
     {
         Type p = asm.GetType("Amc.Players", true);
-        System.Reflection.MethodInfo f = p.GetMethod("ShouldResync", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+        System.Reflection.MethodInfo f = p.GetMethod("ShouldResync", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static, null,
+            new Type[] { typeof(bool), typeof(double), typeof(double), typeof(double) }, null);
         if (f == null) throw new Exception("ShouldResync is missing");
         Func<bool, double, double, double, bool> ask = delegate(bool laggy, double jump, double ad, double moved)
         { return (bool)f.Invoke(null, new object[] { laggy, jump, ad, moved }); };
@@ -573,6 +575,29 @@ static class Smoke
         if (!ask(false, 0.0, 9.5, 0.5)) throw new Exception("moved drift ignored");
         // Players we never believe keep their own clock.
         if (ask(true, 19.41, 19.41, 19.41)) throw new Exception("laggy player was resynced");
+    }
+
+    // 2026-12-12, QQ Music "后来": at the switch the player published the previous track's
+    // position (194.18) for one poll, that was what we seeded from, and the real position
+    // (4.57) then never changed again -- so repJump/moved were both 0 and the bar sat minutes
+    // ahead for the whole song. farStuck is the "8+ s away, report stopped moving" signal.
+    static void BadSeedStillResynced()
+    {
+        Type p = asm.GetType("Amc.Players", true);
+        System.Reflection.MethodInfo f = p.GetMethod("ShouldResync", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static, null,
+            new Type[] { typeof(bool), typeof(double), typeof(double), typeof(double), typeof(bool) }, null);
+        if (f == null) throw new Exception("ShouldResync(laggy, jump, ad, moved, farStuck) is missing");
+        Func<bool, double, double, double, bool, bool> ask = delegate(bool laggy, double jump, double ad, double moved, bool farStuck)
+        { return (bool)f.Invoke(null, new object[] { laggy, jump, ad, moved, farStuck }); };
+
+        // The exact shape of the QQ log: no jump, nothing moved, 193 s away, report stable.
+        if (!ask(false, 0.0, 193.65, 0.0, true)) throw new Exception("bad seed never resynced (bar starts mid-song)");
+        // A report that never changes at all (NetEase pinned at 0.0) must not qualify.
+        if (ask(false, 0.0, 193.65, 0.0, false)) throw new Exception("stuck number resynced without the seed guard");
+        // The laggy family keeps its own clock no matter what.
+        if (ask(true, 0.0, 193.65, 0.0, true)) throw new Exception("laggy player resynced by the seed guard");
+        // Close enough is not stuck.
+        if (ask(false, 0.0, 1.2, 0.0, true)) throw new Exception("small offset treated as a bad seed");
     }
 
     static void NetEase4IsLaggy()

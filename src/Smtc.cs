@@ -102,6 +102,12 @@ namespace Amc
         readonly IPlaybackClock _cdpClock = new CdpClock();
         IPlaybackClock _stopwatch;
         double _lastReported = -1;
+        // What the anchor was seeded from on this track. A player that publishes the PREVIOUS
+        // track's position for one poll seeds us minutes ahead; that number then never repeats,
+        // so once the real one arrives and settles there is no jump left to detect. Comparing
+        // against this lets "we are 8+ s away and the report has stopped moving" force a resync
+        // (2026-12-12, QQ Music "后来": seeded 194.18, audio at 4.57).
+        double _seedReported = -1;
         // When _lastReported last CHANGED. Apple publishes whole seconds; the moment a new
         // number appears is (approximately) the moment the audio crossed that second, so
         // "now - _lastRepAt" is the sub-second phase the reported value is missing. Seeding
