@@ -58,6 +58,7 @@ static class Smoke
         Run("seek detection needs a new number", SeekNeedsNewNumber);
         Run("stuck position is never resynced", StuckPositionNotResynced);
         Run("a bad seed is still resynced once the report settles", BadSeedStillResynced);
+        Run("a new track starts from zero and only believes matching numbers", ZeroStartWindow);
         Run("netease 4.x is the laggy family", NetEase4IsLaggy);
         Run("update check finds the zip wherever it sits", UpdateCheckOrder);
         Run("update refuses a release without a digest", UpdateNeedsDigest);
@@ -598,6 +599,24 @@ static class Smoke
         if (ask(true, 0.0, 193.65, 0.0, true)) throw new Exception("laggy player resynced by the seed guard");
         // Close enough is not stuck.
         if (ask(false, 0.0, 1.2, 0.0, true)) throw new Exception("small offset treated as a bad seed");
+    }
+
+    // A track change starts the clock at zero on purpose; the player's first reports are only
+    // believed once one of them agrees with our own clock (2026-12-12, QQ publishing the
+    // previous track's 194.18 for a song that was at 4.57).
+    static void ZeroStartWindow()
+    {
+        Type p = asm.GetType("Amc.Players", true);
+        System.Reflection.MethodInfo f = p.GetMethod("ZeroStartAccepts", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+        if (f == null) throw new Exception("ZeroStartAccepts is missing");
+        Func<double, bool> ask = delegate(double ad) { return (bool)f.Invoke(null, new object[] { ad }); };
+        // The number is this song's position now: take it.
+        if (!ask(0.0)) throw new Exception("exact report refused");
+        if (!ask(1.2)) throw new Exception("close report refused");
+        if (!ask(2.5)) throw new Exception("report at the tolerance edge refused");
+        // The previous track's number, or anything else far away: keep our own clock.
+        if (ask(4.6)) throw new Exception("mid-song report accepted during zero start");
+        if (ask(193.65)) throw new Exception("previous track position accepted during zero start");
     }
 
     static void NetEase4IsLaggy()

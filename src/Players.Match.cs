@@ -137,6 +137,17 @@ namespace Amc
         /// the lyric line every ~8 s (user report 2026-12-11, log `smtc resync seek jump=0.00
         /// delta=-8.15 reported=0.0`).
         /// </summary>
+        /// <summary>
+        /// How far the reported position may differ from our own clock while a track is in its
+        /// "start from zero" window (just after a switch) before we ignore it.
+        /// </summary>
+        public const double ZeroStartTolerance = 2.5;
+
+        public static bool ZeroStartAccepts(double ad)
+        {
+            return ad <= ZeroStartTolerance;
+        }
+
         public static bool ShouldResync(bool laggy, double repJump, double ad, double moved)
         {
             return ShouldResync(laggy, repJump, ad, moved, false);

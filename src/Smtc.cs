@@ -108,6 +108,13 @@ namespace Amc
         // against this lets "we are 8+ s away and the report has stopped moving" force a resync
         // (2026-12-12, QQ Music "后来": seeded 194.18, audio at 4.57).
         double _seedReported = -1;
+        // Set on a track change: the new song starts from zero on purpose, and the player's
+        // reports are only believed again once one of them agrees with our own clock (see
+        // Players.ZeroStartAccepts). QQ Music publishes the previous track's position for one
+        // poll after a switch, so trusting it immediately put the bar minutes in (2026-12-12).
+        bool _zeroStartPending;
+        DateTime _zeroHoldUntil = DateTime.MinValue;
+        bool _zeroHoldLogged;
         // When _lastReported last CHANGED. Apple publishes whole seconds; the moment a new
         // number appears is (approximately) the moment the audio crossed that second, so
         // "now - _lastRepAt" is the sub-second phase the reported value is missing. Seeding

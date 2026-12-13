@@ -103,6 +103,9 @@ namespace Amc
                 _frozenPolls = 0;
                 _lastReported = -999;
                 _seedReported = -1;
+                _zeroStartPending = true;
+                _zeroHoldUntil = DateTime.MinValue;
+                _zeroHoldLogged = false;
                 _trusted = true;
                 // A length belongs to one song. Keeping the previous one here showed the new
                 // track with the old track's scale until something measured it again.
@@ -314,10 +317,22 @@ namespace Amc
                 }
                 double seedLead = reportLag + (phaseComp ? 0.05 + phase : 0.0);
                 double seed = reported + seedLead;
+                bool zeroStart = _zeroStartPending;
+                _zeroStartPending = false;
+                if (zeroStart)
+                {
+                    // A new song starts at the top. Whatever the player publishes in the first
+                    // polls of a switch is often the *previous* track's position (QQ: 194.18 for
+                    // a song at 4.57), so start from zero and only believe a report once it
+                    // agrees with our own clock -- see the zero-hold branch below.
+                    seed = 0.0;
+                    _zeroHoldUntil = nowLocal.AddSeconds(8.0);
+                }
                 LyricsService.Log("smtc seed reported=" + reported.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                     + " lead=" + seedLead.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                     + " -> " + seed.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
-                    + " profile=" + (phaseComp ? "apple" : "plain"));
+                    + " profile=" + (phaseComp ? "apple" : "plain")
+                    + (zeroStart ? " zero-start" : ""));
                 _anchorPos = TimeSpan.FromSeconds(seed);
                 _anchorPlaying = np.Playing;
                 _anchorAt = nowLocal;
@@ -430,6 +445,22 @@ namespace Amc
                         _frozenPolls = 0;
                         _lastReported = reported;
                         frozen = false;
+                    }
+                }
+                else if (nowLocal < _zeroHoldUntil && !Players.ZeroStartAccepts(ad))
+                {
+                    // Still inside the "new song starts from zero" window and the player keeps
+                    // publishing something that is not this song's position. Re-base the clock on
+                    // our own prediction (keeps it running) and wait for a number that agrees.
+                    _anchorPos = TimeSpan.FromSeconds(predicted);
+                    _anchorAt = nowLocal;
+                    if (!_zeroHoldLogged)
+                    {
+                        _zeroHoldLogged = true;
+                        LyricsService.Log("smtc zero-start hold reported="
+                            + reported.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
+                            + " predicted=" + predicted.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
+                            + " ad=" + ad.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
                     }
                 }
                 else if (seekBack)
