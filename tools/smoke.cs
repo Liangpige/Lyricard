@@ -69,6 +69,7 @@ static class Smoke
         Run("match tiers follow the Lyricify thresholds", MatchTiers);
         Run("credit lines are recognised but a real lyric is not", CreditLines);
         Run("an exact title on the exact album passes a weak artist", AlbumBonus);
+        Run("colour picker round-trips RGB and hex", ColorPickerMath);
 
         Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
         Environment.Exit(fail == 0 ? 0 : 1);
@@ -1079,6 +1080,44 @@ static class Smoke
         {
             dirField.SetValue(null, oldDir);
         }
+    }
+
+    static void ColorPickerMath()
+    {
+        Type p = asm.GetType("Amc.ColorPicker", true);
+        System.Reflection.BindingFlags sf = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static;
+        System.Reflection.MethodInfo r2h = p.GetMethod("RgbToHsv", sf);
+        System.Reflection.MethodInfo h2r = p.GetMethod("HsvToRgb", sf);
+        System.Reflection.MethodInfo parse = p.GetMethod("ParseHex", sf);
+        System.Reflection.MethodInfo fmt = p.GetMethod("FormatHex", sf);
+        Expect(r2h != null && h2r != null && parse != null && fmt != null, "ColorPicker methods missing");
+        double[][] cases = new double[][] {
+            new double[] {1,0,0}, new double[] {0,1,0}, new double[] {0,0,1},
+            new double[] {0.2,0.6,0.9}, new double[] {0.93,0.95,0.98}, new double[] {0.5,0.5,0.5} };
+        for (int i = 0; i < cases.Length; i++)
+        {
+            object[] a = new object[] { cases[i][0], cases[i][1], cases[i][2], 0.0, 0.0, 0.0 };
+            r2h.Invoke(null, a);
+            object[] b = new object[] { a[3], a[4], a[5], 0.0, 0.0, 0.0 };
+            h2r.Invoke(null, b);
+            Expect(Math.Abs((double)b[3] - cases[i][0]) < 0.005, "rgb round-trip r");
+            Expect(Math.Abs((double)b[4] - cases[i][1]) < 0.005, "rgb round-trip g");
+            Expect(Math.Abs((double)b[5] - cases[i][2]) < 0.005, "rgb round-trip b");
+        }
+        object[] pa = new object[] { "#FF804020", null };
+        Expect((bool)parse.Invoke(null, pa), "8-digit hex parse");
+        object c = pa[1];
+        Type ct = c.GetType();
+        Expect((byte)ct.GetProperty("A").GetValue(c, null) == 0xFF, "hex alpha");
+        Expect((byte)ct.GetProperty("R").GetValue(c, null) == 0x80, "hex red");
+        Expect((byte)ct.GetProperty("G").GetValue(c, null) == 0x40, "hex green");
+        Expect((byte)ct.GetProperty("B").GetValue(c, null) == 0x20, "hex blue");
+        Expect((string)fmt.Invoke(null, new object[] { c, true }) == "#FF804020", "format with alpha");
+        Expect((string)fmt.Invoke(null, new object[] { c, false }) == "#804020", "format without alpha");
+        object[] pb = new object[] { "123456", null };
+        Expect((bool)parse.Invoke(null, pb), "6-digit hex parse");
+        Expect((byte)pb[1].GetType().GetProperty("A").GetValue(pb[1], null) == 0xFF, "6-digit hex must be opaque");
+        Expect(!(bool)parse.Invoke(null, new object[] { "hello", null }), "garbage must not parse");
     }
 
     static void Expect(bool cond, string message)    {

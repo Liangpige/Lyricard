@@ -1,4 +1,4 @@
-﻿// Config.Keys.cs - part of the partial Config class; see Config.cs for the data fields.
+// Config.Keys.cs - part of the partial Config class; see Config.cs for the data fields.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -326,6 +326,7 @@ namespace Amc
                         case "ArtVignette": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtVignette = d; break;
                         case "RadialOn": if (bool.TryParse(v, out b)) RadialOn = b; break;
                     case "HideCover": if (bool.TryParse(v, out b)) HideCover = b; break;
+                    case "RecentColors": RecentColors = v ?? ""; break;
                         case "RadialFollowSpin": if (bool.TryParse(v, out b)) RadialFollowSpin = b; break;
                         case "RadialInside": if (bool.TryParse(v, out b)) RadialInside = b; break;
                         case "RadialLength": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) RadialLength = d; break;

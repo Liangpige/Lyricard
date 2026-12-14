@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // LookPages.cs
 //
 // The appearance tab is eleven stops, one page each:
@@ -159,6 +159,7 @@ namespace Amc
         void UpdateRailSelection(bool instant)
         {
             if (_lookBox == null || _railItems.Count == 0) return;
+            if (_lookPage == "color") return;
             string[] stops = RailStops;
             string active = RailStop;
             int best = 0;

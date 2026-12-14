@@ -163,9 +163,9 @@ namespace Amc
                     _cfg.SaveDebounced();
                     RebuildAll();
                 }));
-            FrameworkElement borderColorRow = ColorRow(Strings.T("lbl.bgBorderColor"), _cfg.BgBorderColor, delegate(string v)
+            FrameworkElement borderColorRow = ColorRow(Strings.T("lbl.bgBorderColor"), _cfg.BgBorderColor, true, delegate(string v)
             { _cfg.BgBorderColor = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); });
-            FrameworkElement borderColor2Row = ColorRow(Strings.T("lbl.bgBorderColor2"), _cfg.BgBorderColor2, delegate(string v)
+            FrameworkElement borderColor2Row = ColorRow(Strings.T("lbl.bgBorderColor2"), _cfg.BgBorderColor2, true, delegate(string v)
             { _cfg.BgBorderColor2 = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); });
             box.Children.Add(borderStyleRow); panelRows.Add(borderStyleRow);
             box.Children.Add(borderColorRow); panelRows.Add(borderColorRow);
@@ -198,9 +198,9 @@ namespace Amc
             { _cfg.BgRadius = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); })));
             bgRows.Add(Row(Strings.T("lbl.bgFollow"), Stepper(_cfg.BgFollow, 0, 1, 0.05, "0.00", delegate(double v)
             { _cfg.BgFollow = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); })));
-            bgRows.Add(ColorRow(Strings.T("lbl.bgColor"), _cfg.BgColor, delegate(string v)
+            bgRows.Add(ColorRow(Strings.T("lbl.bgColor"), _cfg.BgColor, true, delegate(string v)
             { _cfg.BgColor = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); }));
-            bgRows.Add(ColorRow(Strings.T("lbl.bgGradColor"), _cfg.BgGradColor, delegate(string v)
+            bgRows.Add(ColorRow(Strings.T("lbl.bgGradColor"), _cfg.BgGradColor, true, delegate(string v)
             { _cfg.BgGradColor = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); }));
             bgRows.Add(Row(Strings.T("lbl.bgGradAngle"), Stepper(_cfg.BgGradAngle, 0, 360, 15, "0", delegate(double v)
             { _cfg.BgGradAngle = v; _card.ApplyBackdropNow(); _cfg.SaveDebounced(); })));

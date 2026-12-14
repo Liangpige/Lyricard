@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // LookPages.cs
 //
 // The appearance tab is eleven stops, one page each:
@@ -197,12 +197,12 @@ namespace Amc
 
 
 
-        FrameworkElement[] AdaptPairRows(string lightLabel, string light, Action<string> setLight, string darkLabel, string dark, Action<string> setDark)
+        FrameworkElement[] AdaptPairRows(string lightLabel, string light, Action<string> setLight, string darkLabel, string dark, Action<string> setDark, bool alpha = false)
         {
             return new FrameworkElement[]
             {
-                ColorRow(lightLabel, light, delegate(string v) { setLight(v); _cfg.SaveDebounced(); _card.ApplyLook(); }),
-                ColorRow(darkLabel, dark, delegate(string v) { setDark(v); _cfg.SaveDebounced(); _card.ApplyLook(); })
+                ColorRow(lightLabel, light, alpha, delegate(string v) { setLight(v); _cfg.SaveDebounced(); _card.ApplyLook(); }),
+                ColorRow(darkLabel, dark, alpha, delegate(string v) { setDark(v); _cfg.SaveDebounced(); _card.ApplyLook(); })
             };
         }
 

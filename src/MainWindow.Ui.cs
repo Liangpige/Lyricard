@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // MainWindow.cs
 //
 /// The control panel (640x480, four pages: home / look / lyrics / about) plus the
@@ -179,7 +179,9 @@ namespace Amc
             // The appearance tab is a shell around ten pages: its heading names the stop on
             // screen as well as the tab, so the stop's own caption underneath is not the only
             // thing telling you where you are.
-            string heading = key == "look"
+            string heading = key == "look" && _lookPage == "color"
+                ? _cpTitle
+                : key == "look"
                 ? Strings.T("nav.appearance") + " \u00b7 " + Strings.T(_lookPage)
                 : key == "settings"
                     ? Strings.T("nav.settings") + " \u00b7 " + Strings.T(_settingsPage)
@@ -335,13 +337,21 @@ namespace Amc
             }
         }
 
-        /// <summary>Nine quick swatches plus a "…" that opens the full colour library
-        /// (see ColorLibraryWindow) for anything the quick row does not cover.</summary>
+        /// <summary>Nine quick swatches plus a "…" that opens the full-page colour picker
+        /// (ColorPage) for anything the quick row does not cover. Alpha is offered only when
+        /// <paramref name="alpha"/> is set, i.e. for fill-type colours (bar / bars / radial /
+        /// panel / outline); the text colours stay opaque.</summary>
         FrameworkElement ColorRow(string label, string current, Action<string> apply)
+        {
+            return ColorRow(label, current, false, apply);
+        }
+
+        FrameworkElement ColorRow(string label, string current, bool alpha, Action<string> apply)
         {
             string sel0 = current ?? "";
             Color here;
-            Color? picked = (sel0.Length > 0 && TryHex(sel0, out here)) ? (Color?)here : null;
+            // The quick dots are always opaque, so the selected ring compares RGB only.
+            Color? picked = (sel0.Length > 0 && TryHex(sel0, out here)) ? (Color?)Color.FromRgb(here.R, here.G, here.B) : null;
             var palette = new List<Color>();
             for (int i = 1; i < Swatches.Length; i++)   // [0] is the reset slot, the kit draws it
             {
@@ -352,7 +362,7 @@ namespace Amc
             dots = UiKit.ColorSwatches(_kit, picked, palette.ToArray(),
                 delegate(Color c) { string hex = "#" + c.ToString().Substring(3); apply(hex); PaintSwatches(dots, hex); },
                 delegate { apply(""); PaintSwatches(dots, ""); },
-                delegate { ColorLibraryWindow.Open(label, sel0, delegate(string v) { apply(v ?? ""); PaintSwatches(dots, v ?? ""); }); });
+                delegate { OpenColorPage(label, sel0, delegate(string v) { apply(v ?? ""); PaintSwatches(dots, v ?? ""); }, alpha); });
             return Row(label, dots);
         }
 

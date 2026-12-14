@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // Strings.cs
 //
 /// Every user-visible string, in Chinese and English, behind one lookup. Language is
@@ -349,6 +349,12 @@ namespace Amc
             Both("page.look.radial", "封面频谱", "Cover spectrum");
             Both("lbl.radialOn", "显示", "Show");
             Both("lbl.hideCover", "隐藏封面（只留频谱环）", "Hide the cover (ring only)");
+            Both("lbl.pickR", "红", "Red");
+            Both("lbl.pickG", "绿", "Green");
+            Both("lbl.pickB", "蓝", "Blue");
+            Both("lbl.pickAlpha", "透明度", "Alpha");
+            Both("lbl.pickRecent", "最近使用", "Recent");
+            Both("lbl.pickNoRecent", "还没有用过取色", "No recent colours yet");
             Both("lbl.radialPlace", "位置", "Placement");
         Both("lbl.radialBands", "条幅模式", "Band mode");
         Both("lbl.radialEdge", "条幅样式", "Bar style");

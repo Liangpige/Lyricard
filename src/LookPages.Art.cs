@@ -157,11 +157,11 @@ namespace Amc
             { _cfg.RadialGap = v; _card.ApplyLook(); _cfg.SaveDebounced(); })));
             box.Children.Add(Row(Strings.T("lbl.radialGain"), Stepper(_cfg.RadialGain, 0.2, 3, 0.05, "0.00", delegate(double v)
             { _cfg.RadialGain = v; _card.ApplyLook(); _cfg.SaveDebounced(); })));
-            FrameworkElement radialColorRow = ColorRow(Strings.T("lbl.radialColor"), _cfg.RadialColor, delegate(string v)
+            FrameworkElement radialColorRow = ColorRow(Strings.T("lbl.radialColor"), _cfg.RadialColor, true, delegate(string v)
             { _cfg.RadialColor = v; _card.ApplyLook(); _cfg.SaveDebounced(); });
             box.Children.Add(radialColorRow);
-            FrameworkElement radialLightRow = ColorRow(Strings.T("lbl.toneLight"), _cfg.RadialLight, delegate(string v) { _cfg.RadialLight = v; _card.ApplyLook(); _cfg.SaveDebounced(); });
-            FrameworkElement radialDarkRow = ColorRow(Strings.T("lbl.toneDark"), _cfg.RadialDark, delegate(string v) { _cfg.RadialDark = v; _card.ApplyLook(); _cfg.SaveDebounced(); });
+            FrameworkElement radialLightRow = ColorRow(Strings.T("lbl.toneLight"), _cfg.RadialLight, true, delegate(string v) { _cfg.RadialLight = v; _card.ApplyLook(); _cfg.SaveDebounced(); });
+            FrameworkElement radialDarkRow = ColorRow(Strings.T("lbl.toneDark"), _cfg.RadialDark, true, delegate(string v) { _cfg.RadialDark = v; _card.ApplyLook(); _cfg.SaveDebounced(); });
             ToneRow(box, _cfg.RadialAdaptMode, delegate(string m) { _cfg.RadialAdaptMode = m; },
                 new FrameworkElement[] { radialLightRow, radialDarkRow }, radialColorRow);
             box.Children.Add(Hint(Strings.T(square ? "radial.squareHint" : "radial.hint")));

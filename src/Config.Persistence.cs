@@ -1,4 +1,4 @@
-﻿// Config.Persistence.cs - part of the partial Config class; see Config.cs for the data fields.
+// Config.Persistence.cs - part of the partial Config class; see Config.cs for the data fields.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -146,6 +146,7 @@ namespace Amc
         /// </summary>
         public void SaveDebounced()
         {
+            if (SuppressAutoSave) return;
             lock (_saveLock)
             {
                 if (_saveTimer != null) _saveTimer.Dispose();
@@ -343,6 +344,7 @@ namespace Amc
             sb.AppendLine("ArtSize=" + ArtSize.ToString("0.###", CultureInfo.InvariantCulture));
             sb.AppendLine("RadialOn=" + RadialOn);
             sb.AppendLine("HideCover=" + HideCover);
+            if (!string.IsNullOrEmpty(RecentColors)) sb.AppendLine("RecentColors=" + RecentColors);
             sb.AppendLine("RadialFollowSpin=" + RadialFollowSpin);
             sb.AppendLine("RadialInside=" + RadialInside);
             sb.AppendLine("RadialLength=" + RadialLength.ToString("0.###", CultureInfo.InvariantCulture));

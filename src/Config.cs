@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // Config.cs
 //
 /// Every persisted setting, in one flat INI-style file next to the exe (data\config.ini).
@@ -336,6 +336,14 @@ namespace Amc
         /// <summary>Hide the cover artwork itself but keep the radial spectrum ring
         /// (2026-12-14, asked for from the radial-spectrum card).</summary>
         public bool HideCover = false;
+
+        /// <summary>Colours the picker used lately, newest first, ";" separated. Not part of
+        /// LookPairs: presets describe the card, not the user's colour history.</summary>
+        public string RecentColors = "";
+
+        /// <summary>While the colour page previews on the card, the 400 ms debounced save
+        /// must stay quiet: nothing reaches config.ini until 确认 calls Save().</summary>
+        public static bool SuppressAutoSave;
         public bool RadialFollowSpin = true;
         public bool RadialInside = false;
         public double RadialLength = 26.0;

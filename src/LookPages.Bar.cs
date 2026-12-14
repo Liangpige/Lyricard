@@ -42,16 +42,16 @@ namespace Amc
                 { _cfg.ProgressBarRadius = v; _card.ApplyLook(); _cfg.SaveDebounced(); })));
             box.Children.Add(Row(Strings.T("lbl.barThickness"), Stepper(_cfg.BarThickness, 2, 8, 0.5, "0.0", delegate(double v)
             { _cfg.BarThickness = v; _card.ApplyLook(); _cfg.SaveDebounced(); })));
-            FrameworkElement barColorRow = ColorRow(Strings.T("lbl.barColor"), _cfg.BarColor, delegate(string v)
+            FrameworkElement barColorRow = ColorRow(Strings.T("lbl.barColor"), _cfg.BarColor, true, delegate(string v)
             { _cfg.BarColor = v; _card.ApplyLook(); _cfg.SaveDebounced(); });
             box.Children.Add(barColorRow);
-            FrameworkElement barFillRow = ColorRow(Strings.T("lbl.barFill"), _cfg.BarFillColor, delegate(string v)
+            FrameworkElement barFillRow = ColorRow(Strings.T("lbl.barFill"), _cfg.BarFillColor, true, delegate(string v)
             { _cfg.BarFillColor = v; _card.ApplyLook(); _cfg.SaveDebounced(); });
             box.Children.Add(barFillRow);
             FrameworkElement[] barFillAdapt = AdaptPairRows(Strings.T("lbl.adaptFillLight"), _cfg.BarFillLight, delegate(string v) { _cfg.BarFillLight = v; },
-                Strings.T("lbl.adaptFillDark"), _cfg.BarFillDark, delegate(string v) { _cfg.BarFillDark = v; });
+                Strings.T("lbl.adaptFillDark"), _cfg.BarFillDark, delegate(string v) { _cfg.BarFillDark = v; }, true);
             FrameworkElement[] barTrackAdapt = AdaptPairRows(Strings.T("lbl.adaptTrackLight"), _cfg.BarTrackLight, delegate(string v) { _cfg.BarTrackLight = v; },
-                Strings.T("lbl.adaptTrackDark"), _cfg.BarTrackDark, delegate(string v) { _cfg.BarTrackDark = v; });
+                Strings.T("lbl.adaptTrackDark"), _cfg.BarTrackDark, delegate(string v) { _cfg.BarTrackDark = v; }, true);
             FrameworkElement[] barAdapt = new FrameworkElement[4];
             barFillAdapt.CopyTo(barAdapt, 0); barTrackAdapt.CopyTo(barAdapt, 2);
             AdaptSection(box, _cfg.AdaptBar, delegate(bool on) { _cfg.AdaptBar = on; }, barAdapt, barColorRow, barFillRow);

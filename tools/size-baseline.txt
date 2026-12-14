@@ -1,7 +1,7 @@
 609 src/AudioSpectrum.cs
 609 src/Lyrics.Sources.cs
 622 src/CardWindow.Look.cs
-698 src/Strings.cs
+704 src/Strings.cs
 717 src/Smtc.Read.cs
 832 src/Players.cs
 866 src/CdpBridge.cs

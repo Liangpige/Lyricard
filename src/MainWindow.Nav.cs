@@ -363,7 +363,7 @@ namespace Amc
                 // and every other page would start 28 px further right than it ends. Collapsing
                 // the host takes the whole column away instead.
                 // Both the appearance tab and the settings tab are shells with a rail.
-                bool railed = key == "look" || key == "settings";
+                bool railed = (key == "look" && _lookPage != "color") || key == "settings";
                 if (!railed) _railHost.Content = null;
                 _railHost.Visibility = railed ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
             }
@@ -454,6 +454,12 @@ namespace Amc
             // One stop at a time: only the current stop's rows are built into the page. Building
             // all ten and slicing the finished panel is what broke the card grouping before.
             var box = new StackPanel();
+            if (On("color"))
+            {
+                ColorStop(box);
+                _lookBox = box;
+                return box;
+            }
             if (On("rail.board")) BoardStop(box);
             else if (On("rail.card")) CardStop(box);
             else if (On("rail.title")) TitleStop(box);

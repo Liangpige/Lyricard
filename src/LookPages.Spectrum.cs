@@ -54,7 +54,7 @@ namespace Amc
                 _cfg.BarsRelease = v;
                 _cfg.SaveDebounced();
             })));
-            FrameworkElement barsColorRow = ColorRow(Strings.T("lbl.barsColor"), _cfg.BarsColor, delegate(string v)
+            FrameworkElement barsColorRow = ColorRow(Strings.T("lbl.barsColor"), _cfg.BarsColor, true, delegate(string v)
             {
                 _cfg.BarsColor = v;
                 _card.ApplyLook();
@@ -87,14 +87,14 @@ namespace Amc
                 RebuildAll();
             })));
             if (_cfg.BarsGradient)
-                box.Children.Add(ColorRow(Strings.T("lbl.barsEnd"), _cfg.BarsColor2, delegate(string v)
+                box.Children.Add(ColorRow(Strings.T("lbl.barsEnd"), _cfg.BarsColor2, true, delegate(string v)
                 {
                     _cfg.BarsColor2 = v;
                     _card.ApplyLook();
                     _cfg.SaveDebounced();
                 }));
             FrameworkElement[] barsAdapt = AdaptPairRows(Strings.T("lbl.adaptLight"), _cfg.BarsLight, delegate(string v) { _cfg.BarsLight = v; },
-                Strings.T("lbl.adaptDark"), _cfg.BarsDark, delegate(string v) { _cfg.BarsDark = v; });
+                Strings.T("lbl.adaptDark"), _cfg.BarsDark, delegate(string v) { _cfg.BarsDark = v; }, true);
             AdaptSection(box, _cfg.AdaptBars, delegate(bool on) { _cfg.AdaptBars = on; }, barsAdapt, barsColorRow);
         }
     }
