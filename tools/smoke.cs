@@ -71,6 +71,7 @@ static class Smoke
         Run("an exact title on the exact album passes a weak artist", AlbumBonus);
         Run("colour picker round-trips RGB and hex", ColorPickerMath);
         Run("lrclib search fallback picks the best scored hit", LrclibSearchFallback);
+        Run("local lyric folder changes change its signature", LocalWatchSignature);
 
         Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
         Environment.Exit(fail == 0 ? 0 : 1);
@@ -102,6 +103,29 @@ static class Smoke
         string instrumental = @"[{""id"":14,""trackName"":""Shape of You"",""artistName"":""Ed Sheeran"",""albumName"":""Divide"",""duration"":233,""instrumental"":true,""syncedLyrics"":"""",""plainLyrics"":""""}]";
         object ins = pick.Invoke(null, new object[] { instrumental, "Shape of You", "Ed Sheeran", 233.0, "Divide" });
         Expect(ins != null && (bool)dt.GetField("Instrumental").GetValue(ins), "instrumental-only search hit was not accepted");
+    }
+
+    static void LocalWatchSignature()
+    {
+        Type svc = asm.GetType("Amc.LyricsService");
+        MethodInfo sig = svc.GetMethod("LocalSignatureOf", BindingFlags.NonPublic | BindingFlags.Static);
+        Expect(sig != null, "LyricsService.LocalSignatureOf is missing");
+        string dir = Temp("localwatch");
+        try
+        {
+            string s0 = (string)sig.Invoke(null, new object[] { dir });
+            string f = Path.Combine(dir, "Hello - World.lrc");
+            File.WriteAllText(f, "[00:01.00]one\n[00:02.00]two\n[00:03.00]three\n", new UTF8Encoding(false));
+            string s1 = (string)sig.Invoke(null, new object[] { dir });
+            Expect(s1 != s0, "signature did not change when a local lyric appeared");
+            File.WriteAllText(f, "[00:01.00]one\n[00:02.00]two\n[00:03.00]three\n[00:04.00]four\n", new UTF8Encoding(false));
+            string s2 = (string)sig.Invoke(null, new object[] { dir });
+            Expect(s2 != s1, "signature did not change when a local lyric was edited");
+            File.Delete(f);
+            string s3 = (string)sig.Invoke(null, new object[] { dir });
+            Expect(s3 == s0, "signature did not return to its original value after removing the lyric");
+        }
+        finally { TryDelete(dir); }
     }
 
     // ---------- tests ----------

@@ -231,5 +231,58 @@ namespace Amc
             catch { return null; }
         }
 
+        /// <summary>Cheap fingerprint of the user's .lrc folder (names, sizes, write stamps).
+        /// The card polls it about once a second so a file edited or dropped in during playback
+        /// can be picked up without a network lookup or a "searching" flash.</summary>
+        public static string LocalSignature()
+        {
+            return LocalSignatureOf(LocalDir);
+        }
+
+        internal static string LocalSignatureOf(string dir)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return "";
+                string[] files = Directory.GetFiles(dir, "*.lrc");
+                Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+                unchecked
+                {
+                    ulong h = 1469598103934665603UL;
+                    foreach (string f in files)
+                    {
+                        FileInfo fi = new FileInfo(f);
+                        if (!fi.Exists) continue;
+                        string line = fi.Name + "|" + fi.Length.ToString(CultureInfo.InvariantCulture)
+                            + "|" + fi.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture) + "\n";
+                        for (int i = 0; i < line.Length; i++)
+                        {
+                            h ^= line[i];
+                            h *= 1099511628211UL;
+                        }
+                    }
+                    return h.ToString("x16", CultureInfo.InvariantCulture);
+                }
+            }
+            catch { return ""; }
+        }
+
+        /// <summary>Read only the user's own .lrc folder. Used by the live folder watcher; it must
+        /// never fall through to the network or write a cache entry.</summary>
+        public LyricDoc GetLocalOnly(string title, string artist, double duration)
+        {
+            try
+            {
+                LyricDoc own = TryLocal(title, artist, duration);
+                if (own == null || (own.Lines.Count < 3 && !own.Instrumental)) return null;
+                own.Score = 1.0;
+                Log("  take local " + own.Matched + " lines=" + own.Lines.Count +
+                    " instr=" + own.Instrumental + " (hot reload)");
+                RememberDoc(title, artist, own);
+                return own;
+            }
+            catch { return null; }
+        }
+
     }
 }

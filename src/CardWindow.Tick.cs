@@ -452,6 +452,8 @@ namespace Amc
                 th.Start();
             }
 
+            CheckLocalWatch(nowT, np, artistOut, durNow, settled, snapshotReady);
+
             // New song: start the bar at zero instead of carrying the old position over. This used
             // to happen by accident (the old anchor snapped us to the reported 0.0); now that an
             // untrusted player is never snapped, it has to be explicit.
