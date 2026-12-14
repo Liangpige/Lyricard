@@ -36,11 +36,12 @@
 | Spotify | SMTC | 上报，较连续 | 上报 | SMTC | 本机实测可用 |
 | 网易云音乐 | SMTC | 常报 0 / 不可信 → 自走时钟 | 上报或歌词末行推 | QQ 兜底 | 同一 AUMID 会开多个会话（真空壳并存），已做打分与粘滞选择；某些版本整场上报标题 `Loading`，已过滤。想要真进度需「调试模式启动」（CDP 读页面进度条） |
 | QQ 音乐 | SMTC | 上报 | 上报 | QQ 官方封面 | |
-| 酷狗音乐 | SMTC + `Kugou.ini` | `LastPlayingSongPos`，约 30 秒才写一次 | `getSongInfo` 按 hash 查，缓存 30 分钟 | QQ 兜底 | 位置有 ~3 秒 UI 延迟（`UILag`） |
+| 酷狗音乐 | SMTC | 自走时钟（不读 ini 位置） | `getSongInfo` 按 hash 查，缓存 30 分钟 | QQ 兜底 | 位置不读 `Kugou.ini`；ini 只在换歌时读 `LastPlayingSongHash` 查时长 |
 | MD3Music | SMTC | 取决于它是否发布会话 | 同左 | 同左 | 第三方，未逐一测 |
 | Salt Player | SMTC | 同上 | 同上 | 同上 | 同上 |
 | LX Music | SMTC | 同上 | 同上 | 同上 | 绿色版不写注册表/开始菜单，靠「跑过一次」学习路径 |
 | MusicBee | SMTC | 同上 | 同上 | 同上 | |
+| Myune Music | SMTC（`myune_music.exe`） | 上报 | 上报 | SMTC | 上报比它自己的桌面歌词晚约 1 秒，已加 1.0 秒报告延迟补偿 |
 | Windows 媒体播放器 | SMTC | 同上 | 同上 | 同上 | |
 | 浏览器标签 | ❌ 永不入列 | — | — | — | 浏览器也发 SMTC，但默认不绑定 |
 | 其它客户端 | 手动 `添加其它播放器…` | 取决于 SMTC | | | AIMP、老 foobar2000 等不发布会话的客户端需要插件，否则收不到 |
