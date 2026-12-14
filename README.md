@@ -1,214 +1,317 @@
-﻿# Lyricard
-
-**一张浮在桌面上的歌词卡片。** 默认盯着 Apple Music，也能跟网易云、QQ 音乐、酷狗、MD3Music、LX Music、Spotify、Myune Music 等 11 家播放器 —— 谁在播就显示谁。
+# Lyricard · 浮声
 
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](#快速使用)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](docs/compatibility.md)
 [![Version](https://img.shields.io/badge/version-v0.5.16-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
-[![Dependencies](https://img.shields.io/badge/dependencies-none-success.svg)](#自己编译)
+[![Runtime](https://img.shields.io/badge/runtime-.NET%20Framework%204.x-512bd4.svg)](docs/compatibility.md)
 
-![](docs/card.png)
+**一张浮在桌面上的歌词卡片。**
 
-零安装、零管理员权限、无外部运行时依赖：单个 exe + 系统自带的 .NET Framework 4.x，配置与歌词缓存都放在 exe 同目录的 `data\`。
+![](docs/readme/card.png)
+
+Lyricard（中文名「浮声」）是一个 Windows 10/11 桌面歌词工具。它通过系统媒体会话（SMTC）读取正在播放的歌曲，把歌名、歌词、封面、进度条和按钮画成一张可自由排版的桌面卡片。程序是单个 exe，使用系统自带的 .NET Framework 4.x，不安装、不要管理员权限、没有第三方运行库；配置、模板、歌词缓存和日志都放在 exe 旁边的 `data\` 里。
+
+它支持 Apple Music（Windows 版）、Spotify、网易云音乐、QQ 音乐、酷狗音乐、MD3Music、Salt Player、LX Music、MusicBee、Myune Music 和 Windows 媒体播放器共 11 家播放器。只读取系统媒体会话，不注入播放器，也不读取播放器内存。
 
 ---
 
-## 外观页：十个停靠点
+## 快速开始
 
-v0.4 把「外观」拆成左栏十个独立页面，v0.4.9 把「律动」独立成主导航的一栏，v0.5.0 又把它扩成调制矩阵 —— 外观仍是 **画板 / 卡片 / 歌名 / 艺人 / 歌词 / 进度条 / 按钮 / 频谱 / 封面 / 预设**。点哪一项换哪一页，标题跟着写成「外观 · 画板」；左栏逐条淡入，切页有一瞬间的淡入。
+Release 页面有三类文件：
 
-- **画板**：拖动、应用/取消、添加模块、刷新，以及全部「模板尺寸」（歌名/艺人/歌词长度上限、封面大小、进度条长度、**按钮大小**、频谱长度与最大高度）和**封面样式（圆形/方形）** —— 选方形，画板里的封面框当场变方。
-- 板上的拖动是**草稿**：没点「应用」就切去别的页再回来，位置还在；只有「应用」「取消」会清掉它。
-- **预设**：保存当前 / 点胶囊套用 / ×删除 / **恢复默认**（只重置外观数值，不动模板，也不删预设）。
-
-## 一张卡片，由你自己摆
-
-v0.3 起，卡片的版式不再是写死的，而是**一份可编辑的模板**（`data\layout.ini`）。
-
-- 「外观」页顶部既是**画板**：卡片上的每个模块（封面 / 歌名 / 艺人 / 专辑 / 歌词 / 进度条 / 按钮 / 律动条）都用虚线框画出来，拖到哪就是哪。
-- 拖完点 **应用** 才写进模板并重排卡片；**取消** 撤销上一次应用；**刷新** 让画板重新读取当前模板（丢掉没应用的拖动）。
-- 画板与卡片是 **1:1 同尺度**，同一个框在两边像素数一致；画板放不下就横向滚动，不会偷偷缩小。
-- 卡片大小跟着内容走：模块移到哪，卡片就长到哪，不再保留空白边。
-- 右键任意框：显示/隐藏、删除、添加模块。
-- 三个「长度上限」把文字模块的框宽按字符数算好 —— 框就是文本框，超出部分加省略号。
-
-![](docs/board-centered.png)
-
-## 外观
-
-分割线上方是需要点「应用」的模板项（模块几何、长度上限），下方是改动立即生效的外观项：
-
-| 分组 | 可调 |
+| 文件 | 说明 |
 | --- | --- |
-| 画板 | 模块几何、长度上限、封面大小、进度条长度、按钮大小、频谱尺寸、封面样式 |
-| 卡片 | 整体缩放、整体不透明度、透明背景、文字阴影、**背景边缘余量**（面板到内容的空白）、**背景描边开关与粗细**（1–4 DIP，加粗不挤内容）、**换歌动效**（标题上滑淡入 / 封面缩放淡入 / 歌词淡入）、**主题配色**（5 套预设 + 跟随封面取色） |
-| 面板 | **背景不透明度**、**背景样式**（跟随封面 / 纯色 / 双色渐变 / 封面柔雾）、**圆角大小**、**跟随程度**、底色、渐变末端、渐变角度（0–360°）、**描边样式**（实线 / 虚线 / 渐变 / 发光）与描边颜色、柔雾的模糊半径与混合程度 |
-| 进度条 | 样式（细线/胶囊/发光/分段）、圆角、粗细、填充色、轨道色、背景明暗自适应 |
-| 文字 | 歌名 / 艺人 / 歌词各自：字号、**粗细（细/常规/中等/半粗/粗五档）**、**字体族（系统字体，带预览和搜索）**、颜色（可开**文字渐变**：尾色 + 0–360° 角度）、对齐（居左/居中/居右）；歌词另有**多行歌词**（1–5 行、在唱行固定，可调非在唱颜色/不透明度、在唱字号倍率、行距；开启后卡片和画板模块自动变高）；**长歌词横向滚动**（单行超出框宽时不再用省略号截断，随本行进度从左侧平移到右侧，末尾正好露出最后一句）；歌名另有「歌名与艺人同框」 |
-| 进度条 | 粗细、轨道色、填充色 |
-| 按钮 | 下方按钮颜色（空 = 白色） |
-| 封面 | **高斯模糊**、旋转（仅圆形）、饱和度、高光压制、亮度、对比度、色温、色相、暗角、双色调（暗部色 + 高光色 + 混合）、48 色调色板 |
-| 封面频谱 | 开关、圈内/圈外、64 条幅 / 中线对称 / 中心对称、方形封面六种贴边、双边对称、反向、跟随封面旋转、长度/最低高度/线宽/间距/灵敏度/颜色、明暗颜色变化（背景/封面/关） |
-| 律动条 | 条数、线条粗细、上升/回落速度、颜色、**样式（线条 / 圆点 / 镜面）**、**峰值保持** |
-| 背景明暗 | 歌名/艺人/歌词/进度条/按钮/频谱各自：跟随背景明暗 + 亮背景色 + 暗背景色（进度条另有轨道色）；开着时本页手选颜色变灰 |
-| 频谱渐变 | 频谱页：起点用「频谱颜色」、终点选尾色，按条从左到右插值；背景/封面自适应颜色也可作起点 |
-| 律动 | 频段 → 模块属性的调制矩阵：每行挑全频段（20 Hz–16 kHz）/ 低频（20–150 Hz）/ 中频（150 Hz–2 kHz）/ 高频（4–16 kHz）或自定义起止频率（FFT bin RMS）、卡片/封面/歌名/艺人/歌词/进度条/按钮/频谱、自由位移（0–360° 方向）/缩放/旋转/不透明度，再调基准值、最大偏移、方向反相、起振回落、弹簧刚度、阻尼比、触发阈值、灵敏度、响应曲线、包络平滑；**触发**可选「连续」或「踩点」（低频能量上升沿）、属性行右边可开「多目标」让一行同时驱动几个属性；三个折叠块收纳，行可增删，带实时电平和「测试一下」；同名属性多行会提示叠加，律动预设单独保存；页顶总开关可一键停用全部律动（目标回到基准值），旁边实时显示帧率与矩阵每帧耗时 |
-| 预设 | 保存/套用/删除/恢复默认，最多 10 套 |
+| `Lyricard-v<版本>.zip` | 完整包，含 `INSTALL.md`、`LICENSE`、`README.md`、`Make shortcut.cmd`、`SOURCE.txt` 等 |
+| `Lyricard-v<版本>.exe` | 只有程序本体；放到任意有写权限的目录即可运行 |
+| `sha256sums.txt` | 上面两个文件的 SHA-256 |
 
-**窗口本身也是圆角的**：中控窗口四角 10px 圆角、1px 发丝边，内容不会被切到角外（切页、换语言后依旧）。
+1. 解压到有写权限的目录，例如 `%USERPROFILE%\Apps\Lyricard`；不建议放在 `C:\Program Files` 这类需要管理员权限的位置。
+2. 运行 `Lyricard.exe`。主页面第一次手动打开时会提示一次「免费开源软件」说明，关掉后不再出现。
+3. 需要桌面快捷方式时运行包里的 `Make shortcut.cmd`（等价于 `Lyricard.exe --shortcut desktop`）。程序启动时还会在 exe 同目录生成并校验 `Lyricard.lnk`，可以直接使用。
+4. 打开播放器播放歌曲，卡片会出现在屏幕右上角。没有播放会话时桌面保持干净；托盘图标和主页面是入口。
+5. 主页打开「开机自动启动」后，会在 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 写入自启项；自启时只驻留托盘，不弹主页面。
 
-**颜色各管各的**：按钮颜色不再跟着歌词色走，律动条颜色也不再跟着进度条走 —— 空就是白色，点了哪个色就只有那一行变。
-
-**预设保存的是整套状态**：外观键 + 模板（base64 内嵌在预设行里）。套用会写回 `layout.ini` 并刷新卡片与画板，不只是换个颜色。
-
-### 背景明暗：颜色跟着桌面走
-
-壁纸忽明忽暗时，白字会糊、深字会闷。六个外观页（歌名 / 艺人 / 歌词 / 进度条 / 按钮 / 频谱）各有一张「背景明暗变化时颜色变化」卡：
-
-- 一个**跟随背景明暗**开关 + **亮背景时颜色** + **暗背景时颜色**；进度条多两格（填充条、轨道条各一组亮/暗）。
-- 检测的是**卡片外圈 6 px 的真实像素**（不是读壁纸文件）—— 卡片是分层透明窗口，问不到「我背后是什么」；外圈是用户真正看到的画面，壁纸和窗口都能感知。
-- 亮度按 sRGB 加权算，0.55 / 0.47 双阈值（回差，避免渐变边界来回抖）；每秒采样 **10 次**，只在卡片可见时采；移动或改尺寸会立刻重采。
-- 单次采样约 **5.5 ms**（一次屏幕抓取 + 只统计卡片外的像素），卡片可见时约占单核 5%。
-- 开关打开时，本页那行**手选颜色会变灰且点不动**；关掉马上恢复，手选的颜色值一个都不删。
-- 轨道色留空 = 半透明洗色（暗背景 30% 白 / 亮背景 30% 深灰），这样填充条和轨道永远有明暗差，不会混成一条线。
-
-### 封面
-
-- 圆形 = 唱片，会慢慢转；方形 = 唱片封套，不转。形状在**画板**页选，和封面大小放在一起。
-- 所有调节都在「换封面时跑一遍」的那次像素遍历里完成（192×192，约 3.7 万像素），逐帧零成本。
-- 双色调把亮度映射到「暗部色 → 高光色」的渐变上（0.85 gamma，暗部不会糊成纯黑），再按混合比例叠回原图；色调开启时饱和度置灰，避免两个控件打架。
-- **高斯模糊**（0–40，默认关）：糊的是**图案**，圆盘/封套的轮廓和那圈环始终是矢量、始终清晰 —— 模糊是烘进那张 192×192 位图的（先 3×3 平铺再裁中心，边缘不会透明），所以不花每帧的性能。
-
-### 律动条
-
-不是装饰动画，是真的频谱：WASAPI loopback 采集系统输出 → 1024 点 FFT → 对数分箱（40 Hz–16 kHz）→ 每带峰值 + 快起慢落。
-
-- 采集失败、设备切换、静音时**整排归零**（看起来就是静音），**不会**退回一个假的波形 —— 拿不到数据就说拿不到。
-- 带宽、FFT、缓动都算在卡片本来就在跑的那个 33 ms tick 上；实测 20 秒 CPU 0.8 秒（单核 4%）。
+完整安装、卸载和排错说明见 [INSTALL.md](INSTALL.md)。
 
 ## 卡片操作
 
 | 操作 | 效果 |
 | --- | --- |
-| 左键拖拽 | 移动卡片（位置会记住） |
-| 滚轮 | 主页面可选：缩放卡片（0.55×–2.2×，默认）/ 系统总音量 / 无操作 |
-| 点击进度条 | 跳转播放位置（播放器支持 seek 时） |
-| 右键 | 卡片菜单：打开主页面、重新获取歌词、换歌词源、选择歌词、歌词提前/延后、交互穿透、关闭卡片 |
-| 托盘图标双击 | 打开主页面；右键菜单与卡片菜单同款 |
-| Esc | 关闭当前面板 |
+| 左键拖动空白区域 | 移动卡片，位置会被记住 |
+| 滚轮 | 由「设置 → 常规 → 卡片滚轮」决定：缩放卡片（0.55×–2.2×）/ 系统总音量 / 无操作 |
+| 点击进度条 | 跳转播放位置（播放器支持时） |
+| 右键卡片 | 打开主页面、重新获取歌词、换一个歌词源、选择歌词…、歌词提前/延后、交互穿透、关闭卡片、取消 |
+| 托盘图标 | 双击打开主页面，右键是与卡片相同的菜单 |
+| Esc | 关闭当前打开的面板 |
 
-**交互穿透**（卡片菜单或主页三档）：`全部穿透` 时卡片完全不接鼠标，点击落到下层窗口，适合配壁纸或全屏游戏；`只留按钮` 时整张卡片照样透传，只有下面那排「上一首 / 播放暂停 / 下一首」还能点 —— 别人看是全透明的歌词，你随时能暂停。两种穿透下滚轮都用不了（滚轮是卡片的，不是系统的）；要关掉从托盘菜单或主页面来。
+右键里的「歌词提前/延后」默认改的是总体偏移；打开「单曲歌词偏移单独调节」后，它会改成只改当前这首歌，并记下来。
 
-**显示缩放改了会自动重启**：卡片是隐藏着的分层窗口，收不到 Windows 的 DPI 通知，以前只能靠手动重启、而且双击快捷方式只会唤出老进程。现在它会自己比对真实缩放和界面缩放，一旦对不上就带原参数重启一次（日志 `dpi drift` → `dpi restart`）；双击快捷方式也会先判一次，必要时换成新进程再显示。
+**交互穿透** 有三档：
 
-**暂停时隐藏卡片**（设置 → 常规，新安装默认开）：播放器一暂停，卡片 70 ms 内收缩淡出，继续播放立刻回来；老配置里这条键原本是关的，不会自己打开。
+- 关闭：卡片正常响应鼠标。
+- 全部穿透：卡片完全不接鼠标，点击落到下层窗口，适合放在壁纸或全屏游戏上。
+- 只留按钮：卡片其余部分透传，只有底部「上一首 / 播放暂停 / 下一首」还能点。
+
+两种穿透下滚轮都不可用；从托盘菜单或主页面可以改回来。
+
+**暂停与全屏**：
+
+- 「暂停播放时隐藏」默认开启：暂停后卡片约 70 ms 收缩淡出，继续播放后恢复显示。没有播放会话时仍按空闲规则处理。
+- 「有窗口全屏时隐藏卡片」只针对卡片所在的那块屏幕，退出全屏后卡片自己回来。
+- 显示缩放改变后，隐藏着的卡片收不到 `WM_DPICHANGED`。程序会对比窗口的真实 DPI 与 WPF 认为的 DPI，一旦不一致就带原参数自动重启一次；日志里会留下 `dpi drift` 和 `dpi restart`。双击快捷方式同样会先检查一次。
+
+## 外观
+
+中控窗口是 800×540 DIP 的自绘界面，顶部导航为主页 / 外观 / 律动 / 歌词 / 设置 / 关于；「外观」左侧有十个独立页面，切换时标题写作「外观 · 画板」这种形式。窗口四角有 10 px 圆角，关闭只隐藏到托盘，不退出进程。
+
+### 画板与模板
+
+![](docs/readme/board.png)
+
+卡片版式是一份可编辑的模板（`data\layout.ini`）。画板上能看到所有模块：封面、歌名、艺人、专辑、歌词、进度条、按钮、频谱条。拖动模块、改尺寸上限、增删模块之后，按「应用」才会写进模板并重排卡片。
+
+- 拖到一半的改动是草稿：切去别的外观页再回来还在，只有「应用」或「取消」会清掉草稿。
+- 画板与卡片按同一尺度绘制；画板放不下会横向滚动，不会缩小。
+- 同一套尺寸上限也放在画板页：歌名/艺人/歌词长度、封面大小、进度条长度、按钮大小、频谱长度和最大高度。
+- 「封面样式」在画板页选择圆形或方形；方形在画板上立即生效。
+- 右键画板上的模块可以显示/隐藏、删除或添加模块。删掉的模块在模板里真的消失，不会下一帧又被恢复出来。
+- 对齐、同框、长度上限、尺寸这类直接写模板的改动，会同步刷新画板草稿；之后再去拖动画板不会把刚改的值顶回去。
+
+### 外观 · 卡片、主题与面板
+
+| 外观 · 卡片 | 主题配色 |
+| --- | --- |
+| ![](docs/readme/appearance-card.png) | ![](docs/readme/theme.png) |
+
+**卡片页**：整体缩放、整体不透明度、文字阴影、换歌动效。换歌动效总开关在卡片页，下面分别控制「标题上滑淡入」「封面缩放淡入」「歌词淡入」，默认打开。触发时机是内容真正换到新歌的那一刻，不是切歌请求发出的瞬间。
+
+**主题配色**：暗金 / 薄荷 / 樱粉 / 冷灰 / 天青五套预设，以及「跟随封面取色（换歌自动变色）」。一键套色会同时写歌名、艺人、歌词、按钮、进度条填充和频谱/环绕频谱颜色；之后仍可逐项手调。打开跟随封面后，每次换封面都会重新取色，手调的颜色会在下一首歌被覆盖（这是设计行为）。
+
+**面板**在卡片页下方的同一张卡里：
+
+- 「透明背景（只留文字）」是整张面板的总开关；勾上时下面各项整个收起。
+- 可调背景不透明度、圆角大小、背景样式：跟随封面 / 纯色 / 渐变 / 柔雾。跟随封面会用封面主色渐变到底色，「跟随程度」0 等于完全用底色。
+- 柔雾背景把封面放大后模糊再铺到面板下方，可调模糊半径和颜色混合；它和封面图一样在换封面时算一次。
+- 背景描边可选实线 / 虚线 / 渐变 / 发光，可调描边粗细（1–4 DIP）与颜色；渐变模式用第二个颜色作终点。发光是叠一层更宽的半透明轮廓，不用每帧运行的模糊特效。
+- 「背景边缘余量」把面板向四周多留一点空白，模块位置不动；调 0 就是贴着内容。
+- 卡片整体没有投影，只有封面外圈可选的柔光（`ArtHalo`，挂在不旋转的封面容器上）。
+
+### 歌名、艺人与歌词
+
+| 外观 · 歌名 | 外观 · 歌词 |
+| --- | --- |
+| ![](docs/readme/appearance-name.png) | ![](docs/readme/appearance-lyrics.png) |
+
+歌名、艺人、歌词三页结构相同：字号、五档粗细（细 / 常规 / 中等 / 半粗 / 粗）、字体族、对齐（左 / 中 / 右）、颜色、文字渐变。字体选择器列出系统已安装的字体，每行用自己的字体预览，并带搜索框；选「默认字体」会回到卡片内置字体。测量文字宽度和裁剪省略号时用的粗细与字体族，和实际绘制是同一个，所以长标题不会提前截断。
+
+- 歌名页有「歌名与艺人同框」。
+- 文字渐变开启后，用当前文字色作起点、尾色作终点，按 0–360° 角度生成渐变；自适应明暗开关仍然生效。
+- 颜色行的色块可以直接点，也可以按旁边的 `…` 进入取色页手工调（见下文）。
+- **多行歌词**是一个总开关，打开后才会显示行数 1–5、在唱行、非在唱颜色/不透明度、在唱字号倍率、行距这些设置。只有开启且行数大于 1 时模块才会变高，紧接着把下方模块一起下移，画板和卡片使用同一份尺寸计算。在唱行固定在设定的那一行，前后行补空行，切歌时不会上下跳。
+- **长歌词滚动**默认开启：单行歌词超出框宽时不用省略号截断，而是随当前行的进度把整行从左侧平移到右侧，末尾正好露出最后一句。首句、末句都不会被甩出框外。
+- 连续两行文字相同也会正常滚动（按行号或文字变化判断），不会卡住。
+
+### 进度条、按钮、频谱
+
+- 进度条有四种样式：细线 / 胶囊 / 发光 / 分段；可调圆角、粗细、填充色、轨道色，填充与轨道还支持背景明暗自适应。轨道色留空时使用 30% 透明度的洗色（暗背景 30% 白 / 亮背景 30% 深灰），不会和填充色混成一条线。
+- 按钮颜色只认按钮颜色键，不再跟着歌词色走；频谱颜色只认频谱颜色键。空值就是各自的默认色。
+- 频谱条是真实音频：WASAPI loopback 采集系统输出 → 1024 点 FFT → 对数分箱（约 40 Hz–16 kHz）→ 缓冲区峰值，快起慢落。采集失败、设备切换或静音时整排归零，不会伪造波形。
+- 频谱页可调条数、线宽、最小高度、上升/回落速度、颜色、渐变尾色，以及样式（线条 / 圆点 / 镜面）和「峰值保持」。镜面样式从竖直中线向两边延伸；峰值保持会在每根条顶部加一顶短帽，回落速度跟主体自己走。切换样式或峰顶帽时会重建几何缓存。
+- 六个外观页（歌名 / 艺人 / 歌词 / 进度条 / 按钮 / 频谱）都有「背景明暗变化时颜色变化」：一个开关加亮/暗两色（进度条分填充与轨道两对）。采样的是卡片外圈 6 px 的真实屏幕像素，约 10 Hz，用 0.55/0.47 回差；开关打开时对应的手选颜色行变灰，手选值不会删除。卡片隐藏或关闭透明背景时不采样。
+
+### 封面与封面频谱
+
+| 封面 | 封面频谱 |
+| --- | --- |
+| ![](docs/readme/appearance-cover.png) | ![](docs/readme/cover-spectrum.png) |
+
+封面可以是圆形唱片（会慢慢转）或方形封套（不转），形状在画板页选。封面页可调：旋转开关、模糊（0–40）、饱和度、高光压制、色调开关（暖红 / 冷蓝 / 紫罗兰预设、混合程度）、亮度、对比度、色温、色相、暗角。所有像素处理都在新封面的那一次解码里完成（192×192），之后逐帧没有成本；模糊烘进位图，圆盘/封套的边缘和环始终是矢量。
+
+「封面频谱」不是单独模块，而是挂在封面容器里的环形频谱：可开关、可放圈外或圈内、可 180° 反向、条幅可选 64 条独立 / 32 条中线对称 / 32 条过圆心对称、方形封面可选六种贴边与双边对称、跟随封面旋转、长度、最低高度、线宽、间距、灵敏度、颜色，以及亮/暗颜色变化。打开「隐藏封面（只留频谱环）」后只藏封面图像本身，环和频谱仍留着；隐藏时封面柔光也会清掉，不会悬空留一圈光。
+
+### 律动
+
+| 律动矩阵 | 展开一行 |
+| --- | --- |
+| ![](docs/readme/motion.png) | ![](docs/readme/motion-detail.png) |
+
+律动矩阵把音频频段映射到卡片属性：每一行选频段（全频段 20 Hz–16 kHz、低频 20–150 Hz、中频 150 Hz–2 kHz、高频 4–16 kHz，或自定义起止频率）、作用模块（卡片 / 封面 / 歌名 / 艺人 / 歌词 / 进度条 / 按钮 / 频谱）和属性（自由位移、缩放、旋转、不透明度），再调方向角度、基准值、最大偏移、反相、弹簧起振/回落、阈值、灵敏度、响应曲线、包络平滑。
+
+- 「触发」可选连续或踩点。踩点是检测一次鼓点脉冲一下（能量上升沿、带不应期），阈值在「物理手感」里调；首帧只播种不触发，避免开唱瞬间连打十几下。
+- 属性行右侧的「多目标…」可以让同一行同时驱动其他属性；主目标锁定不可改，幅度共用，混用 px 和 ° 时要自己调小。
+- 顶部总开关一次停用全部律动，目标回到基准值，外观预设和卡片的样子不受影响。旁边实时显示帧率和矩阵每帧耗时。
+- 行可以新增、删除、单行启停；最多 12 行，带实时电平条、「测试一下」（不用放歌也能看动作）和折叠的物理手感/幅度范围。律动预设单独保存，最多 10 条，不改变外观。
+
+### 取色页
+
+![](docs/readme/color-picker.png)
+
+任何颜色行右边的 `…` 现在会在中控里打开一个独立的取色页，不再弹旧式小窗口：
+
+- HSV 方块 + 色相条 + 红/绿/蓝滑杆，可以直接拖，也可以改 HEX 值和 RGB 数值框。
+- 填充类颜色（进度条、频谱、封面频谱、面板、描边）额外有透明度滑杆；文字颜色只有不透明色。
+- 拖动时实时预览在卡片上，但打开页面期间不写配置；点「确定」才保存并把颜色记入「最近使用」，点「取消」把原值写回，配置和最近使用都不变。
+- 最近使用颜色以 `;` 分隔保存，去重、最新在前，最多 12 条。
+- 取色页有自己的返回位置，取消或确定后回到原先的颜色页面。
+
+### 预设
+
+![](docs/readme/presets.png)
+
+预设保存的是整套外观状态（`LookPairs()` 里的所有外观键 + 模板 base64），最多 10 条。
+
+- 起名点「保存当前」，表格里可点名称直接改名（回车或点空白处保存），「套用」应用，「×」删除。
+- 套用预设时先把所有外观开关置为关，再覆盖预设里写下的键；预设里没有的新功能一律是关的，不会继承上一次套用的残留。因此想要「透明卡片」，套用后打开透明背景，再「保存当前」覆盖即可。
+- 「恢复默认」只重置外观数值，不动卡片模板，也不删已保存的预设。
+- 律动预设单独一页保存，不混进外观预设。
+
+### 背景明暗、字体与其它
+
+- 背景明暗自适应见「频谱」一节的说明；阈值和采样是基于真实屏幕像素做的，不读取壁纸文件。
+- 卡片透明背景的点击按逐像素 alpha 穿透：透明背景时只有文字和控件能点，空白区域会落到下层窗口。
+- 新用户第一次运行的默认值就是一套完整外观（0.73 缩放、0.94 不透明度、96 px 封面、封面形状圆形等），另外预置 3 套外观预设和 9 套律动预设；旧用户的 `config.ini` / `layout.ini` 不会被覆盖。
+- 中控顶部「主页」可以切界面语言：跟随系统 / 中文 / English。`auto` 使用 Windows 显示语言（`GetUserDefaultUILanguage`），不是 .NET 的当前线程文化。
 
 ## 播放器
 
-内置 11 家，主页里**常显全部**（没装的那几项标「未检测到」、开关点不动），勾选谁就听谁：
+![](docs/readme/players.png)
 
-Apple Music（Windows 版）、Spotify、网易云音乐、QQ 音乐、酷狗音乐、MD3Music、Salt Player、LX Music、MusicBee、Myune Music、Windows 媒体播放器。
+主页「监听的播放器」总是列出全部 11 家：Apple Music、Spotify、网易云音乐、QQ 音乐、酷狗音乐、MD3Music、Salt Player、LX Music、MusicBee、Myune Music、Windows 媒体播放器。没装的显示「未检测到」、开关不可点；默认勾选 Apple Music，当前正在运行的会显示「运行中」。
 
-- 会话来自系统 SMTC（System Media Transport Controls），不注入进程、不读内存。
-- 主页可「重新扫描」或「添加其它播放器…」（自己指定 exe 路径），勾选状态存进配置。
-- 浏览器的媒体会话也会被系统登记成「Music」，默认不绑定浏览器（否则看 B 站也会弹卡片）。
-- 读取不稳的播放器（网易云某些版本一次请求要等很久）不会被一两次失败打断：单次读取 1.5 秒超时，失败时沿用**当前播放器**上一次的标题与进度，换播放器才重置。
-- 同一个播放器可能同时挂着好几个系统会话（网易云常见：真会话 + 几个空壳）。选会话时按「正在播放 + 时间轴 + 位置是否在前进」打分，并且要求换人连续两轮领先，避免在会话之间来回跳（每跳一次封面都要重新等几秒）。按钮发出去的命令会回头核对播放器状态，没反应就在同一播放器上换一个会话/反向再试一次，日志里记 `transport <命令> ok= moved=`。
-- 有的网易云版本整场只上报标题 `Loading`（没有艺人、时长为 0）。这种占位标题会被当成「没有新信息」丢掉，同一播放器沿用上一次真实的歌名，所以卡片不会在播放中途变成 `Loading`。
-- 主页那份播放器列表每 4 秒对一次进程表：播放器开/关都会自己变，不用点「重新扫描」。
-- 绿色版播放器（例如 LX Music 的压缩包版）不写开始菜单、不写卸载项，第一次**运行过**之后会把它的 exe 路径记进配置（`PlayerPath.<key>`），之后关着也照样显示「已安装」，还能用主页的「调试模式启动」。
-- 如果网易云的 SMTC 干脆不可用，设置页顶部有个
-**「网易云读窗口标题识曲」**开关（默认关）：打开后不再读 SMTC，改读网易云自己的窗口标题（歌名 + 艺人）、靠声音判断播放、时长从播放队列或歌词时间戳推。代价是卡片上的播放/暂停/上下曲按钮失效、封面改走 QQ 音乐联网兜底、时长偶尔不准 —— 所以它只是备选，最佳解仍然是给网易云装个把 SMTC 补充完整的插件。
+- 检测走两路：运行中的 SMTC 会话进程，以及开始菜单 / App Paths / 卸载注册信息。列表每 4 秒对一次进程表，播放器开或关都会自己刷新，不用点「重新扫描」。
+- 绿色版播放器（例如 LX Music 的压缩包版）不写开始菜单和卸载项。它第一次**运行过**之后，程序会把 main module 的 exe 路径记进 `config.ini` 的 `PlayerPath.<key>`，之后关着也显示「已安装」，还能用主页的调试模式启动。
+- 「添加其它播放器…」可以自己填 exe 路径或 AUMID。浏览器媒体会话永远不会自动加入名单；要绑定可以手动加，但默认不显示 B 站之类的网页媒体。
+- 所有播放器共用系统 SMTC；不会向播放器注入代码或读取内存。**有的播放器要先在它自己的设置里打开「系统媒体控制 / SMTC / 任务栏歌词」**，否则这里收不到会话。Apple Music、Spotify、Windows 媒体播放器默认开启；网易云、QQ 音乐、酷狗通常要去各自设置里打开。
 
-> **有的播放器要先在它自己的设置里打开 SMTC**，否则 Lyricard 根本收不到它。
-> Apple Music、Spotify、Windows 媒体播放器默认就是开的；**网易云 / QQ 音乐 / 酷狗** 要在各自的
-> 「设置 → 系统/常规」里把「系统媒体控制」「SMTC」「任务栏歌词」一类的开关打开。
+### 会话、按钮与容错
 
-## 时间轴
+一个 AUMID 可能挂多个 SMTC 会话（网易云常见：真会话 + 几个空壳）。选会话时按「播放状态 + 时间轴 + 位置是否在前进」打分，并且要求挑战者连续两轮领先才切换；位置正在前进的会话不会被抢走。每次切会话都会重置封面管线，所以粘滞判定是必要的。
 
-Apple Music 的进度是 3~8 秒才跳一次，所以卡片不用「每次轮询都对齐」：
+- 单次属性读取上限 1500 ms；属性或时间轴读取失败时，同一播放器沿用上次的标题、艺人、时长，只有换播放器才丢弃。
+- 同一播放器的多个会话共用签名时，优先用对象引用判断当前会话，不用签名认错人。
+- `transport` 发出前/暂停/下一首/上一首命令后，会在同 AUMID 的候选会话上重试一次（**不跨播放器**），并比对状态和位置是否真的动了；日志里写 `transport <cmd> ok= moved= aumid=`。
+- 占位标题（`Loading`、`加载中`、`缓冲中` 等）当作「无新信息」，沿用上一次真实歌名，只记一行日志。
+- 暂停/播放状态切换不依赖事件回调：轮询线程正常每 1 秒/2 秒等一次，但每 200 ms 用一次轻量探针 `GetPlaybackInfo()` 看状态，一变就立即读取。实测从按系统媒体键到卡片恢复约 0.4–0.55 秒（剩余延迟在播放器和系统侧）；探针间隔再小不会再快，只会多花 CPU。
 
-- 用会话给的锚点 + 自己的秒表走时间；只在真正跳变时重锚（2 秒死区，2~4 秒最多拉 40%，>4 秒才硬对齐）。
-- 网易云这类完全不报位置的客户端：判据冻结 0.5 秒、跳过重锚，只走自走时钟，并放弃「可信位置」判断。
-- 曲末不抽搐：接近结尾时锁存位置，等下一首真的开始再解锁。
-- 手动微调：歌词页【总体时间轴微调】的四个按钮改的是**全局偏移**；【单曲歌词偏移单独调节】打开后，卡片右键菜单与那四个按钮只改**当前这首**，并且记住（「查看已有…」里可以逐条改/删）。两值是叠加的：最终偏移 = 总体 + 单曲（例：总体 1.0、单曲 -0.5 → 这首用 0.5）。
+### 进度、时钟与偏移
+
+卡片不直接显示播放器的原始位置，而是用自己的时钟走：
+
+- 会话报告一个位置时，记下锚点和锚点时间；之后靠时钟推算，SMTC 的值只在跳变足够大时重锚。普通歌曲 2 秒死区、2–4 秒按 40% 拉，超过 4 秒才硬对齐。
+- **换歌从 0 开始**：切歌那一轮先播种 0，随后 8 秒内只接受与本时钟相差 2.5 秒以内的上报，其余用自己预测的位置并记一行 `zero-start hold`。这样从中间续播的前一两秒可能先显示 0，之后追上；好处是任何「切歌后还报上一首位置」的播放器都不会把进度条甩到中间。
+- 被钉死位置的播放器（网易云、Myune Music 等）不会触发 resync：`Players.ShouldResync` 要求报数真的跳变或移动才重锚；旧版「只前进 / 3 秒不后退」的守卫已经删掉，它正是越到后面歌词越提前的根因。
+- 播放器报告的延迟按播放器单独补偿：Apple Music 1.6 秒，Myune Music 1.0 秒，其他播放器为 0。这是实测后按播放器调的固定值，不是全局补偿。Myune 的桌面歌词比它自己发出的 SMTC 上报早约 1 秒，同一份 LRC 在它那里对、在卡片上整首晚 1 秒；苹果 3~8 秒才跳一次位置，也有自己的上报滞后。
+- 酷狗不发布可靠位置，进度只走自己的时钟，不读 `%APPDATA%\Kugou8\Kugou.ini` 里的位置；它的 ini 只在需要时取 `LastPlayingSongHash` 查时长。
+- 曲末锁存位置，等下一首真的开始再解锁，避免结尾抖动。
+
+**手动偏移**分两层：
+
+- 歌词页「总体时间轴微调」：提前 0.5 / 提前 0.1 / 延后 0.1 / 延后 0.5，写全局 `LyricOffset`。
+- 「单曲歌词偏移单独调节」：打开后，卡片右键菜单和下面的四个按钮只改当前这首歌的单曲偏移，并记在 `config.ini` 里；「查看已有…」列出所有调过的歌，可改名、逐条改偏移、删除。最终偏移 = 总体偏移 + 单曲偏移（例：总体 1.0、单曲 -0.5 → 这首用 0.5）。关掉开关只是不生效，已保存的单曲值不会删。
+
+程序不做自动偏移猜测：试过按播放器滞后建模、自由运行时钟等方案，都没能统一，最后保留手动两层偏移。
+
+### 网易云：调试模式启动与高精度进度（实验）
+
+有些客户端不把真实进度写进系统会话（网易云、酷狗、以及部分版本的 QQ 音乐），卡片只能靠自走时钟估算。主页的「调试模式启动『网易云音乐』」会用播放器自己的 exe 带 `--remote-debugging-port=9222` 重新启动，并顺手打开设置 → 兼容 → 进度读取（实验）：
+
+- 正在播放的网易云会先退出，播放会中断；如果它已经在跑、又没带调试端口，程序会先请手动退出再重试，不会偷偷强杀。
+- 按钮会通过 `PlayerLaunch` 校验端口、等待就绪，并等确认页面里的进度在走之后才启用「进度读取：已开启」。启动成功的窗口会折到任务栏。
+- 读取的是页面里的 `<input type="range">` 的 `value`/`max`（单位秒）；只有正在驱动卡片的播放器才生效。在播放器里拖进度条，卡片会立刻跳过去。读取每 400 ms 轮询，采样按年龄补偿；连不上或数值不刷新时自动退回系统时间轴。
+- 调试端口没有鉴权，同机程序都能连，所以默认关闭。
+- 思路与四层探测参考了 [Lilt2](https://github.com/shanger-shimeng/Lilt2)（上若拾梦 / Finnley_evokia），在此致谢。
+
+如果网易云的 SMTC 完全不可用，`config.ini` 里保留了 `NetEaseWindowMode=True` 这个兜底开关（界面没有入口）：它改读网易云窗口标题里的「歌名 - 艺人」，播放状态看进程音频，时长从播放队列或歌词末行推算。代价是按钮失效、封面走 QQ 兜底、时长可能估错，所以不推荐日常使用。
 
 ## 歌词
 
-- 四源并行：QQ 音乐 / 网易云 / 酷狗 / lrclib（中文歌先问 QQ 与网易云，英文歌先问 lrclib）；本地 `data\lrc\*.lrc` **优先且权威** —— 命中就直接用，越过网络缓存和「找不到」的负缓存。
-- 本地文件按 BOM → UTF-8（严格）→ GBK 依次尝试解码，中文 `.lrc` 不会乱码；只覆盖半首、尾巴很长的歌词也照用（片段过滤只针对网络结果）。
-- 本地 `.lrc` 必须带时间轴（每行以 `[mm:ss.xx]` 开头）；纯文本歌词不接受。
-- 带译文的 `.lrc`（原文、译文、罗马音逐行并列，或译文晚 1~3 秒）**只显示原文**：文件里有重复或极近的时间戳（≤1 秒）时，同一时间戳只保留第一条 —— 原文一块、译文一块的文件按结构调整；时间戳错开的译文文件保留「按文字体系判主语言」的旧算法，但只在没有重复时间戳时启用，分段换语言的歌（韩语主歌 + 英语副歌）一行都不删。`[>zh]译文` 这类 A2 扩展行整行丢弃；每首解析完会记一行 `lrc parse kept=… same_stamp=… untimed=… tags=…` 方便对账。
-- 网络结果打分是**五维**的：标题（原名 / 去括号 / 去装饰四种形态取最高）×2 + 艺人 ×1 + 时长 ×1 + **专辑 ×0.4**（两边都报专辑时才算，否则这一维整体消失、分数与旧版一致）；专辑、标题、时长三项对得上时还有一扇「专辑加成」门（标题 ≥0.95 且专辑 ≥0.90），专治同名翻唱。时长差 >3.5 倍直接判 0，不到 60 秒的试听版直接丢，版本标签不同（live / DJ / 伴奏…）打 0.92；拿不到时长时封顶 0.78。最终分数还会映射成七档（完美 / 极高 / 很高 / 高 / 中 / 低 / 很低），日志记 `mt=` 方便对账。单时间戳的整篇丢掉。
-- 网络抖动（连接被重置、超时）会立刻重试一次；这一次仍然失败的话**不会**写成「没有歌词」的负缓存，10 秒、12 秒后各再试一次 —— 否则一次断网就会让这首歌沉默六小时。升级到本版时会把旧版误写的这类标记清空一次。
-- 「选择歌词…」列出候选并显示匹配度（≥0.88 绿、≥0.70 琥珀），挑一个就固定下来。
-- **署名行不算歌词**：以 `作词 / 作曲 / 编曲 / 制作 / 混音 / 母带 / 和声 / 各类乐器 / 特别支持 / 鸣谢 / Lyrics by` 开头且不超过 30 字的行、`银：` 这种 ≤8 字的人名标注行、以及整行被括号包住且含「未经许可 / 著作权 / ALL RIGHTS」这类法定措辞的行，解析阶段就丢掉（日志 `lyrics dropped N credit line(s)`）。实测《起风了》61 行压到 58 行、首行从「小提琴：须磨和声」变成「这一路上走走停停」。
-- 搜索是**三级阶梯**：`歌名 + 艺人 + 专辑` → `歌名 + 艺人` → 只搜歌名；三级结果按「歌名 + 艺人 + 时长」去重后一起打分，末级兜底也不会把翻唱当成原唱（艺人分太低照样过不了门槛）。
-- 缓存按需清理（间隔天数可设，默认只记日期不自动删），可导出到 `data\lrc-export\`。
-- **播放帧率**（歌词页最下方）：卡片自己的刷新上限，30 / 60 两档，默认 60。60 让长句平移更顺滑，但分层窗口每帧要推一张整图，CPU 与 GPU 占用更高；30 更省电，长句滚动会有轻微台阶。改完立即生效、不用重启；显示器刷新率低于所选项时，实际帧率跟着显示器走。同一上限也管多行歌词、卡拉 OK 高亮、进度条与频谱条（它们共用卡片那一拍）。
-- 另有一路 **AMLL 公开词库**（`amll-dev/amll-ttml-db`，CC0、只取数据不并代码）：按各平台自己的歌曲 ID 去 `ncm-lyrics/`、`qq-lyrics/` 取 TTML，和平台 LRC **一起打分**（行数 + 覆盖时长，分低的让位），没命中就照旧走平台接口。缓存在 `data\ttml\`，未命中记 7 天负缓存，不会每次都白等超时。设置页「歌词增强」可以关掉。
+![](docs/readme/lyrics.png)
 
-## 高精度进度（实验，默认关）
+### 来源与本地文件
 
-网易云这类客户端不把真实进度写进系统会话，卡片只能靠自走时钟估。设置页「进度读取（实验）」打开后，改用播放器**自带调试端口**直接读页面：
+歌词来源优先级：本地 `data\lrc\` 是**最高且权威**的来源，命中就直接用，绕过网络缓存和负缓存；其余并行问 QQ 音乐、网易云音乐、酷狗、lrclib（中文歌顺序 QQ → 网易云 → 酷狗 → lrclib，英文歌 lrclib 优先）。第一个过门槛的胜出，再给 0.7 秒宽限让更高分翻盘；单个源 4 秒超时。命中缓存后不联网。
 
-- 最省事的用法：主页「调试模式启动」卡里的按钮 —— 它用网易云自己的 exe 带 `--remote-debugging-port=9222` 重新启动（**正在播的会先退出，播放会中断**），启动后把它的窗口折到任务栏，并顺手打开进度读取。成功不弹窗，按钮旁直接显示「进度读取：已开启」；失败会告诉你卡在哪一步。
-- 也可以自己给快捷方式加 `--remote-debugging-port=9222` 再启动；播放器已经在跑时再带参启动只会唤醒旧实例，端口不会开。
-- 读的是页面里的播放进度条（`<input type="range">` 的 `value`/`max` 是浮点秒），没有媒体元素时退回时间文本；只对**正在驱动卡片的那个播放器**生效，另一个播放器的端口不会影响它。
-- 在播放器里拖动进度条，卡片会立刻跟过去（这条跳变直接采信页面的进度条，不再受「网易云时间轴不可信」那套启发式限制）。
-- 读取是 400 ms 轮询 + 2.5 s 缓存，卡片只在新样本到达时对齐一次、并按样本年龄补偿，所以进度条不会来回跳。
-- 端口没有鉴权，同机任何程序都能连，所以默认关闭；连不上、数值不刷新都会自动退回系统时间轴，不报错。
-- 思路与四层探测参考了 [Lilt2](https://github.com/shanger-shimeng/Lilt2)（上若拾梦 / Finnley_evokia）的 CEF 读取器，在此致谢。
+- 本地歌词放在程序目录下的 `data\lrc\`，文件名用 `歌名 - 艺人.lrc`。只写时间轴歌词：每行以 `[mm:ss.xx]` 开头，纯文本歌词不接受（日志会写 `local file has no timed lines (plain text?)`）。
+- 本地文件按 BOM → 严格 UTF-8 → GBK(936) 依次解码，中文不会乱码。
+- 本地文件不受「片段过滤」影响（那是给网络结果的），只覆盖半首也照用。
+- 同名歌曲按**原始文件名**在 ` - ` / ` – ` / ` — ` 处拆标题和艺人：艺人相似度 ≥0.45 才算命中；同名但不同艺人的文件压到 0.60，低于门槛，自动退回网络源。文件名没有分隔符的保留一个标题前缀兜底（0.90）。
+- 双语的 `.lrc`（原文、译文、罗马音分行并列，或译文晚 1–3 秒）只显示原文：同一时间戳（≤1 秒）只留第一条，`[>zh]` 这类 A2 扩展行整行丢弃；时间戳错开的译文按文字体系判主语言，保留能区分韩语/英语等分段换语言歌的算法。
+- 「换一个歌词源」跳过当前源重取一次，这次不写缓存；跳过本地文件也不写，避免网络版永久压住自己的 `.lrc`。
+- 「导出歌词（分享用）」把缓存导出到 `data\lrc-export\`（`歌名 - 艺人.lrc`，剥掉内部头），**不会写进 `data\lrc`**，避免被本地源接管导致换源失效；想自用请手动挪过去。
+- 「选择歌词…」列出候选与匹配度（≥0.88 绿色、≥0.70 琥珀色），选中后固定下来。
 
-## 更新
+### 匹配、打分与清洗
 
-「关于」页 → 检查更新：读 GitHub Releases 的最新版本，比版本号；有新版会显示大小，点「下载并安装」静默下载到临时目录，先校验资产摘要（sha256），再验 `sha256sums.txt.sig` 的 RSA-2048 签名，两者都过才替换 exe 并重启；缺摘要或缺签名一律拒绝。不改注册表、不写系统目录。
+- 网络结果按五维打分：歌名（原名 / 去括号 / 去装饰等形态取最高）×2、艺人 ×1、时长 ×1、专辑 ×0.4。只有两边都报专辑时专辑维度才计入，否则这一维整体消失，分数与旧版一致。专辑侧目前只有网易云和 iTunes 提供；播放器侧的专辑从会话的 `Album` 一路传进歌词查询。
+- 接受门槛：歌名 ≥0.80 且（艺人 ≥0.45，或艺人 ≥0.30 且时长差 ≤8 秒）。另有一扇「专辑加成」门：标题 ≥0.95、专辑 ≥0.90 且时长不冲突时可放行同名翻唱；时长差 >3.5 倍直接判 0；不到 60 秒的试听版丢弃；版本标签（live / DJ / 伴奏等）不同打 0.92；拿不到时长封顶 0.78。
+- 分数映射成七档（完美 / 极高 / 很高 / 高 / 中 / 低 / 很低），日志记录 `mt=`，方便对账。歌词若把三行以上塞进三秒会被降权，避免「挤成一团」的假歌词胜出。
+- 搜索分三级：`歌名 + 艺人 + 专辑` → `歌名 + 艺人` → 只搜歌名；三级结果按「歌名 + 艺人 + 时长」去重后统一打分，末级兜底不会把翻唱当原唱。
+- **署名行与演唱标注行不是歌词**，解析阶段就丢掉：以作词/作曲/编曲/制作/监制/出品/混音/母带/和声/各类乐器/特别支持/鸣谢/感谢/Lyrics by 等开头且不超过 30 字的行；不超过 8 字且以冒号结尾的人名标注（例如「银：」）；整行在括号里且包含「未经许可 / 授权 / 版权 / 著作权 / 翻录 / ALL RIGHTS」等法定措辞。日志会记 `lyrics dropped N credit line(s)`。
+- 网络失败（连接重置、超时等）会立即重试一次；仍失败时不会写成「没有歌词」的 6 小时负缓存，取词后 4 秒和 12 秒各再试一次，换歌即放弃。切歌后网络失败清除旧的 `.miss`。
+- 本地歌词没有时间轴时不会平均铺开；2026-11-28 已确认不做静态铺满。
 
-## 隐私
+### 歌词增强：AMLL TTML 与音频辅助
 
-- **无遥测、无账号、无统计**：只在取歌词/封面和检查更新时联网：歌词源（本地文件、QQ、网易云、lrclib、酷狗）、封面兜底（iTunes、QQ）与 GitHub Releases API；没有任何后台上报。
-- 日志（`data\amc.log`）**会记录歌名、艺人、专辑名**，以及歌词接口的请求结果（查询串里带着歌名）—— 排错必需，贴到 issue 之前请先自己看一眼能否公开；不记账号，也不做播放历史汇总。本机路径在写入前会被替换成 `%APPDATA%` / `%APPDIR%` 这类占位符，超过 5 MB 自动轮转成 `amc.log.1`；「关于 → 导出诊断日志」打包的是同一份内容。
-- 注册表只写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Lyricard`（开机自启，可在主页关）。
-- 权限是 `asInvoker`：不需要管理员。
-- **exe 没有代码签名**：SmartScreen / 杀软可能对首次运行提示；请只从本仓库 Releases 下载，并用发行页的 sha256 自行校验。内置更新器只会覆盖「摘要与签名都校验通过」的文件，资产缺摘要或签名时直接拒绝并提示手动下载。
-- 第一次**手动**打开主页面时会提示一次「这是免费开源软件，付费购买请退款并举报商家」，之后不再弹（`--background` 自启不会弹）。
+设置 → 兼容里有两项实验功能：
 
-## 快速使用
+- **歌词增强（优先使用 AMLL 的 TTML 词库）**：按各平台歌曲 ID 从 AMLL 公开词库取 TTML（CC0，只取数据不并代码），和平台 LRC 一起打分（行数 + 覆盖时长，分低的让位），没命中就照旧用平台 LRC。TTML 命中后按每个字/词的时间逐字点亮，不需要等整行。缓存 `data\ttml\`，未命中记 7 天负缓存。长歌词滚动开启时该项会暂时锁定为关。
+- **音频辅助同步（实验性，按人声开口切词）**：到点先不切词，分析系统声音 300–3400 Hz 电平，等它从「安静谷」里抬起来再切（最多等 0.8 秒，不需要麦克风）。纯乐器段或念白多的歌可能误判，被等满整窗的行超过三分之一就自动关掉这一首。只影响歌词，不动进度条。
 
-Release 页给三个文件，按需要挑一个：
+## 设置
 
-| 文件 | 适合 |
+| 设置 · 常规 | 设置 · 兼容 |
 | --- | --- |
-| `Lyricard-v0.5.16.zip` | 完整包（`INSTALL.md` / `LICENSE` / `README.md` / `Make shortcut.cmd` 都在里面） |
-| `Lyricard-v0.5.16.exe` | 只要程序本体；放进任意有写权限的目录就能跑，`data\` 会建在它旁边 |
-| `sha256sums.txt` | 上面两个文件的 SHA-256，想核对就核对 |
+| ![](docs/readme/settings-general.png) | ![](docs/readme/settings-compat.png) |
 
-1. 解压到**自己有写权限**的目录（例如 `%USERPROFILE%\Apps\Lyricard`），别放 `C:\Program Files`。
-2. 双击 `Lyricard.exe`。第一次会问你放个桌面快捷方式（也可以稍后双击 `Make shortcut.cmd`）。
-3. 打开播放器开始播，卡片出现在屏幕右上角；没有播放器时卡片不显示，托盘图标在。
-4. 想改版式：托盘双击 → 「外观」→ 画板。
+- **常规**：交互穿透三档、卡片滚轮三档、全屏时隐藏、暂停播放时隐藏。
+- **兼容**：AMLL 歌词增强、音频辅助同步、进度读取（实验）、插件状态（网易云 BetterNCM 等检测）。
+- 主页：界面语言、开机自动启动、调试模式启动「网易云音乐」、监听的播放器列表、重新扫描、添加其它播放器。
+- 关于：检查更新、启动时检查更新、导出诊断日志、卸载、反馈入口。
+- 歌词页底部：「播放帧率」30/60 两档，默认 60。只有在长句正在平移、且上限为 60 时才按 60 fps 绘制，其余时候是 30 fps。60 时卡片分层窗口每帧推整张位图，长句平移更顺，CPU/GPU 占用更高；30 更省电但长句会有轻微台阶。实际帧率还会受显示器刷新率限制，改完立即生效，不用重启。
+- 歌词页中部：总体时间轴微调、单曲歌词偏移单独调节、缓存统计/上限（MB，超限按最旧删除；手放在 `data\lrc` 的不动）、导出歌词、打开数据目录、选择当前歌曲歌词、按间隔自动清理。
 
-单文件 exe 不附带 `INSTALL.md`，安装/卸载/排错的完整说明见仓库里的 [INSTALL.md](INSTALL.md)；内置更新器只认 zip，手动装 exe 的话以后自己下载新版覆盖即可。
+## 隐私、更新与卸载
+
+- **无遥测、无账号、无统计**。联网只发生在取歌词（本地文件、QQ、网易云、酷狗、lrclib、AMLL 词库）、封面兜底（iTunes、QQ）和检查更新（GitHub Releases API）。
+- 日志 `data\amc.log` 会记录歌名、艺人、专辑名和歌词接口的请求结果（查询串里带有歌名），排错时需要这些；贴到 issue 前请先自行确认能否公开。日志不记账号，不做播放历史汇总；本机路径在写盘前替换为 `%APPDATA%` / `%APPDIR%` 这类占位符，超过 5 MB 自动轮转为 `amc.log.1`。关于 → 导出诊断日志导出的是同一份内容。
+- 注册表只写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Lyricard`（开机自启，可在主页或托盘关闭）。权限是 `asInvoker`，不需要管理员。
+- **exe 没有代码签名**，SmartScreen 或杀软首次运行可能提示。请只从本仓库 Releases 下载并用发行页的 SHA-256 校验。内置更新器检查 GitHub 最新 release，只下载 zip 里的 exe 并核对 GitHub asset 的 SHA-256 摘要，缺摘要或校验不过直接拒绝并提示手动下载；旧的离线签名校验已在 v0.5.12 整套删除。
+- 卸载：托盘菜单「卸载…」或 `Lyricard.exe --uninstall [--silent]`。它会停掉所有副本、删除开机自启、把 `data\lrc`、`data\lrc-export`、`layout.ini`/`layout.ini.prev` 移到同目录的 `Lyricard-Backup-<时间戳>\`，再删除其余 `data\`、exe（延时删除）和变空的目录；旧版留在 `%APPDATA%` 的文件夹不会动。
+- 第一次手动打开主页面时会提示一次这是免费开源软件；付费购买请退款并举报卖家。自启和 `--background` 不弹这个提示。
+
+## 性能与限制
+
+- 卡片是分层窗口，透明背景时每帧把整张画面推给桌面合成器；13% 左右单核 CPU 的占用主要来自这里，改用更低帧率只能省一部分。真正要省得改渲染架构，目前没做。
+- 帧率只有两档：`FrameCap >= 60 && 长句正在平移 ? 60 : 30`（长句滚动时按上限走，其余时候不降帧）。
+- 只认 Windows 媒体会话（SMTC）；浏览器标签永不自动入列。网易云、酷狗和部分 QQ 音乐版本不报位置，进度靠本地推算；歌词拿不到时会明确显示三种状态：`♪ Waiting for music`、`♪ Instrumental · no lyrics`、`♪ No lyrics available`。
+- 封面处理只在换封面时做一次；自动背景采样只在卡片可见时运行。双屏、混合 DPI、150% 缩放和 Win10 的实测组合见 [docs/compatibility.md](docs/compatibility.md)。
+- 更多能力边界见 [docs/known-limitations.md](docs/known-limitations.md)。
 
 ## 自己编译
 
-仓库里没有工程文件，用系统自带的 csc 直接编译：
+仓库没有工程文件，用 Windows 自带的 C# 编译器直接构建：
 
 ```bash
-LYRICARD_INSTALL="/path/to/your/install" bash build.sh   # 编译 + 部署（不设变量只编译）
-bash build.sh dist       # 另外生成 dist/Lyricard-v0.5.16.zip（并复制到桌面、清掉桌面上其它版本的 zip）
-bash build.sh desktop    # 同 dist
-bash tools/smoke.sh      # 编译完跑一遍冒烟测试（解析/多行窗口/更新器换文件/卸载保留歌词与版式/配置回退）
-cmd /c tools\test.cmd     # 全套测试：cfg 往返 + 布局自检 + 冒烟（CI 对 PR 跑的就是这一条）
+# 在 Git Bash / MSYS 中：只编译到 bin\
+bash build.sh
+
+# 编译并部署到指定目录（先结束正在运行的 Lyricard）
+LYRICARD_INSTALL="/path/to/install" bash build.sh
+
+# 另外打发行 zip（并复制到桌面、清掉桌面其它版本的 Lyricard-v*.zip）
+bash build.sh dist
+
+# 没有 bash 时：读取 build.sh 的版本号和源文件清单进行编译
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 -Deploy "E:\path\to\install"
 ```
 
-- 纯 C# 5、无 XAML、无第三方库、无 NuGet 依赖；`build.sh` 里显式列出源文件，新增文件记得加进去。
-- 构建是**字节可复现**的：同一份源码 + 同一个 `csc.exe` 编译两次，`exe sha256` 相同；`build.sh dist` 两次得到同一个 zip。做法与验证见 [docs/reproducible-build.md](docs/reproducible-build.md)。
-- 发布 zip 里带 `SOURCE.txt`（版本、commit、编译器哈希、每个源文件的 sha256），用来在别处重建并逐字节对照。
-- `tools\test.cmd` 是本地和 CI 共用的唯一测试入口：依次跑 `run-cfgtest.cmd`、`run-layouttest.cmd`、冒烟测试，任一失败即退出码 1；两个 `.cs` 测试夹具编译到 `%TEMP%`，不弄脏工作区。
-- `tools/smoke.cs` 通过反射加载 `bin/Lyricard.exe`，只用临时目录、不联网、不开窗口；改动这四块逻辑时先跑它。
-- CI（`.github/workflows/build.yml`）在 `windows-latest` 上跑同一份脚本；Git-Bash 会改写 `/r:...` 这类参数，脚本里 `export MSYS2_ARG_CONV_EXCL="*"` 关掉了这个行为。
+- 纯 C# 5、WPF 无 XAML、无第三方库、无 NuGet。`build.sh` 里是显式源文件清单，新增 `.cs` 记得加进去；版本号只在 `build.sh` 的 `VERSION` 一处，构建脚本会生成 `src/VersionInfo.g.cs`。
+- `bash tools/smoke.sh` 编译后跑冒烟测试（解析、多行窗口、更新器换文件、卸载保留歌词与版式、配置回退、取色/封面等）。`cmd /c tools\test.cmd` 是本地和 CI 共用的完整入口：配置往返 + 布局自检 + 冒烟，任一失败返回 1。
+- 构建字节可复现：同一份源码和同一个 `csc.exe` 编译两次，exe 的 SHA-256 相同；`build.sh dist` 两次得到同一个 zip。原理和验证见 [docs/reproducible-build.md](docs/reproducible-build.md)，发行 zip 里有 `SOURCE.txt` 记录版本、commit、编译器哈希和每个源文件的 SHA-256。
+- 拆分重构有守卫：`bash tools/motion-check.sh` 比较两个 revision 的方法名多重集和代码行增长，`.git/hooks/pre-commit` 会在看起来像拆分的提交上强制跑；`tools/install-hooks.sh` 可安装钩子。`MOTION_SKIP=1 git commit` 可跳过一次。
+- CI（`.github/workflows/build.yml`）在 `windows-latest` 上跑 `tools/test.cmd`；Git-Bash 会改写 `/r:...` 这类参数，`build.sh` 里已设 `MSYS2_ARG_CONV_EXCL="*"`。
 
 ## 文档
 
@@ -219,64 +322,30 @@ cmd /c tools\test.cmd     # 全套测试：cfg 往返 + 布局自检 + 冒烟（
 | 为什么某些事「就是这样」、哪些是能力边界 | [docs/known-limitations.md](docs/known-limitations.md) |
 | 卡片不出现 / 没歌词 / 对不上时间，怎么查 | [docs/troubleshooting.md](docs/troubleshooting.md) |
 | 构建为什么可复现、SOURCE.txt 怎么用 | [docs/reproducible-build.md](docs/reproducible-build.md) |
-| 更新包怎么校验（只认 SHA-256 摘要，不再有离线签名） | [docs/known-limitations.md](docs/known-limitations.md) |
-| 歌词匹配与可靠性、时钟与位置 | [docs/lyric-reliability.md](docs/lyric-reliability.md)、[docs/clock-and-position.md](docs/clock-and-position.md) |
+| 歌词匹配与可靠性、时钟与位置模型 | [docs/lyric-reliability.md](docs/lyric-reliability.md)、[docs/clock-and-position.md](docs/clock-and-position.md) |
+| 模块化分层与扩展点 | [docs/MODULAR-PLAN.md](docs/MODULAR-PLAN.md) |
+| 每个版本的对外说明 | [docs/release-notes-v0.5.N.md](docs/) |
 
-## 已知限制
+## 许可与致谢
 
-只认 Windows 媒体会话（SMTC）；浏览器标签永不入列；网易云 / 酷狗不报位置，进度靠本地推算；
-透明卡片的点击按逐像素 alpha 穿透；封面调节只在换封面时算一次。
+MIT，见 [LICENSE](LICENSE)。
 
-完整的 18 条（含同名歌、译文交替、无前奏歌、未签名 exe 等）见
-[docs/known-limitations.md](docs/known-limitations.md)。
+歌词来自 QQ 音乐 / 网易云音乐 / 酷狗 / lrclib 的公开接口与 AMLL 公开词库（只取数据不并代码），均为非官方接口，仅供个人同步显示；图标与界面素材自绘，字体使用系统已安装字体。
 
-### High-precision position (experimental, off by default)
-
-Players such as NetEase never publish a real position through the system session, so the card estimates it with its own clock. Turning on **Progress readout (experimental)** in Settings makes it read the player's own debug port instead:
-
-- start the player with `--remote-debugging-port=9222` (9223 for LX Music). The player must be started with that flag; the switch never restarts a running player.
-- the reader takes the page's progress bar (`value`/`max` of an `<input type="range">` are float seconds) and falls back to the time text; it only applies to the player that is driving the card.
-- the port has no authentication and any local program can connect, so it stays off by default; a failed or frozen read falls back to the system timeline silently.
-- credit: the four-layer approach follows [Lilt2](https://github.com/shanger-shimeng/Lilt2) (上若拾梦 / Finnley_evokia).
+调试端口读取（`src/CdpBridge.cs`）的四层探测思路参考 [Lilt2](https://github.com/shanger-shimeng/Lilt2)（上若拾梦 / Finnley_evokia），按其「不用署名」的意愿保留行内致谢。
 
 ## English
 
-**Lyricard** is a floating lyrics card for Windows 10/11, built with plain C# 5 + WPF and nothing else: one exe, no installer, no admin rights, no third-party libraries.
+**Lyricard** is a floating lyrics card for Windows 10/11. It reads the current track from the system media session (SMTC), so it never injects into or reads memory from the player. One exe, no installer, no admin rights, no third-party runtime — it uses the .NET Framework 4.x that ships with Windows. Everything it writes lives in a `data\` folder next to the exe.
 
-- **Ten look pages** (v0.4): a left rail splits the Look tab into board / card / title / artist / lyrics / progress / buttons / spectrum / cover / presets; the heading reads "Appearance · Board". The rail fades in row by row and every page switch fades, with no flicker on in-place rebuilds. Unsaved board edits survive the switch (only Apply / Cancel drop them).
-- **Defaults mirror the author's own card**, so a fresh install already looks right: 0.73 scale, no wheel action, cover saturation 0.2 / highlight 0.08, spectrum 300 px wide on 18 px, button colour `#FFC9CCD2`, three built-in presets, and a Reset-defaults button on the Presets page that only touches look values.
-- **Template, not hard-coded layout.** v0.3 moved the card's geometry into `data\layout.ini`. The Look page starts with a sketch pad: every module (cover, title, artist, album, lyrics, progress, controls, spectrum) is a dashed box you can drag; Apply commits it to the card, Cancel reverts the last apply, Refresh re-reads the template. Board and card render at the same scale, and the card grows to fit its content instead of keeping margins.
-- **Per-module controls**: alignment, char-count width caps (the box is the text box, overflow ellipsizes), optional single-line title + artist, per-module font size and **weight** (five steps).
-- **Colours follow the backdrop**: six look pages can each switch on a light/dark pair, sampled from a 6 px ring around the card ten times a second (0.55/0.47 hysteresis). While it runs, that page's hand-picked colour row dims out; the values stay. Empty track colour means a 30% wash so the fill never merges into the track.
-- **One player can expose several sessions** (NetEase often shows one real session plus a few shells). Lyricard scores them by playing state, timeline and whether the position is advancing, and only switches when a challenger leads for two polls — every switch restarts the cover pipeline. Media commands are verified after sending: if nothing moved, it retries on another session of the same player or flips the command, logging `transport <cmd> ok= moved=`.
-- **NetEase quirks are handled, not hidden**: some builds report the title `\"Loading\"` for a whole session (no artist, zero duration) — such placeholder titles are dropped and the last real track is kept. If NetEase offers no working metadata at all, a switch at the top of Settings reads the client's own window title instead, taking playing state from its audio and the duration from its queue or the lyric timestamps; it costs the transport buttons and a network-fetched cover, so it is a fallback.
-- **The home page keeps itself honest**: the player list re-checks the process table every 4 s, so starting or closing a player updates the row without pressing Rescan; a portable build that never registered itself (LX Music's zip) is remembered the first time it actually runs, and then stays "installed" even when closed.
-- **The settings tab has its own rail too**: General (click-through, wheel, full-screen hiding) and Compatibility (lyrics boost, progress readout, plugin status).
-- **Debug-port reading, one click**: with NetEase selected, the *Debug-mode launch* card on the home page restarts it with `--remote-debugging-port=9222`, folds its window away and switches the reader on — silently, because success is visible in the card itself. Dragging the player's progress bar moves the card immediately, and the readout is anchored once per sample (age-compensated), so the bar never bounces.
-- **Presets** store the look *and* the template, so applying one restores the whole card, not just its colours.
-- **Cover treatment**: circle/square, spin (round only), size, saturation, highlight rolloff, brightness, contrast, warmth, hue, vignette, and a duotone ramp (dark stop → light stop, with mix). All of it runs inside the single pass that already happens when the art changes, so it costs nothing per frame.
-- **Spectrum bars** are real: WASAPI loopback → 1024-point FFT → log-spaced bands, with configurable count, thickness, attack, release and colour. If capture is unavailable the row reads silence rather than faking a waveform.
-- **Ten players** out of the box (Apple Music, Spotify, NetEase, QQ Music, Kugou, MD3Music, Salt Player, LX Music, MusicBee, Windows Media Player); the home page always lists every one of them and dims the ones it cannot see on this machine; positions come from SMTC anchors plus the card's own clock, with per-player handling for clients that lie about state or never report a position.
-- **Lyrics** come from QQ Music, NetEase, Kugou and lrclib in parallel, plus local `.lrc` files; a picker lists candidates with match percentages. An optional AMLL corpus (CC0) adds TTML timing for NetEase and QQ Music, scored against the platform lyric instead of always winning. A fetch that dies on the wire is retried once and never cached as "no lyrics"; upgrading to this build clears the stale markers earlier versions left behind. Bilingual LRC files that list the original, its translation and a romanization as separate rows now show **the original only**: the song's own script is detected first (or taken from the title/artist), and only files where nearly every row alternates scripts are treated as translations — a Korean verse followed by an English chorus keeps every line.
-- **First run** shows one notice when the window is opened by hand: this is free and open source, so a paid copy means a reseller — ask for a refund and report them. It never appears on autostart.
-- **Privacy**: no telemetry, no account, no analytics. The only network calls are lyric lookups and the GitHub Releases API for the updater; the only registry write is the `HKCU\...\Run` autostart entry. The log (`data\amc.log`) **does record song titles, artists and album names**, along with lyric lookup results whose URLs carry the title — that is what makes a bug report diagnosable, so read it before posting. Paths are replaced with `%APPDATA%` / `%APPDIR%` placeholders before writing, and the file rotates at 5 MB.
+![card](docs/readme/card.png)
 
-Build: `bash build.sh` (in-box csc, explicit file list; set `LYRICARD_INSTALL` to deploy), `bash build.sh dist` for a zip. MIT licensed.
-
-## 许可
-
-MIT，见 [LICENSE](LICENSE)。歌词来自 QQ 音乐 / 网易云音乐 / lrclib 的公开接口，非官方，仅供个人同步显示；图标与界面素材自绘，字体使用系统字体。
-
-调试端口读取（`src/CdpBridge.cs`）的四层探测思路参考 Lilt2（上若拾梦 / Finnley_evokia），按 MIT 与作者「不用署名」的意愿保留行内致谢。
-
-### 酷狗：位置来自它自己的 ini（v0.4.9）
-
-酷狗不发布播放位置，Lyricard 读它每 30 秒写入 `%APPDATA%\KuGou8\KuGou.ini` 的
-`LastPlayingSongPos`，再补三秒（实测文件比扬声器落后约三秒；关掉这个补偿时，同一首歌需要
-把歌词偏移调到 +3 才对得上）。**读不到 ini 时不会卡住**：位置退回秒表（换歌从 0 起、按真实
-时间前进），进度条、歌词、封面照常，只是拖进度条后要等下一首才重新对齐。
-
-歌词里额外有两道闸：同一份歌词若把三行以上塞进三秒会被降权换源；繁体版只有在没有同等质量
-的简体版时才显示。
-
-预设完整性：预设覆盖**全部**外观设置（颜色、字体、渐变、面板与描边、频谱样式、换歌动效、透明背景、跟随封面取色都算），套用时先把所有外观开关置为「关」，再覆盖预设里写下的键。所以旧预设里没有的新功能一律是关的，不会继承上一次套用的残留。想要透明卡片，就在套用后打开「透明背景」再「保存当前」覆盖那个预设。
+- **11 players**: Apple Music, Spotify, NetEase Cloud Music, QQ Music, Kugou, MD3Music, Salt Player, LX Music, MusicBee, Myune Music and Windows Media Player. The home page lists all of them and refreshes every 4 seconds; portable players (e.g. LX Music) are remembered once they have actually run once.
+- **Editable layout**: the card is driven by `data\layout.ini`; the Board page lets you drag every module (cover, title, artist, album, lyrics, progress bar, buttons, spectrum bars), apply/cancel, add or remove modules, and change size limits and the cover shape. Unsaved drags survive switching pages; only Apply or Cancel drops them.
+- **Appearance has ten independent pages**: Board, Card, Title, Artist, Lyrics, Progress bar, Buttons, Spectrum, Cover, Presets. The Card page has a panel with cover-tinted / solid / gradient / frost backgrounds, solid / dashed / gradient / glow outlines, rounded corners, opacity and margin, five colour themes and a "follow cover" toggle; the Cover page has a circular spectrum widget around the cover and a "hide cover artwork" switch that leaves only the ring.
+- **Colour picker**: every colour row opens an in-app HSV picker page with hue / saturation / brightness, RGB and HEX input, an optional alpha slider for fill colours, live preview on the card, 12 recent colours, and a Cancel/Apply confirmation.
+- **Lyrics**: local `data\lrc\*.lrc` files are authoritative and checked first (UTF-8 or GBK, must be time-tagged); otherwise QQ Music, NetEase, Kugou and lrclib are queried in parallel. Matching uses title, artist, duration and album with a seven-tier match type; credit lines (作词/作曲/编曲/制作/混音/…, short "name:" labels and copyright notices) are dropped during parsing. Optional AMLL TTML lyrics (CC0) can add per-character karaoke timing. Per-song and global lyric offsets are adjustable.
+- **Clock**: progress comes from an anchor plus a free-running clock, not from raw SMTC values. The first eight seconds after a track change only accept reports near the predicted position, so fake early positions from players like QQ Music are ignored. Per-player report-lag compensation is applied for Apple Music (1.6 s) and Myune Music (1.0 s). Pause/play changes are picked up by a light 200 ms probe instead of waiting for the full poll.
+- **Motion**: a WASAPI-loopback → 1024-point FFT → log-band spectrum drives a reactor matrix that can modulate card / cover / title / artist / lyrics / progress / buttons / spectrum properties (offset, scale, rotation, opacity), with continuous or beat-triggered mode and multi-target rows.
+- **Privacy / updates**: no telemetry, no accounts. The only network calls are lyric lookups, cover fallbacks and the GitHub Releases API. `data\amc.log` records titles, artists and albums for diagnosis; paths are redacted and the file rotates at 5 MB. The only registry write is the per-user `Run` entry for autostart. The exe is not code-signed; verify the SHA-256 from the release page. The built-in updater verifies GitHub's SHA-256 asset digest.
+- **Build**: `bash build.sh` compiles with the in-box `csc.exe` and an explicit source list; set `LYRICARD_INSTALL` to deploy. `bash build.sh dist` produces the release zip. Builds are byte-reproducible. MIT licensed.
