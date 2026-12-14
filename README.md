@@ -3,7 +3,7 @@
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](docs/compatibility.md)
-[![Version](https://img.shields.io/badge/version-v1.0.0-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
+[![Version](https://img.shields.io/badge/version-v1.0.1-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
 [![Runtime](https://img.shields.io/badge/runtime-.NET%20Framework%204.x-512bd4.svg)](docs/compatibility.md)
 
 **一张浮在桌面上的歌词卡片。**
@@ -170,7 +170,7 @@ Release 页面有三类文件：
 
 - 背景明暗自适应见「频谱」一节的说明；阈值和采样是基于真实屏幕像素做的，不读取壁纸文件。
 - 卡片透明背景的点击按逐像素 alpha 穿透：透明背景时只有文字和控件能点，空白区域会落到下层窗口。
-- 新用户第一次运行的默认值就是一套完整外观（0.73 缩放、0.94 不透明度、96 px 封面、封面形状圆形等），另外预置 3 套外观预设和 9 套律动预设；旧用户的 `config.ini` / `layout.ini` 不会被覆盖。
+- 新用户第一次运行的默认值就是一套完整外观（0.73 缩放、0.94 不透明度、92 px 封面、封面形状圆形等），另外预置 5 套外观预设（老版本布局 / 作者自用2 / 作者自用3 / 作者自用 / 作者自用4）和 1 套律动预设（01）；旧用户的 `config.ini` / `layout.ini` 不会被覆盖，已有预设也不会被改。
 - 中控顶部「主页」可以切界面语言：跟随系统 / 中文 / English。`auto` 使用 Windows 显示语言（`GetUserDefaultUILanguage`），不是 .NET 的当前线程文化。
 
 ## 播放器

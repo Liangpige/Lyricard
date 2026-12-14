@@ -174,14 +174,14 @@ namespace Amc
 
             ModuleConfig cover = new ModuleConfig(ModuleKind.Cover);
             cover.X = 356;
-            cover.Y = 40;
-            cover.W = 96;
-            cover.H = 96;
+            cover.Y = 32;
+            cover.W = 92;
+            cover.H = 92;
             c.Modules.Add(cover);
 
             ModuleConfig title = new ModuleConfig(ModuleKind.Title);
             title.X = 40;
-            title.Y = 40;
+            title.Y = 32;
             title.W = 320;
             title.Align = ModuleAlign.Right;
             title.MaxChars = 34;
@@ -202,33 +202,33 @@ namespace Amc
             c.Modules.Add(album);
 
             ModuleConfig lyrics = new ModuleConfig(ModuleKind.Lyrics);
-            lyrics.X = 24;
-            lyrics.Y = 64;
+            lyrics.X = 28;
+            lyrics.Y = 60;
             lyrics.W = 320;
             lyrics.Align = ModuleAlign.Right;
             lyrics.MaxChars = 42;
             c.Modules.Add(lyrics);
 
             ModuleConfig bar = new ModuleConfig(ModuleKind.Progress);
-            bar.X = 16;
-            bar.Y = 92;
+            bar.X = 20;
+            bar.Y = 96;
             bar.W = 320;
             bar.H = 3;
             c.Modules.Add(bar);
 
             ModuleConfig controls = new ModuleConfig(ModuleKind.Controls);
-            controls.X = 236;
+            controls.X = 256;
             controls.Y = 100;
-            controls.W = 102;
-            controls.H = 30;
+            controls.W = 89;
+            controls.H = 26;
             c.Modules.Add(controls);
 
             ModuleConfig bars = new ModuleConfig(ModuleKind.MusicBars);
-            bars.Enabled = false;
-            bars.X = 130;
-            bars.Y = 100;
-            bars.W = 300;
-            bars.H = 18;
+            bars.Enabled = true;
+            bars.X = 20;
+            bars.Y = 80;
+            bars.W = 320;
+            bars.H = 14;
             c.Modules.Add(bars);
             return c;
         }
