@@ -26,6 +26,8 @@
 
 **本地热更新（2026-12-14）**：播放中往 `data\lrc` 放/改/删 `.lrc`，卡片会自动静默重载当前歌的本地词，不用手点「重新获取歌词」，不联网、不闪「正在搜索歌词」。实现：`LyricsService.LocalSignature()` 对目录里 `.lrc` 的 `名字|长度|LastWriteTimeUtc.Ticks` 做 FNV-1a 64 位签名，`CardWindow.LocalWatch.cs` 在 settle 后每 1 秒比一次；变化时只在 `_docKey == 当前歌 key` 时后台调 `GetLocalOnly()`，加载成功才换 `_doc` 并用 `doc apply via=local-watch` 记日志。文件被删/改坏时保留旧歌词并记 `local watch: changed but no usable local lyric`。闸门是 `_docKey != key` 而不是 `_pendingKey`（`_pendingKey` 表示最近请求的 key，完成后不清空）；in-flight 时 `_docKey` 为空字符串，所以也不会打架。
 
+**导入本地歌词（2026-12-14）**：歌词页「导入本地歌词…」让用户选任意 `.lrc`，`LyricsService.ImportLocalFile` 复制到 `data\lrc\<歌名> - <艺人>.lrc`（文件名过滤非法字符，只记目标文件名、不记源路径）；没有正在播放的歌时提示失败，成功后由上面的热更新在 1 秒内重载当前歌。`TryLocal` 匹配文件名时扫描所有 ` - ` / ` – ` / ` — ` 分隔符位置，取标题相似度最高的切法，避免「Title - Part 2 - Artist.lrc」这类标题自带分隔符的文件被误拆。
+
 ## 2. 经常没有歌词
 
 - `GetBytes` 断网**重试一次**（250 ms），仍失败才记 `http fail`；

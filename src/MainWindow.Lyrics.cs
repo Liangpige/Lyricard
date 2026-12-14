@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // MainWindow.cs
 //
 /// The control panel (640x480, four pages: home / look / lyrics / about) plus the
@@ -236,6 +236,27 @@ namespace Amc
             buttons.Children.Add(Pill(Strings.T("page.lyr.pick"), delegate
             {
                 try { _card.OpenCandidates(); } catch { }
+            }, false));
+            buttons.Children.Add(Pill(Strings.T("page.lyr.import"), delegate
+            {
+                var dlg = new Microsoft.Win32.OpenFileDialog();
+                dlg.Filter = Strings.T("page.lyr.import.filter");
+                dlg.Title = Strings.T("page.lyr.import");
+                if (dlg.ShowDialog(this) != true) return;
+                string msg;
+                if (_card.ImportLocalLyric(dlg.FileName, out msg))
+                {
+                    LyricsService.Log("local import ui <- " + msg);
+                    MessageBox.Show(this, Strings.F("page.lyr.import.ok", msg), "Lyricard",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    SetPage("lyrics");
+                }
+                else if (msg == "no current song")
+                    MessageBox.Show(this, Strings.T("page.lyr.import.none"), "Lyricard",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                else
+                    MessageBox.Show(this, Strings.F("page.lyr.import.fail", msg), "Lyricard",
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
             }, false));
             box.Children.Add(buttons);
             box.Children.Add(Hint(Strings.T("page.lyr.export.hint")));

@@ -72,6 +72,7 @@ static class Smoke
         Run("colour picker round-trips RGB and hex", ColorPickerMath);
         Run("lrclib search fallback picks the best scored hit", LrclibSearchFallback);
         Run("local lyric folder changes change its signature", LocalWatchSignature);
+        Run("local import sanitizes name and matches a dashed title", LocalImportAndDash);
 
         Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
         Environment.Exit(fail == 0 ? 0 : 1);
@@ -1041,6 +1042,37 @@ static class Smoke
         // And the level must have left the floor, or the spring would never move.
         double env = (double)rt.GetProperty("Meter").GetValue(r, null);
         Expect(env > 0.02, "pulse did not raise the envelope (" + env + ")");
+    }
+
+    static void LocalImportAndDash()
+    {
+        Type cfg = asm.GetType("Amc.Config");
+        FieldInfo fdir = cfg.GetField("_dir", BindingFlags.NonPublic | BindingFlags.Static);
+        Type svc = asm.GetType("Amc.LyricsService");
+        MethodInfo imp = svc.GetMethod("ImportLocalFile", BindingFlags.NonPublic | BindingFlags.Static);
+        MethodInfo local = svc.GetMethod("TryLocal", BindingFlags.NonPublic | BindingFlags.Static);
+        Expect(fdir != null && imp != null && local != null, "local import helpers missing");
+        string root = Temp("importlocal");
+        string old = (string)fdir.GetValue(null);
+        try
+        {
+            fdir.SetValue(null, root);
+            string srcDir = Path.Combine(root, "pick");
+            Directory.CreateDirectory(srcDir);
+            string src = Path.Combine(srcDir, "whatever.lrc");
+            File.WriteAllText(src, "[00:01.00]alpha\n[00:02.00]beta\n[00:03.00]gamma\n", new UTF8Encoding(true));
+            object[] a = new object[] { src, "Flying Waters - Rain from the Ground", "Lorien Testard", null };
+            Expect((bool)imp.Invoke(null, a), "import failed: " + a[3]);
+            string dest = Path.Combine(root, "lrc", "Flying Waters - Rain from the Ground - Lorien Testard.lrc");
+            Expect(File.Exists(dest), "imported file missing: " + dest);
+            object doc = local.Invoke(null, new object[] { "Flying Waters - Rain from the Ground", "Lorien Testard", 300.0 });
+            Expect(doc != null, "a dashed title did not match its own local file");
+        }
+        finally
+        {
+            fdir.SetValue(null, old);
+            TryDelete(root);
+        }
     }
 
     static void Run(string name, Action test)

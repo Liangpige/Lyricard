@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // Strings.cs
 //
 /// Every user-visible string, in Chinese and English, behind one lookup. Language is
@@ -451,6 +451,11 @@ namespace Amc
             Both("page.lyr.autoclean.never", "还没清理过", "never yet");
             Both("page.lyr.autoclean.hint", "到期后会在启动时清一次，之后每小时复查一次。", "Checked once at startup, then hourly.");
             Both("page.lyr.pick", "选择当前歌曲的歌词…", "Pick lyrics for this song…");
+        Both("page.lyr.import", "导入本地歌词…", "Import local lyrics…");
+        Both("page.lyr.import.filter", "歌词文件 (*.lrc)|*.lrc", "Lyrics files (*.lrc)|*.lrc");
+        Both("page.lyr.import.ok", "已导入到 data\\lrc：{0}", "Imported to data\\lrc: {0}");
+        Both("page.lyr.import.none", "当前没有正在播放的歌曲。", "No song is playing right now.");
+        Both("page.lyr.import.fail", "导入失败：{0}", "Import failed: {0}");
             Both("cand.loading", "正在搜索…", "Searching…");
             Both("cand.empty", "没有找到候选歌词", "No candidates found");
             Both("cand.count", "共 {0} 个候选，按匹配度排序", "{0} candidates, best match first");

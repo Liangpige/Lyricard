@@ -34,6 +34,22 @@ namespace Amc
             ReloadLocal(np.Title ?? "", artistOut ?? "", durNow, _seenKey);
         }
 
+        /// <summary>Used by the vocals page "Import local lyrics…" button. Copies the chosen
+        /// file into data\lrc for the song that is playing now; the watcher reloads it within
+        /// a second. Returns false with a short reason when no song is playing.</summary>
+        public bool ImportLocalLyric(string sourcePath, out string message)
+        {
+            Snapshot np = _smtc.Current;
+            if (np == null || !np.Has || string.IsNullOrEmpty(np.Title))
+            {
+                message = "no current song";
+                return false;
+            }
+            string artistOut, albumOut;
+            TextUtil.SplitArtistAlbum(np.Artist ?? "", out artistOut, out albumOut);
+            return LyricsService.ImportLocalFile(sourcePath, np.Title, artistOut, out message);
+        }
+
         void ReloadLocal(string t, string a, double dur, string trackKey)
         {
             string key = t + "|" + a;

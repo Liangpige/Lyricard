@@ -129,15 +129,16 @@ namespace Amc
 
         // Position of the " - " / " – " / " — " separator in a raw file name, -1 when absent.
         // Kind is 3 chars for all three spellings.
-        static int FindSep(string name, out int len)
+        static int FindSep(string name, int start, out int len)
         {
             len = 3;
-            int i = name.IndexOf(" - ", StringComparison.Ordinal);
-            if (i > 0) return i;
-            i = name.IndexOf(" – ", StringComparison.Ordinal);
-            if (i > 0) return i;
-            i = name.IndexOf(" — ", StringComparison.Ordinal);
-            return i;
+            int a = name.IndexOf(" - ", start, StringComparison.Ordinal);
+            int b = name.IndexOf(" – ", start, StringComparison.Ordinal);
+            int c = name.IndexOf(" — ", start, StringComparison.Ordinal);
+            int i = a;
+            if (i < 0 || (b >= 0 && b < i)) i = b;
+            if (i < 0 || (c >= 0 && c < i)) i = c;
+            return i > 0 ? i : -1;
         }
 
         static LyricDoc TryLocal(string title, string artist, double duration)
@@ -168,8 +169,11 @@ namespace Amc
                     string artistPart = null;
                     string artistRaw = null;
                     int sepLen;
-                    int cut = FindSep(name, out sepLen);
-                    if (cut > 0)
+                    int cut;
+                    int scan = 0;
+                    bool split = false;
+                    double splitSim = -1;
+                    while ((cut = FindSep(name, scan, out sepLen)) > 0)
                     {
                         string rawLeft = TextUtil.StripBrackets(name.Substring(0, cut));
                         string rawRight = TextUtil.StripBrackets(name.Substring(cut + sepLen));
@@ -177,9 +181,12 @@ namespace Amc
                         string right = TextUtil.Clean(rawRight);
                         double sl = TextUtil.Similar(want, left);
                         double sr = TextUtil.Similar(want, right);
-                        if (sl >= sr) { sim = Math.Max(sim, sl); artistPart = right; artistRaw = rawRight; }
-                        else { sim = Math.Max(sim, sr); artistPart = left; artistRaw = rawLeft; }
+                        if (sl > splitSim) { splitSim = sl; artistPart = right; artistRaw = rawRight; }
+                        if (sr > splitSim) { splitSim = sr; artistPart = left; artistRaw = rawLeft; }
+                        split = true;
+                        scan = cut + sepLen;
                     }
+                    if (split) sim = Math.Max(sim, splitSim);
                     else if (n.StartsWith(want, StringComparison.Ordinal))
                     {
                         // Bare "Title (Live).lrc" carries no artist: keep the prefix shortcut,
@@ -237,6 +244,59 @@ namespace Amc
         public static string LocalSignature()
         {
             return LocalSignatureOf(LocalDir);
+        }
+
+        /// <summary>Copy a user-chosen .lrc into data\lrc under the song/artist filename so the
+        /// existing authoritative-local lookup and the hot-reload watcher pick it up. Returns the
+        /// destination file name (not the full path) in message; never logs a source path.</summary>
+        internal static bool ImportLocalFile(string sourcePath, string title, string artist, out string message)
+        {
+            message = "";
+            try
+            {
+                if (string.IsNullOrEmpty(sourcePath) || !File.Exists(sourcePath))
+                {
+                    message = "file not found";
+                    return false;
+                }
+                if (string.IsNullOrEmpty(title)) title = Path.GetFileNameWithoutExtension(sourcePath);
+                string safeTitle = LocalFileName(title);
+                string safeArtist = LocalFileName(artist ?? "");
+                string baseName = safeArtist.Length > 0 ? safeTitle + " - " + safeArtist : safeTitle;
+                if (baseName.Length == 0) baseName = "lyric";
+                Directory.CreateDirectory(LocalDir);
+                string dest = Path.Combine(LocalDir, baseName + ".lrc");
+                if (!string.Equals(Path.GetFullPath(sourcePath), Path.GetFullPath(dest), StringComparison.OrdinalIgnoreCase))
+                    File.Copy(sourcePath, dest, true);
+                message = Path.GetFileName(dest);
+                Log("  import local " + message);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                message = ex.Message;
+                return false;
+            }
+        }
+
+        static string LocalFileName(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            var bad = Path.GetInvalidFileNameChars();
+            var sb = new StringBuilder(s.Length);
+            bool space = false;
+            foreach (char c in s)
+            {
+                if (c == '\r' || c == '\n' || c == '\t') continue;
+                if (Array.IndexOf(bad, c) >= 0)
+                {
+                    if (!space) { sb.Append(' '); space = true; }
+                    continue;
+                }
+                sb.Append(c);
+                space = c == ' ';
+            }
+            return sb.ToString().Trim().TrimEnd('.');
         }
 
         internal static string LocalSignatureOf(string dir)
