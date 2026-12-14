@@ -117,7 +117,7 @@ DocScore = min(行数, 200) × 0.01 + min(跨度, 600) / 600 × 0.50
 - `Get` 的单请求超时从 4 s 提到 **6 s**（仅 lrclib；其他源仍走各自的 4/6 s）。
 - `GetBytes` 现在区分 **HTTP 404** 和**传输失败**：404 只记 `http status`，不再触发重试、不置 `_netFail`（它只是一个“没有”的回答）；超时/断网/重置才置 `_netFail` 并重试一次。
 - `TryLrclib` 遇到 JSON 解析等异常不再静默：置 `_netFail` 并记 `lrclib failed`，避免把一次坏响应写成 6 小时 `.miss`。
-- 为下一步留的口子：同类项目（koan-core）在 `/api/get` 404 后会退到 `/api/search` 模糊匹配；WaveFlow 给精确查询单独 10 分钟冷却；lrclib 官方文档也建议 404 时用搜索。本项目暂未上搜索兜底，先观察日志。
+- **搜索兜底已上（2026-12-14）**：`/api/get` 精确接口返回空/404（或拿到的歌词不足 3 行、非纯音乐）时，`TryLrclib` 退到 `/api/search?track_name=&artist_name=`（4 s 超时，不发 `album_name` 以免被专辑名过滤掉）；搜索结果按同一套 `Score` + 接受门槛打分，只接受带 `syncedLyrics` 的命中，纯音乐响应单独保留为 `Instrumental`。`PickLrclibSearch` 是纯选择逻辑，`tools/smoke.cs` 有 `lrclib search fallback picks the best scored hit` 回归；搜索命中保留真实 `Matched` 名和打分进竞速（不再一律改成 0.90 / 查询词）。日志 `lrclib search fallback` / `lrclib search pick … score=`。
 
 ## 双语歌词：只留原文（2026-12-08）
 

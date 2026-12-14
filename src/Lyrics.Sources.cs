@@ -40,11 +40,20 @@ namespace Amc
             res.Src = src;
             if (src == "lrclib")
             {
-                var lr = TryLrclib(title, artist, duration);
+                var lr = TryLrclib(title, artist, duration, album);
                 if (lr != null)
                 {
                     lr = Sanitize(lr, title, artist, duration);
-                    if (lr.Lines.Count >= 3) { lr.Matched = title + " - " + artist; res.Doc = lr; res.Score = 0.90; }
+                    if (lr.Lines.Count >= 3)
+                    {
+                        // The exact endpoint has no candidate metadata, so keep its existing
+                        // fixed 0.90; a /api/search fallback carries a real Score and the
+                        // matched track name, which is more useful in logs and in the race.
+                        if (string.IsNullOrEmpty(lr.Matched)) lr.Matched = title + " - " + artist;
+                        if (lr.Score <= 0) lr.Score = 0.90;
+                        res.Doc = lr;
+                        res.Score = lr.Score;
+                    }
                     else if (lr.Instrumental) res.Instr = lr;
                 }
                 return res;
@@ -467,33 +476,6 @@ namespace Amc
             Log("  ttml vs lrc ttml=" + F2(st) + "(" + ttml.Lines.Count + ")"
                 + " lrc=" + F2(sl) + "(" + lrc.Lines.Count + ") -> " + (takeTtml ? "ttml" : "lrc"));
             return takeTtml ? ttml : lrc;
-        }
-
-        static LyricDoc TryLrclib(string title, string artist, double duration)
-        {
-            try
-            {
-                string url = "https://lrclib.net/api/get?track_name=" + Uri.EscapeDataString(TextUtil.SearchTitle(title)) +
-                             "&artist_name=" + Uri.EscapeDataString(artist);
-                if (duration > 20) url += "&duration=" + ((int)Math.Round(duration)).ToString(CultureInfo.InvariantCulture);
-                string body = Get(url, null, 6);
-                if (string.IsNullOrEmpty(body)) return null;
-                var root = J.Parse(body);
-                string synced = root.Str("syncedLyrics");
-                if (string.IsNullOrEmpty(synced)) synced = root.Str("plainLyrics");
-                if (string.IsNullOrEmpty(synced)) return null;
-                var doc = Parse(synced, "lrclib", title, artist);
-                doc.Matched = root.Str("trackName") + " - " + root.Str("artistName");
-                return doc;
-            }
-            catch (Exception ex)
-            {
-                // Do not swallow a broken lrclib response: the caller must know this song was
-                // not really answered, so it is not cached as "no lyrics" for six hours.
-                _netFail = true;
-                Log("  lrclib failed " + ex.GetType().Name + " " + title + " - " + artist);
-                return null;
-            }
         }
 
         /// <summary>

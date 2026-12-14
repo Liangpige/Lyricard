@@ -70,9 +70,38 @@ static class Smoke
         Run("credit lines are recognised but a real lyric is not", CreditLines);
         Run("an exact title on the exact album passes a weak artist", AlbumBonus);
         Run("colour picker round-trips RGB and hex", ColorPickerMath);
+        Run("lrclib search fallback picks the best scored hit", LrclibSearchFallback);
 
         Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
         Environment.Exit(fail == 0 ? 0 : 1);
+    }
+
+    static void LrclibSearchFallback()
+    {
+        Type ls = asm.GetType("Amc.LyricsService");
+        MethodInfo pick = ls.GetMethod("PickLrclibSearch", BindingFlags.NonPublic | BindingFlags.Static);
+        Expect(pick != null, "LyricsService.PickLrclibSearch is missing");
+        Type dt = asm.GetType("Amc.LyricDoc");
+        Expect(dt != null, "LyricDoc is not in the exe");
+
+        string json = @"[{""id"":11,""trackName"":""Shape of You Tribute"",""artistName"":""Cover Band"",""albumName"":""Divide"",""duration"":233,""instrumental"":false,""syncedLyrics"":""[00:01.00]no
+[00:02.00]no
+[00:03.00]no""},{""id"":12,""trackName"":""Shape of You"",""artistName"":""Ed Sheeran"",""albumName"":""Divide"",""duration"":233,""instrumental"":false,""syncedLyrics"":""[00:20.00]The club isn't the best place
+[00:24.00]So the bar is where I go
+[00:28.00]Me and my friends at the table doing shots""},{""id"":13,""trackName"":""Shape of You"",""artistName"":""Wrong Artist"",""albumName"":""Divide"",""duration"":233,""instrumental"":false,""syncedLyrics"":""[00:01.00]wrong
+[00:02.00]wrong
+[00:03.00]wrong""}]";
+        object doc = pick.Invoke(null, new object[] { json, "Shape of You", "Ed Sheeran", 233.0, "Divide" });
+        Expect(doc != null, "search fallback did not pick a candidate");
+        Expect(!(bool)dt.GetField("Instrumental").GetValue(doc), "a real lyric must not be marked instrumental");
+        var lines = (System.Collections.ICollection)dt.GetField("Lines").GetValue(doc);
+        Expect(lines != null && lines.Count == 3, "expected 3 lines from the best hit, got " + (lines == null ? -1 : lines.Count));
+        string matched = (string)dt.GetField("Matched").GetValue(doc);
+        Expect(matched == "Shape of You - Ed Sheeran", "picked wrong candidate: " + matched);
+
+        string instrumental = @"[{""id"":14,""trackName"":""Shape of You"",""artistName"":""Ed Sheeran"",""albumName"":""Divide"",""duration"":233,""instrumental"":true,""syncedLyrics"":"""",""plainLyrics"":""""}]";
+        object ins = pick.Invoke(null, new object[] { instrumental, "Shape of You", "Ed Sheeran", 233.0, "Divide" });
+        Expect(ins != null && (bool)dt.GetField("Instrumental").GetValue(ins), "instrumental-only search hit was not accepted");
     }
 
     // ---------- tests ----------
