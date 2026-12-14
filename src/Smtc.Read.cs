@@ -107,6 +107,7 @@ namespace Amc
                 _zeroHoldUntil = DateTime.MinValue;
                 _zeroHoldLogged = false;
                 _trusted = true;
+                _appleClock.Reset();
                 // A length belongs to one song. Keeping the previous one here showed the new
                 // track with the old track's scale until something measured it again.
                 _fbDur = TimeSpan.Zero;
@@ -130,12 +131,14 @@ namespace Amc
             TimeSpan tlPos = TimeSpan.Zero;
             TimeSpan tlStart = TimeSpan.Zero;
             TimeSpan tlEnd = TimeSpan.Zero;
+            long tlToken = 0;
             try
             {
                 var tl = s.GetTimelineProperties();
                 tlPos = tl.Position;
                 tlStart = tl.StartTime;
                 tlEnd = tl.EndTime;
+                tlToken = tl.LastUpdatedTime.Ticks;
                 tlOk = true;
             }
             catch (Exception ex)
@@ -275,6 +278,7 @@ namespace Amc
                 np.Playing = picked.Playing;
             }
 
+            bool cdpTrusted = picked.Kind != null && picked.Kind == "cdp";
             var nowLocal = DateTime.Now;
             // Everything the card shows is relative to the timeline start (normally 0), so a
             // stream with a non-zero start still lines its bar, lyrics and seek up correctly.
@@ -288,7 +292,69 @@ namespace Amc
             bool phaseComp = Players.NeedsSecondCompensation(np.Aumid);
             double reportLag = Players.ReportLagSeconds(np.Aumid);
             bool replayStart = false;
-            if (!_anchorValid)
+            bool appleClockPath = phaseComp && tlOk && !cdpTrusted;
+            if (appleClockPath)
+            {
+                long nowMs = nowLocal.Ticks / TimeSpan.TicksPerMillisecond;
+                bool appleReset;
+                double appleSmoothed = _appleClock.Observe(np.Key, np.Playing, reported, tlToken, nowMs, out appleReset);
+                if (appleReset)
+                {
+                    LyricsService.Log("smtc apple clock reset reported="
+                        + reported.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                        + " smoothed=" + appleSmoothed.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                        + " samples=" + _appleClock.SampleCount.ToString());
+                }
+                double applePos = appleSmoothed + reportLag;
+                if (!_anchorValid)
+                {
+                    _anchorPos = TimeSpan.FromSeconds(Math.Max(0.0, applePos));
+                    _anchorAt = nowLocal;
+                    _anchorPlaying = np.Playing;
+                    _anchorValid = true;
+                }
+                else if (np.Playing != _anchorPlaying)
+                {
+                    if (np.Playing)
+                    {
+                        _anchorPos = TimeSpan.FromSeconds(Math.Max(0.0, applePos));
+                        _anchorAt = nowLocal;
+                        _anchorPlaying = true;
+                    }
+                    else
+                    {
+                        double held = _anchorPos.TotalSeconds + (_anchorPlaying ? (nowLocal - _anchorAt).TotalSeconds : 0.0);
+                        _anchorPos = TimeSpan.FromSeconds(Math.Max(0.0, held));
+                        _anchorAt = nowLocal;
+                        _anchorPlaying = false;
+                    }
+                }
+                else if (np.Playing)
+                {
+                    _anchorPos = TimeSpan.FromSeconds(Math.Max(0.0, applePos));
+                    _anchorAt = nowLocal;
+                }
+                predicted = _anchorPos.TotalSeconds;
+                frozen = false;
+                np.PosFrozen = false;
+                _frozenPolls = 0;
+                _lastReported = reported;
+                _lastRepAt = nowLocal;
+                _seedReported = reported;
+                _zeroStartPending = false;
+                _phasePending = false;
+                _trusted = true;
+                if (_clkLogAt == DateTime.MinValue || (nowLocal - _clkLogAt).TotalSeconds >= 10.0)
+                {
+                    _clkLogAt = nowLocal;
+                    LyricsService.Log("smtc clock pos=" + predicted.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                        + " reported=" + reported.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                        + " lag_used=" + reportLag.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                        + " err=" + (reported + reportLag - predicted).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                        + " samples=" + _appleClock.SampleCount.ToString());
+                }
+            }
+            else if (!_anchorValid)
             {
                 // Start our free-run clock slightly ahead of the truncated value: the app reports
                 // whole seconds, so the true position at that instant is somewhere in [P, P+1).
@@ -430,7 +496,6 @@ namespace Amc
                 // The DevTools reading is the player's own progress bar, not a guess: a jump is a
                 // real seek, so follow it immediately - playing or paused - and skip the "laggy
                 // timeline" heuristics that exist only because NetEase's SMTC numbers wander.
-                bool cdpTrusted = picked.Kind != null && picked.Kind == "cdp";
                 if (cdpTrusted)
                 {
                     // Anchor once per *sample*, not once per tick. The cache can be up to 2.5 s

@@ -44,6 +44,15 @@ Apple Music 的 SMTC 时间轴只按整秒跳，而且**换歌后第一次变化
 歌词行号从 `-1`（Waiting）正常走到 `at=1.34`；随后下一首只出现 `smtc seed reported=0.00
 lead=2.15 -> 0.00`，不再出现 `smtc phase pin`，时钟稳定跟随。
 
+## 一·六、Apple 的 8 样本平均时钟（2026-12-14，方案 C）
+
+Apple Music 只按整秒刷新、发布间隔 3~8 秒且不均匀；只靠一次上报当锚点，任何一帧的延迟都会变成整首歌的相位误差。现在 Apple 的 SMTC 时间轴可读时（	lOk）走独立路径，不再使用旧的 phase pin / eplay-start：
+
+- src/AppleMusicClock.cs：用 LastUpdatedTime.Ticks 当时间轴 token；每个新 token 的 eported 按共同 reference 归一化为 eported - (nowMs - referenceMs)/1000，保留最多 8 个样本取平均，再按真实流逝时间外推。key 变化、播放/暂停变化、暂停时位置变化 ≥0.05 s、或新上报与预测偏差 ≥1.5 s（seek/重播）时重置；暂停时不外推。
+- Smtc.Read.cs 的 ppleClockPath：锚点 = AppleMusicClock.Observe(...) + ReportLagSeconds（Apple 仍为 1.6 s），每 10 秒记 smtc clock pos=… reported=… lag_used=1.60 err=… samples=…；重置时记 smtc apple clock reset reported=… smoothed=… samples=…。	lOk=false 时回退旧锚点逻辑。
+- Smtc.Loop.cs：Apple Music 正在播放时完整 SMTC 读取间隔由 1000 ms 缩短为 500 ms；200 ms 的播放状态轻探针和 2 秒空闲等待保持不变。
+- 探索参考：accompanist-lyrics-ui 的 DesktopPlaybackClock.kt / windows_media.cpp（8 样本平均、LastUpdatedTime token、播放中 500 ms 采样）；BetterLyrics 用 PositionOffset=1000 + 1 秒同步阈值；Lyricify 的 Apple 稳定器闭源。回归用例：	ools/smoke.cs 的 pple clock averages eight timeline publications and resets on jumps。
+
 ## 二、酷狗：只读 hash，不读位置（2026-12-11 起）
 
 酷狗 UI 是 Skia 自绘：没有 CDP（带 `--remote-debugging-port` 也不监听）、UIA 树是空的、

@@ -57,6 +57,7 @@ static class Smoke
         Run("source race prefers the calmer, simplified copy", SourceRaceBestOf);
         Run("apple lag stays scoped to Apple Music", AppleLagScoped);
         Run("apple fresh starts skip the first-report pin and replays restart at zero", AppleFreshAndReplay);
+        Run("apple clock averages eight timeline publications and resets on jumps", AppleClockAverages);
         Run("seek detection needs a new number", SeekNeedsNewNumber);
         Run("stuck position is never resynced", StuckPositionNotResynced);
         Run("a bad seed is still resynced once the report settles", BadSeedStillResynced);
@@ -107,6 +108,39 @@ static class Smoke
         Expect(ins != null && (bool)dt.GetField("Instrumental").GetValue(ins), "instrumental-only search hit was not accepted");
     }
 
+
+    static void AppleClockAverages()
+    {
+        Type t = asm.GetType("Amc.AppleMusicClock");
+        Expect(t != null, "AppleMusicClock is missing");
+        object c = Activator.CreateInstance(t);
+        MethodInfo obs = t.GetMethod("Observe");
+        Expect(obs != null, "AppleMusicClock.Observe is missing");
+        object[] a = new object[] { "apple|track", true, 0.0, 1L, 1000L, false };
+        double v = (double)obs.Invoke(c, a);
+        Expect(Math.Abs(v) < 0.001, "first sample should be 0, got " + v);
+        Expect(a[5] != null && (bool)a[5], "first sample should reset");
+        a = new object[] { "apple|track", true, 0.0, 1L, 1500L, false };
+        v = (double)obs.Invoke(c, a);
+        Expect(Math.Abs(v - 0.5) < 0.01, "same token should extrapolate to 0.5, got " + v);
+        a = new object[] { "apple|track", true, 4.0, 2L, 5000L, false };
+        v = (double)obs.Invoke(c, a);
+        Expect(Math.Abs(v - 4.0) < 0.01, "second sample should stay at 4.0, got " + v);
+        a = new object[] { "apple|track", true, 9.5, 3L, 10000L, false };
+        v = (double)obs.Invoke(c, a);
+        Expect(Math.Abs(v - 9.16667) < 0.05, "averaged sample should be 9.1667, got " + v);
+        a = new object[] { "apple|track", true, 5.0, 4L, 11000L, false };
+        v = (double)obs.Invoke(c, a);
+        Expect(a[5] != null && (bool)a[5], "a 5 s jump should reset");
+        Expect(Math.Abs(v - 5.0) < 0.01, "jump should start at 5.0, got " + v);
+        for (int i = 0; i < 10; i++)
+        {
+            a = new object[] { "apple|track", true, 5.2 + i * 0.1, 10L + i, 12000L + i * 1000L, false };
+            obs.Invoke(c, a);
+        }
+        int n = (int)t.GetProperty("SampleCount").GetValue(c, null);
+        Expect(n <= 8, "sample cap should keep at most 8, got " + n);
+    }
     static void LocalWatchSignature()
     {
         Type svc = asm.GetType("Amc.LyricsService");

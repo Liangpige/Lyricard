@@ -304,7 +304,10 @@ namespace Amc
                 // Read costs a media-properties round trip, one GetPlaybackInfo() does not. Without
                 // this a pause/resume could sit unnoticed for a whole idle period (up to 2 s),
                 // which reads as "the card lags behind the player" (Myune Music, 2026-12-12).
-                WaitForChange(Current.Has && Current.Playing ? 1000 : 2000);
+                int pollMs = Current.Has && Current.Playing
+                    ? (Players.IsAppleMusic(Current.Aumid) ? 500 : 1000)
+                    : 2000;
+                WaitForChange(pollMs);
             }
         }
 

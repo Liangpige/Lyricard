@@ -99,6 +99,7 @@ namespace Amc
         DateTime _clkLogAt = DateTime.MinValue;
         bool _anchorPlaying;
         bool _anchorValid;
+        readonly AppleMusicClock _appleClock = new AppleMusicClock();
         readonly IPlaybackClock _cdpClock = new CdpClock();
         IPlaybackClock _stopwatch;
         double _lastReported = -1;
