@@ -109,8 +109,11 @@ fi
 # Provenance manifest, shipped inside the zip. No wall-clock time on purpose: SOURCE.txt
 # is part of the zip, and a timestamp would make two identical builds pack differently.
 if [ $rc -eq 0 ]; then
-  COMMIT="$(git -C "$PROJ" rev-parse --short HEAD 2>/dev/null || echo unknown)"
-  if [ "$COMMIT" != "unknown" ] && ! git -C "$PROJ" diff --quiet 2>/dev/null; then
+  # Do not pass the MSYS path to native git with -C: path conversion is disabled
+  # above (MSYS_NO_PATHCONV=1), so git would not understand /e/... and the
+  # manifest would say "commit: unknown". Change directory in this shell instead.
+  COMMIT="$( ( cd "$PROJ" && git rev-parse --short HEAD 2>/dev/null ) || echo unknown )"
+  if [ "$COMMIT" != "unknown" ] && ! ( cd "$PROJ" && git diff --quiet 2>/dev/null ); then
     COMMIT="$COMMIT+dirty"
   fi
   {
