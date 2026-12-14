@@ -21,6 +21,29 @@
 每隔一段时间用新值纠偏。纠偏的死区是 **2 秒**，纠偏幅度按 **40%** 走，
 避免锚点抖动直接把进度条拽回去。
 
+## 一·五、Apple 反复播放的相位钉（2026-12-14）
+
+Apple Music 的 SMTC 时间轴只按整秒跳，而且**换歌后第一次变化可能在 1–8 秒之间才来**。
+以前时钟在播种时强制 `zero-start`（从 0 开始自走），但随后第一次 `reportedMoved` 会做一次
+`phase pin`：直接把锚点写成 `reported + 1.6 + 0.05`，完全不看离播种已经过去多久。
+于是同一首歌每一遍的 pin 延迟不同 → 卡片的歌词时钟被凭空推早或拉晚（实测日志里相对流逝
+时间差了 +0.62 s 到 -5.44 s），用户看到「这一遍偏早、下一遍偏晚」。
+
+修复：
+
+1. fresh track 的 `phase pin` 只在**中途附着**时使用（`Players.ShouldPinAppleFirstReport`）：
+   `zeroStart && reported < 1.5` 不做 pin，自走时钟从 0 跑；`reported >= 1.5` 才说明程序是
+   中途接上已经播了一会儿的歌，需要按 `reported + 1.6 + 0.05` 对齐。
+2. 同曲 replay（同 Key、Apple、`reported <= 1.0`、`prevReported >= 5.0`、`repJump > 2.5`）
+   走 `smtc replay-start` 分支：锚 `reported + 0.35`，重设 8 秒 `_zeroHoldUntil`，清 frozen，
+   `_phasePending=false`、`_trusted=true`，并跳过 `fakeZero`；不再用 `0 + 1.6`，也不会让
+   整首歌保持 untrusted。
+3. 回归用例：`tools/smoke.cs` 的 `apple fresh starts skip the first-report pin and replays restart at zero`。
+
+实测（22:27:15）：`transport prev` 后日志出现 `smtc replay-start reported=0.0 prev=285.0`，
+歌词行号从 `-1`（Waiting）正常走到 `at=1.34`；随后下一首只出现 `smtc seed reported=0.00
+lead=2.15 -> 0.00`，不再出现 `smtc phase pin`，时钟稳定跟随。
+
 ## 二、酷狗：只读 hash，不读位置（2026-12-11 起）
 
 酷狗 UI 是 Skia 自绘：没有 CDP（带 `--remote-debugging-port` 也不监听）、UIA 树是空的、

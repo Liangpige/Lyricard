@@ -113,6 +113,33 @@ namespace Amc
             return 0.0;
         }
 
+        /// <summary>
+        /// Apple Music's first timeline update after a track starts can arrive one to eight
+        /// seconds later, and may still only say "1" or "2". Pinning the clock to reported+lag
+        /// at that instant throws away all the elapsed time and moves the clock by an arbitrary
+        /// amount (same song repeated: early once, late the next). A fresh start (reported near
+        /// zero) must keep running on its own clock; only an attach in the middle of a song
+        /// (reported already large) needs the first update to jump to the real position.
+        /// </summary>
+        public static bool ShouldPinAppleFirstReport(bool phaseComp, bool zeroStart, double seedReported)
+        {
+            if (!phaseComp) return false;
+            if (!zeroStart) return true;
+            return seedReported >= 1.5;
+        }
+
+        /// <summary>
+        /// Same-song replay (or a seek back to the beginning) keeps the metadata key, so it is
+        /// not a new track. Apple's report then snaps from the old position to zero; that zero
+        /// is a coarse restart reading, not the steady-state report lag, so adding reportLag
+        /// there started every replay too early. It gets a fresh zero-start clock instead.
+        /// </summary>
+        public static bool IsAppleReplayRestart(bool phaseComp, bool playing, double reported,
+                                                double prevReported, double repJump)
+        {
+            return phaseComp && playing && reported <= 1.0 && prevReported >= 5.0 && repJump > 2.5;
+        }
+
         /// <summary>Myune Music publishes under <c>mpv_audio_kit.MyuneMusic</c>.</summary>
         static bool IsMyune(string aumid)
         {

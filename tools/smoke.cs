@@ -56,6 +56,7 @@ static class Smoke
         Run("lyric cache keys, markers and pruning", LyricCacheIo);
         Run("source race prefers the calmer, simplified copy", SourceRaceBestOf);
         Run("apple lag stays scoped to Apple Music", AppleLagScoped);
+        Run("apple fresh starts skip the first-report pin and replays restart at zero", AppleFreshAndReplay);
         Run("seek detection needs a new number", SeekNeedsNewNumber);
         Run("stuck position is never resynced", StuckPositionNotResynced);
         Run("a bad seed is still resynced once the report settles", BadSeedStillResynced);
@@ -738,6 +739,25 @@ static class Smoke
         if ((bool)lag.Invoke(null, new object[] { "myune_music.exe" })) throw new Exception("myune_music.exe wrongly laggy");
         if (!(bool)lag.Invoke(null, new object[] { "cloudmusic.exe" })) throw new Exception("cloudmusic.exe regressed");
         if ((bool)lag.Invoke(null, new object[] { "AppleMusic.exe" })) throw new Exception("Apple Music wrongly laggy");
+    }
+
+    static void AppleFreshAndReplay()
+    {
+        Type p = asm.GetType("Amc.Players", true);
+        System.Reflection.MethodInfo pin = p.GetMethod("ShouldPinAppleFirstReport", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+        System.Reflection.MethodInfo rep = p.GetMethod("IsAppleReplayRestart", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+        if (pin == null || rep == null) throw new Exception("Apple fresh/replay helpers are missing");
+        // A fresh track (reported 0 at seed) free-runs; attaching mid-song still pins.
+        if ((bool)pin.Invoke(null, new object[] { true, true, 0.0 })) throw new Exception("fresh Apple start pinned");
+        if ((bool)pin.Invoke(null, new object[] { true, true, 1.0 })) throw new Exception("fresh Apple start with reported 1 pinned");
+        if (!(bool)pin.Invoke(null, new object[] { true, true, 12.0 })) throw new Exception("mid-song Apple attach did not pin");
+        if ((bool)pin.Invoke(null, new object[] { false, true, 0.0 })) throw new Exception("non-Apple was pinned");
+        // Same-song replay: old position > 5, report snaps to zero while playing, big jump.
+        if (!(bool)rep.Invoke(null, new object[] { true, true, 0.0, 26.0, 26.0 })) throw new Exception("Apple replay not recognised");
+        if ((bool)rep.Invoke(null, new object[] { true, true, 4.0, 26.0, 22.0 })) throw new Exception("ordinary seek treated as replay");
+        if ((bool)rep.Invoke(null, new object[] { true, false, 0.0, 26.0, 26.0 })) throw new Exception("paused reset treated as replay");
+        if ((bool)rep.Invoke(null, new object[] { false, true, 0.0, 26.0, 26.0 })) throw new Exception("non-Apple treated as Apple replay");
+        if ((bool)rep.Invoke(null, new object[] { true, true, 0.0, 3.0, 3.0 })) throw new Exception("short-position reset treated as replay");
     }
 
     static void AppleLagScoped()

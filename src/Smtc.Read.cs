@@ -287,6 +287,7 @@ namespace Amc
             // this; the per-player numbers live in Players so the two can never drift apart.
             bool phaseComp = Players.NeedsSecondCompensation(np.Aumid);
             double reportLag = Players.ReportLagSeconds(np.Aumid);
+            bool replayStart = false;
             if (!_anchorValid)
             {
                 // Start our free-run clock slightly ahead of the truncated value: the app reports
@@ -328,6 +329,8 @@ namespace Amc
                     seed = 0.0;
                     _zeroHoldUntil = nowLocal.AddSeconds(8.0);
                 }
+                if (!Players.ShouldPinAppleFirstReport(phaseComp, zeroStart, reported))
+                    _phasePending = false;
                 LyricsService.Log("smtc seed reported=" + reported.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                     + " lead=" + seedLead.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                     + " -> " + seed.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
@@ -371,6 +374,7 @@ namespace Amc
                 // (Apple Music: whole seconds, refreshed every 3-8 s) repeats the same value for
                 // seconds at a time; correcting against a repeat is what dragged the clock back
                 // every poll during a song's first seconds.
+                double prevReported = _lastReported;
                 bool reportedMoved = Math.Abs(reported - _lastReported) >= 0.5;
                 // A seek shows up as one big jump between polls; drifting 1% slower than wall
                 // clock does not. Only the former may re-anchor a free-running clock.
@@ -446,6 +450,25 @@ namespace Amc
                         _lastReported = reported;
                         frozen = false;
                     }
+                }
+                else if (Players.IsAppleReplayRestart(phaseComp, np.Playing, reported, prevReported, repJump))
+                {
+                    // Apple replaying the same song: the old key is still active, the
+                    // report snaps back to zero. Anchor on the coarse zero reading (not
+                    // reported+reportLag) and re-arm the zero-hold window so the first
+                    // fresh reports cannot drag the clock around either.
+                    replayStart = true;
+                    LyricsService.Log("smtc replay-start reported=" + reported.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
+                        + " prev=" + prevReported.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
+                    _anchorPos = TimeSpan.FromSeconds(reported + 0.35);
+                    _anchorAt = nowLocal;
+                    _anchorPlaying = np.Playing;
+                    _zeroHoldUntil = nowLocal.AddSeconds(8.0);
+                    _zeroHoldLogged = false;
+                    _phasePending = false;
+                    _trusted = true;
+                    _frozenPolls = 0;
+                    frozen = false;
                 }
                 else if (nowLocal < _zeroHoldUntil && !Players.ZeroStartAccepts(ad))
                 {
@@ -553,7 +576,7 @@ namespace Amc
                 // (coarse 3~8 s updates) while remaining perfectly accurate. The one pattern that is
                 // never legitimate is "playing, and it says 0.3 s after we already saw 30 s".
                 bool frozenIsLying = frozen && Players.IsLaggyTimeline(np.Aumid);
-                bool fakeZero = reported < 1.0 && predicted > 5.0;
+                bool fakeZero = !replayStart && reported < 1.0 && predicted > 5.0;
                 if (np.Playing && (frozenIsLying || fakeZero))
                 {
                     _trusted = false;
