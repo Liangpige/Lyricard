@@ -342,6 +342,7 @@ namespace Amc
             sb.AppendLine("BarFillColor=" + BarFillColor);
             sb.AppendLine("ArtSize=" + ArtSize.ToString("0.###", CultureInfo.InvariantCulture));
             sb.AppendLine("RadialOn=" + RadialOn);
+            sb.AppendLine("HideCover=" + HideCover);
             sb.AppendLine("RadialFollowSpin=" + RadialFollowSpin);
             sb.AppendLine("RadialInside=" + RadialInside);
             sb.AppendLine("RadialLength=" + RadialLength.ToString("0.###", CultureInfo.InvariantCulture));

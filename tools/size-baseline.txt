@@ -1,9 +1,10 @@
-1284 src/LookPages.cs
-1436 src/UiKit.cs
 609 src/AudioSpectrum.cs
+609 src/Lyrics.Sources.cs
 622 src/CardWindow.Look.cs
-697 src/Strings.cs
+698 src/Strings.cs
 717 src/Smtc.Read.cs
 832 src/Players.cs
 866 src/CdpBridge.cs
 949 src/MotionPage.cs
+1284 src/LookPages.cs
+1436 src/UiKit.cs

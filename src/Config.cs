@@ -1,4 +1,4 @@
-﻿﻿// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 // Config.cs
 //
 /// Every persisted setting, in one flat INI-style file next to the exe (data\config.ini).
@@ -332,6 +332,10 @@ namespace Amc
         public double ArtHue = 0.0;      // -180 .. +180 degrees
         public double ArtVignette = 0.0; // 0 .. 0.8
         public bool RadialOn = false;
+
+        /// <summary>Hide the cover artwork itself but keep the radial spectrum ring
+        /// (2026-12-14, asked for from the radial-spectrum card).</summary>
+        public bool HideCover = false;
         public bool RadialFollowSpin = true;
         public bool RadialInside = false;
         public double RadialLength = 26.0;

@@ -55,6 +55,8 @@ namespace Amc
 
         public void ApplyLook()
         {
+            ApplyCoverVisible();
+
             // Colour edits change no geometry, so nothing used to push them through ApplyBars().
             // Repaint first, before the "not built yet" guard, or an idle card swallows the change.
             if (_layout != null) ApplyBars(_layout);

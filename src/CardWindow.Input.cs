@@ -505,11 +505,31 @@ namespace Amc
                 if (_artSquare.Fill == null && _artEllipse != null && _artEllipse.Fill != null) _artSquare.Fill = _artEllipse.Fill;
             }
             if (_artSquareRing != null) _artSquareRing.Visibility = square ? Visibility.Visible : Visibility.Collapsed;
+            ApplyCoverVisible();
             if (square)
             {
                 _spinAngle = 0.0;
                 if (_artRotate != null) _artRotate.Angle = 0.0;
             }
+        }
+
+        /// <summary>
+        /// The artwork itself can be hidden while everything drawn around it (ring, radial
+        /// spectrum) stays. One place decides the four bits of visibility so the shape switch
+        /// and the hide switch never fight: the shape picks round/square, this only collapses
+        /// whatever the shape picked.
+        /// </summary>
+        void ApplyCoverVisible()
+        {
+            bool hide = _cfg != null && _cfg.HideCover;
+            bool square = _cfg != null && string.Equals(_cfg.ArtShape, "square", StringComparison.OrdinalIgnoreCase);
+            if (_artEllipse != null) _artEllipse.Visibility = (!hide && !square) ? Visibility.Visible : Visibility.Collapsed;
+            if (_artTop != null) _artTop.Visibility = (!hide && !square) ? Visibility.Visible : Visibility.Collapsed;
+            if (_artSquare != null) _artSquare.Visibility = (!hide && square) ? Visibility.Visible : Visibility.Collapsed;
+            if (_artSquareRing != null) _artSquareRing.Visibility = (!hide && square) ? Visibility.Visible : Visibility.Collapsed;
+            // The halo is the artwork's own shadow; with no artwork there is nothing to lift
+            // off the wallpaper, and a lone glow around an empty ring reads as a bug.
+            if (_artHost != null && hide) _artHost.Effect = null;
         }
 
         public void SetArtShape(string shape)

@@ -348,6 +348,7 @@ namespace Amc
             Both("lbl.artVignette", "封面暗角", "Cover vignette");
             Both("page.look.radial", "封面频谱", "Cover spectrum");
             Both("lbl.radialOn", "显示", "Show");
+            Both("lbl.hideCover", "隐藏封面（只留频谱环）", "Hide the cover (ring only)");
             Both("lbl.radialPlace", "位置", "Placement");
         Both("lbl.radialBands", "条幅模式", "Band mode");
         Both("lbl.radialEdge", "条幅样式", "Bar style");

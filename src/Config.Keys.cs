@@ -325,6 +325,7 @@ namespace Amc
                         case "ArtHue": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtHue = d; break;
                         case "ArtVignette": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtVignette = d; break;
                         case "RadialOn": if (bool.TryParse(v, out b)) RadialOn = b; break;
+                    case "HideCover": if (bool.TryParse(v, out b)) HideCover = b; break;
                         case "RadialFollowSpin": if (bool.TryParse(v, out b)) RadialFollowSpin = b; break;
                         case "RadialInside": if (bool.TryParse(v, out b)) RadialInside = b; break;
                         case "RadialLength": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) RadialLength = d; break;

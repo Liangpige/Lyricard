@@ -102,6 +102,14 @@ namespace Amc
                 }
             }));
             box.Children.Add(radialToggleRow);
+            // Hide the artwork itself (the ring/spectrum stays). Kept outside radialRows so
+            // it is still reachable while the spectrum master switch is off.
+            FrameworkElement hideCoverRow = Row(Strings.T("lbl.hideCover"), Toggle(_cfg.HideCover, delegate(bool v)
+            {
+                _cfg.HideCover = v; _card.ApplyLook(); _cfg.SaveDebounced();
+            }));
+            hideCoverRow.Tag = null;   // full-width row: never joins a two-column pair
+            box.Children.Add(hideCoverRow);
             int radialStart = box.Children.Count;
             {
             box.Children.Add(Row(Strings.T("lbl.radialPlace"), Segmented(new string[] { Strings.T("radial.outside"), Strings.T("radial.inside") },

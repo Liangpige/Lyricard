@@ -127,6 +127,7 @@ namespace Amc
             l.Add("ArtHue=" + ArtHue.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("ArtVignette=" + ArtVignette.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("RadialOn=" + RadialOn);
+            l.Add("HideCover=" + HideCover);
             l.Add("RadialFollowSpin=" + RadialFollowSpin);
             l.Add("RadialInside=" + RadialInside);
             l.Add("RadialLength=" + RadialLength.ToString("0.###", CultureInfo.InvariantCulture));
