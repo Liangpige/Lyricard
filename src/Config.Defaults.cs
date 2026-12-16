@@ -83,6 +83,7 @@ namespace Amc
             ArtistScale = 1.0;
             LyricScale = 1.0;
             LyricScroll = true;
+            LyricOutline = false;
             AnimSongChange = true;
             AnimTitleSlide = true;
             AnimCoverFade = true;

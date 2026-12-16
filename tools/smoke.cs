@@ -54,6 +54,7 @@ static class Smoke
         Run("cache cap prunes the oldest files", CacheCap);
         Run("playback clock snaps, slews and latches", PlaybackClockWalk);
         Run("config text parses and recovers from its backup", ConfigTextIo);
+        Run("lyric outline setting persists", LyricOutlineSetting);
         Run("lyric cache keys, markers and pruning", LyricCacheIo);
         Run("source race prefers the calmer, simplified copy", SourceRaceBestOf);
         Run("apple lag stays scoped to Apple Music", AppleLagScoped);
@@ -674,6 +675,40 @@ static class Smoke
         {
             try { Directory.Delete(dir, true); } catch { }
         }
+    }
+
+    // 2026-12-16, lyric-only vector outline switch: off is the old hinted TextBlock.
+    // The key must survive ApplyKeyCore, Dump and LookPairs, and a preset that does
+    // not mention it must switch it off (ResetLookOff) rather than inherit it.
+    static void LyricOutlineSetting()
+    {
+        Type t = asm.GetType("Amc.Config", true);
+        FieldInfo field = t.GetField("LyricOutline", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        if (field == null || field.FieldType != typeof(bool)) throw new Exception("Config.LyricOutline bool field is missing");
+        object cfg = Activator.CreateInstance(t);
+        if ((bool)field.GetValue(cfg)) throw new Exception("LyricOutline must default to false (keep current WPF text)");
+        MethodInfo apply = t.GetMethod("ApplyKeyCore", BindingFlags.Instance | BindingFlags.NonPublic);
+        if (apply == null) throw new Exception("Config.ApplyKeyCore is missing");
+        if (!(bool)apply.Invoke(cfg, new object[] { "LyricOutline", "True" })) throw new Exception("ApplyKeyCore rejected LyricOutline");
+        if (!(bool)field.GetValue(cfg)) throw new Exception("LyricOutline=True did not stick");
+        string dump = (string)t.GetMethod("Dump", BindingFlags.Instance | BindingFlags.Public).Invoke(cfg, null);
+        if (dump == null || dump.IndexOf("LyricOutline=True", StringComparison.Ordinal) < 0) throw new Exception("Dump omitted LyricOutline");
+        IEnumerable pairs = t.GetMethod("LookPairs").Invoke(cfg, null) as IEnumerable;
+        bool found = false;
+        if (pairs != null)
+        {
+            foreach (string pair in pairs)
+            {
+                if (pair != null && pair.StartsWith("LyricOutline=", StringComparison.Ordinal))
+                {
+                    found = pair == "LyricOutline=True";
+                    break;
+                }
+            }
+        }
+        if (!found) throw new Exception("LookPairs did not carry LyricOutline=True");
+        t.GetMethod("ResetLookOff").Invoke(cfg, null);
+        if ((bool)field.GetValue(cfg)) throw new Exception("ResetLookOff left LyricOutline on");
     }
 
     static void SeekNeedsNewNumber()

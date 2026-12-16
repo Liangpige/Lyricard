@@ -42,7 +42,7 @@ namespace Amc
         double _fpsNow = 60.0;
         Canvas _lyricCanvas;
         Canvas _lyricActiveCanvas;
-        TextBlock _lyricActive;
+        LyricTextBlock _lyricActive;
         TranslateTransform _lyricActivePan;
         string _panActiveKey;
         double _panActiveW;
@@ -118,7 +118,7 @@ namespace Amc
         Run _runTitle;
         Run _runArtist;
         FontFamily _defaultFont;
-        TextBlock _lyric;
+        LyricTextBlock _lyric;
         Grid _barRow;
         Border _barTrack;
         Border _barFill;

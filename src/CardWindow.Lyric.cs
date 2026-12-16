@@ -251,6 +251,8 @@ namespace Amc
                 }
                 _lyric.Inlines.Add(run);
             }
+            // Inlines were mutated directly (bypassing the wrapper's property setters).
+            _lyric.InvalidateOutline();
             if (_lyricActive != null)
             {
                 if (activePan)
@@ -313,6 +315,7 @@ namespace Amc
                 _wordRuns.Add(run);
                 _lyric.Inlines.Add(run);
             }
+            _lyric.InvalidateOutline();
         }
 
         /// <summary>Called every tick. Only the sung/unsung boundary is updated, so a line of
@@ -326,6 +329,8 @@ namespace Amc
             _wordSung = sung;
             for (int i = 0; i < _wordRuns.Count; i++)
                 _wordRuns[i].Foreground = i < sung ? _wordActiveBrush : _wordInactiveBrush;
+            // Run foreground changes bypass the wrapper's property setters.
+            _lyric.InvalidateOutline();
         }
 
         /// <summary>Long single lines pan left as the line is sung instead of clipping at "…".

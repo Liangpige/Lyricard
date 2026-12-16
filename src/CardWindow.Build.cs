@@ -166,7 +166,7 @@ namespace Amc
             var lyricCanvas = new Canvas { ClipToBounds = false };
             _lyricCanvas = lyricCanvas;
             _hostLyric = lyricHost;
-            _lyric = new TextBlock
+            _lyric = new LyricTextBlock
             {
                 FontSize = 15,
                 Foreground = White(0.95),
@@ -177,7 +177,8 @@ namespace Amc
                 TextAlignment = TextAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center,
                 Text = "",
-                RenderTransformOrigin = new Point(0.5, 0.5)
+                RenderTransformOrigin = new Point(0.5, 0.5),
+                Outline = _cfg.LyricOutline
             };
             // Two shifts: the hop animation owns _lyricShift, the reactor owns _reactorLyricShift.
             // Keeping them apart means a bass kick and a "new line" slide can happen together.
@@ -195,7 +196,7 @@ namespace Amc
             // The active row of the multi-line view gets its own TextBlock on a Canvas, so a
             // long line can pan horizontally without moving the surrounding rows.
             _lyricActiveCanvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
-            _lyricActive = new TextBlock
+            _lyricActive = new LyricTextBlock
             {
                 FontSize = 15,
                 Foreground = White(0.95),
@@ -206,7 +207,8 @@ namespace Amc
                 TextAlignment = TextAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top,
                 Visibility = Visibility.Collapsed,
-                Text = ""
+                Text = "",
+                Outline = _cfg.LyricOutline
             };
             _lyricActivePan = new TranslateTransform(0, 0);
             var activeGroup = new TransformGroup();

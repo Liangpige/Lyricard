@@ -258,6 +258,7 @@ namespace Amc
                         case "ArtistScale": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ArtistScale = d; break;
                         case "LyricScale": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) LyricScale = d; break;
                         case "LyricScroll": LyricScroll = v == "True" || v == "true" || v == "1"; break;
+                        case "LyricOutline": LyricOutline = v == "True" || v == "true" || v == "1"; break;
                         case "AnimSongChange": if (bool.TryParse(v, out b)) AnimSongChange = b; break;
                         case "AnimTitleSlide": if (bool.TryParse(v, out b)) AnimTitleSlide = b; break;
                         case "AnimCoverFade": if (bool.TryParse(v, out b)) AnimCoverFade = b; break;

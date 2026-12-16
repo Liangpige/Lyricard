@@ -111,9 +111,13 @@ namespace Amc
             Brush lyricBrush = TextBrush(_cfg.AdaptLyric, _cfg.LyricLight, _cfg.LyricDark, _cfg.LyricColor, White(0.95).Color,
                 _cfg.LyricGradient, _cfg.LyricGradientColor, _cfg.LyricGradientAngle);
             _lyric.Foreground = lyricBrush;
+            // Lyric-only opt-in: vector outlines keep the glyphs at the same subpixel
+            // position while a hop animation translates them and after it settles.
+            _lyric.Outline = _cfg.LyricOutline;
             if (_lyricActive != null)
             {
                 _lyricActive.Foreground = lyricBrush;
+                _lyricActive.Outline = _cfg.LyricOutline;
                 _lyricActive.FontFamily = _lyric.FontFamily;
                 _lyricActive.FontWeight = _lyric.FontWeight;
                 double activeSz = ls * (_cfg.LyricActiveScale < 1.0 ? 1.0 : (_cfg.LyricActiveScale > 2.0 ? 2.0 : _cfg.LyricActiveScale));

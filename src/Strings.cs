@@ -68,9 +68,9 @@ namespace Amc
             Both("lbl.alignLyrics", "歌词对齐", "Lyrics align");
             Both("page.look.scroll", "长歌词", "Long lyrics");
             Both("lbl.lyricScroll", "长歌词横向滚动", "Pan long lyrics horizontally");
-            Both("scroll.hint",
-                "只影响单行歌词：超出框宽时不再用“…”截断，而是随本行进度从左侧横向移到右侧，唱到结尾正好露出最后一句。多行歌词仍然按行裁剪。",
-                "Single-line mode only: a line wider than its box is no longer cut with an ellipsis; it pans from left to right as the line is sung, ending exactly at the last word. Multi-line mode still clips each row.");
+            Both("scroll.hint", "只影响单行歌词：超出框宽时不再用“…”截断，而是随本行进度从左侧横向移到右侧，唱到结尾正好露出最后一句。多行歌词仍然按行裁剪。", "Single-line mode only: a line wider than its box is no longer cut with an ellipsis; it pans from left to right as the line is sung, ending exactly at the last word. Multi-line mode still clips each row.");
+            Both("lbl.lyricOutline", "歌词矢量轮廓", "Vector lyric outlines");
+            Both("lyricOutline.hint", "开启后歌词按矢量轮廓绘制，切换动效结束回到静止时不会再轻微跳动；笔画比系统文字略柔。只影响歌词，不改变标题和艺人。", "Draw lyrics as vector outlines so a line no longer shifts by a fraction of a pixel when its animation settles; strokes look slightly softer than system text. Applies to lyrics only, not title or artist.");
             Both("page.look.multilyric", "多行歌词", "Multi-line lyrics");
             Both("lbl.multiLyric", "启用多行歌词", "Enable multi-line lyrics");
             Both("lbl.lyricRows", "歌词显示行数", "Lyric lines");
@@ -79,8 +79,7 @@ namespace Amc
             Both("lbl.lyricInactiveOpacity", "非在唱不透明度", "Inactive opacity");
             Both("lbl.lyricActiveScale", "在唱字号倍率", "Active size");
             Both("lbl.lyricLineGap", "行距", "Line gap");
-            Both("multi.hint", "多行时歌词模块会自动变高，画板里的模块同步；开头/结尾用空行占位，在唱歌词不会上下跳。",
-                "Multi-line grows the lyric module and the board with it; blank rows pad the start and end so the active line never jumps.");
+            Both("multi.hint", "多行时歌词模块会自动变高，画板里的模块同步；开头/结尾用空行占位，在唱歌词不会上下跳。", "Multi-line grows the lyric module and the board with it; blank rows pad the start and end so the active line never jumps.");
             Both("align.left", "居左", "Left");
             Both("align.center", "居中", "Center");
             Both("align.right", "右", "Right");

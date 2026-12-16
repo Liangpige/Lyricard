@@ -40,6 +40,14 @@ namespace Amc
             GradientBlock(box, _cfg.LyricGradient, delegate(bool v) { _cfg.LyricGradient = v; },
                 _cfg.LyricGradientColor, delegate(string v) { _cfg.LyricGradientColor = v; },
                 _cfg.LyricGradientAngle, delegate(double v) { _cfg.LyricGradientAngle = v; });
+            // ---- lyric-only vector outline rendering (opt-in) ----
+            box.Children.Add(Row(Strings.T("lbl.lyricOutline"), Toggle(_cfg.LyricOutline, delegate(bool v)
+            {
+                _cfg.LyricOutline = v;
+                _card.ApplyLook();
+                _cfg.SaveDebounced();
+            })));
+            box.Children.Add(Hint(Strings.T("lyricOutline.hint")));
             FrameworkElement[] lyricAdapt = AdaptPairRows(Strings.T("lbl.adaptLight"), _cfg.LyricLight, delegate(string v) { _cfg.LyricLight = v; },
                 Strings.T("lbl.adaptDark"), _cfg.LyricDark, delegate(string v) { _cfg.LyricDark = v; });
             AdaptSection(box, _cfg.AdaptLyric, delegate(bool on) { _cfg.AdaptLyric = on; }, lyricAdapt, lyricColorRow);
