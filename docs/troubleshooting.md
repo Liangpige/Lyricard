@@ -94,12 +94,12 @@ Select-String -Path "data\amc.log" -Pattern "http fail|no candidate|skip preview
 
 | 报错（原样） | 原因 | 处理 |
 | --- | --- | --- |
-| `checksum mismatch` | 下载的包和 GitHub 给的 SHA-256 不一致 | 重试；反复失败就手动下载 zip |
-| `release has no sha256 digest - ...` | 这个 release 没给 digest | 手动从 GitHub 下载安装 |
-| `release has no sha256 digest - ...` | 这个 release 没给摘要（极罕见） | 手动从 GitHub 下载安装 |
-| `checksum mismatch` | 下载到的 zip 摘要对不上（网络截断或包被改过） | **不要装**，去仓库确认版本 |
-| `download truncated (a/b bytes)` | 网络中途断了 | 重试 |
-| 检查更新没反应 | 已经是最新，或 `api.github.com` 不可达 | 浏览器打开 release 页面看看 |
+| `checksum mismatch` | 下载到的 zip 摘要对不上（网络截断或包被改过） | **不要装**；重试一次，反复失败就手动下载 zip |
+| `release has no sha256 digest - ...` | 这个 release 没提供 SHA-256 摘要 | 手动从 GitHub 下载安装 |
+| `download truncated (a/b bytes)` | 下载中途断开，文件长度不完整 | 已自动重试一次；仍失败就检查网络/代理后重试 |
+| `下载失败：...` | 下载阶段失败（连接、超时或校验等） | 看冒号后的具体原因并检查网络/代理；更新包已自动重试一次 |
+| `检查失败：...` | 检查更新接口失败（`api.github.com` 不可达或被限流等） | 浏览器打开 release 页面看看；启动时失败会在 30 秒后自动再试一次 |
+| 检查更新没反应 | 通常已经是最新版本 | 浏览器打开 release 页面确认 |
 
 手动升级：下载 zip → 退出 Lyricard → 解压覆盖 exe → 启动。`data\` 不要动。
 

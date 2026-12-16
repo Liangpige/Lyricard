@@ -3,7 +3,7 @@
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](docs/compatibility.md)
-[![Version](https://img.shields.io/badge/version-v1.0.1-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
+[![Version](https://img.shields.io/badge/version-v1.0.2-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
 [![Runtime](https://img.shields.io/badge/runtime-.NET%20Framework%204.x-512bd4.svg)](docs/compatibility.md)
 
 **一张浮在桌面上的歌词卡片。**
@@ -276,10 +276,10 @@ Release 页面有三类文件：
 
 ## 隐私、更新与卸载
 
-- **无遥测、无账号、无统计**。联网只发生在取歌词（本地文件、QQ、网易云、酷狗、lrclib、AMLL 词库）、封面兜底（iTunes、QQ）和检查更新（GitHub Releases API）。
+- **无遥测、无账号、无统计**。联网只发生在取歌词（本地文件、QQ、网易云、酷狗、lrclib、AMLL 词库）、封面兜底（iTunes、QQ）和更新（GitHub Releases API 及其 CDN）。
 - 日志 `data\amc.log` 会记录歌名、艺人、专辑名和歌词接口的请求结果（查询串里带有歌名），排错时需要这些；贴到 issue 前请先自行确认能否公开。日志不记账号，不做播放历史汇总；本机路径在写盘前替换为 `%APPDATA%` / `%APPDIR%` 这类占位符，超过 5 MB 自动轮转为 `amc.log.1`。关于 → 导出诊断日志导出的是同一份内容。
 - 注册表只写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Lyricard`（开机自启，可在主页或托盘关闭）。权限是 `asInvoker`，不需要管理员。
-- **exe 没有代码签名**，SmartScreen 或杀软首次运行可能提示。请只从本仓库 Releases 下载并用发行页的 SHA-256 校验。内置更新器检查 GitHub 最新 release，只下载 zip 里的 exe 并核对 GitHub asset 的 SHA-256 摘要，缺摘要或校验不过直接拒绝并提示手动下载；旧的离线签名校验已在 v0.5.12 整套删除。
+- **exe 没有代码签名**，SmartScreen 或杀软首次运行可能提示。请只从本仓库 Releases 下载并用发行页的 SHA-256 校验。内置更新器检查 GitHub 最新 release，只下载 zip 里的 exe 并核对 GitHub asset 的 SHA-256 摘要，缺摘要或校验不过直接拒绝并提示手动下载；旧的离线签名校验已在 v0.5.12 整套删除。更新包优先通过 GitHub Releases API 的资产地址（由 API 302 到 CDN）下载，避开 `github.com` 直链；检查与下载超时分别为 30 秒和 60 秒，下载失败自动重试一次，启动时的静默检查失败会在 30 秒后再试一次；下载阶段失败显示「下载失败：…」。
 - 卸载：托盘菜单「卸载…」或 `Lyricard.exe --uninstall [--silent]`。它会停掉所有副本、删除开机自启、把 `data\lrc`、`data\lrc-export`、`layout.ini`/`layout.ini.prev` 移到同目录的 `Lyricard-Backup-<时间戳>\`，再删除其余 `data\`、exe（延时删除）和变空的目录；旧版留在 `%APPDATA%` 的文件夹不会动。
 - 第一次手动打开主页面时会提示一次这是免费开源软件；付费购买请退款并举报卖家。自启和 `--background` 不弹这个提示。
 
@@ -327,7 +327,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 -Deploy "E:\
 | 构建为什么可复现、SOURCE.txt 怎么用 | [docs/reproducible-build.md](docs/reproducible-build.md) |
 | 歌词匹配与可靠性、时钟与位置模型 | [docs/lyric-reliability.md](docs/lyric-reliability.md)、[docs/clock-and-position.md](docs/clock-and-position.md) |
 | 模块化分层与扩展点 | [docs/MODULAR-PLAN.md](docs/MODULAR-PLAN.md) |
-| 每个版本的对外说明 | [docs/release-notes-v0.5.N.md](docs/) |
+| 每个版本的对外说明 | [docs/release-notes-v*.md](docs/) |
 
 ## 许可与致谢
 
