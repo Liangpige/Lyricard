@@ -120,38 +120,11 @@ namespace Amc
                     _updBusy = false;
                     if (err != null || path == null)
                     {
-                        UpdateStatus(Strings.F("upd.fail", err ?? "download failed"));
+                        UpdateStatus(Strings.F("upd.dlFail", err ?? "download failed"));
                         return;
                     }
                     UpdateStatus(Strings.T("upd.ready"));
                     Updater.ApplyAndRestart(path);
-                }));
-            });
-            th.IsBackground = true;
-            th.Start();
-        }
-
-        /// <summary>
-        /// The silent startup pass: one request, no UI unless the About page is open later. Skipped
-        /// versions stay quiet until a newer one appears.
-        /// </summary>
-        public void SilentUpdateCheck()
-        {
-            if (!_cfg.AutoCheckUpdate) return;
-            var th = new System.Threading.Thread(delegate()
-            {
-                UpdateInfo info = null;
-                try { info = Updater.Check(); } catch (Exception ex) { LyricsService.Log("update check failed: " + ex.Message); }
-                if (info == null) return;
-                if (info.Version.ToString() == _cfg.SkippedVersion) return;
-                Dispatcher.BeginInvoke(new Action(delegate()
-                {
-                    _pending = info;
-                    _updStateText = Strings.F("upd.found", info.Version.ToString(),
-                        (info.Size / 1024).ToString(System.Globalization.CultureInfo.InvariantCulture));
-                    if (_updText != null) _updText.Text = _updStateText;
-                    RefreshNavUpdate();
-                    LyricsService.Log("update available " + info.Version + " (" + info.AssetName + ")");
                 }));
             });
             th.IsBackground = true;

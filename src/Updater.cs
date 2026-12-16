@@ -24,6 +24,7 @@ namespace Amc
         public string Tag = "";
         public string AssetName = "";
         public string Url = "";
+        public string AssetApiUrl = "";
         public string Sha256 = "";
         public long Size;
         public string Notes = "";
@@ -65,6 +66,10 @@ namespace Amc
         /// <summary>Release found by the silent startup probe, picked up by the About page.</summary>
         public static UpdateInfo Pending;
 
+        // 15 s was too tight: the logon probes and a slow GitHub CDN both hit it (2026-12-16).
+        const int CheckTimeoutMs = 30000;
+        const int DownloadTimeoutMs = 60000;
+
         /// <summary>The version this build reports, taken from the same string the UI shows.</summary>
         public static Version CurrentVersion
         {
@@ -93,12 +98,17 @@ namespace Amc
 
         static HttpWebRequest Request(string url)
         {
+            return Request(url, "application/vnd.github+json", CheckTimeoutMs);
+        }
+
+        static HttpWebRequest Request(string url, string accept, int timeoutMs)
+        {
             Net.EnsureTls();
             var r = (HttpWebRequest)WebRequest.Create(url);
             r.UserAgent = "Lyricard-Updater (+https://github.com/" + Repo + ")";
-            r.Accept = "application/vnd.github+json";
-            r.Timeout = 15000;
-            r.ReadWriteTimeout = 15000;
+            r.Accept = accept;
+            r.Timeout = timeoutMs;
+            r.ReadWriteTimeout = timeoutMs;
             r.AllowAutoRedirect = true;
             // The updater must follow whatever proxy the user configured (a dead proxy is exactly
             // the situation we hit here), so do not bypass it.
@@ -152,6 +162,9 @@ namespace Amc
                     if (info.Url.Length > 0) continue;
                     info.AssetName = name;
                     info.Url = a.Str("browser_download_url") ?? "";
+                    // The release API's per-asset endpoint; downloading it with
+                    // Accept: application/octet-stream avoids github.com entirely.
+                    info.AssetApiUrl = a.Str("url") ?? "";
                     info.Size = (long)a.Num("size", 0);
                     string digest = a.Str("digest") ?? "";
                     if (digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
@@ -173,6 +186,53 @@ namespace Amc
         }
 
         /// <summary>
+        /// Startup-only probe: one check, and one more after <paramref name="retryDelayMs"/> when the
+        /// first attempt throws. A logon launch can run before the network stack is ready: the
+        /// 2026-12-15 and 2026-12-16 boots both failed the check exactly 15 s after start and never
+        /// tried again. Returns null when up to date or both attempts failed.
+        /// </summary>
+        public static UpdateInfo CheckStartup(int retryDelayMs, Action<string> log)
+        {
+            for (int attempt = 1; attempt <= 2; attempt++)
+            {
+                try
+                {
+                    return Check();
+                }
+                catch (Exception ex)
+                {
+                    if (log != null)
+                    {
+                        if (attempt == 1)
+                            log("update check failed: " + ex.Message + " (retrying in " + (retryDelayMs / 1000) + "s)");
+                        else
+                            log("update check failed after retry: " + ex.Message);
+                    }
+                    if (attempt == 1) System.Threading.Thread.Sleep(retryDelayMs);
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Pick the endpoint for the zip. The GitHub release API exposes every asset as
+        /// <c>assets[].url</c>; requesting it with Accept: application/octet-stream answers 302 to the
+        /// CDN, so the download never touches github.com (which is DNS-poisoned on some networks,
+        /// 2026-12-16). browser_download_url is only kept as a fallback for payloads without that
+        /// field and for the local file:// fixtures the tests use.
+        /// </summary>
+        static string PickDownloadUrl(UpdateInfo info, out string accept)
+        {
+            if (!string.IsNullOrEmpty(info.AssetApiUrl))
+            {
+                accept = "application/octet-stream";
+                return info.AssetApiUrl;
+            }
+            accept = "*/*";
+            return info.Url;
+        }
+
+        /// <summary>
         /// Download the release zip and pull the exe out of it, verifying the published digest.
         /// Returns the path of the extracted exe, or throws.</summary>
         public static string DownloadExe(UpdateInfo info, Action<int, int> progress)
@@ -184,35 +244,18 @@ namespace Amc
             Directory.CreateDirectory(dir);
             string zip = Path.Combine(dir, info.AssetName);
 
-            if (IsLocal(info.Url))
+            string accept;
+            string url = PickDownloadUrl(info, out accept);
+            if (IsLocal(url))
             {
                 // file:// fixture for the upgrade regression test; same length/digest checks follow.
-                File.Copy(LocalPath(info.Url), zip, true);
+                File.Copy(LocalPath(url), zip, true);
                 long got = new FileInfo(zip).Length;
                 if (progress != null) progress((int)got, (int)got);
             }
             else
-            using (var resp = (HttpWebResponse)Request(info.Url).GetResponse())
-            using (var input = resp.GetResponseStream())
-            using (var file = File.Create(zip))
             {
-                var buf = new byte[64 * 1024];
-                long total = resp.ContentLength > 0 ? resp.ContentLength : info.Size;
-                long done = 0;
-                int n;
-                while ((n = input.Read(buf, 0, buf.Length)) > 0)
-                {
-                    file.Write(buf, 0, n);
-                    done += n;
-                    if (progress != null) progress((int)done, (int)total);
-                }
-                // A half-closed connection used to leave a short zip behind and the failure only
-                // surfaced later as "zip has no Lyricard.exe"; check the length while we can.
-                if (total > 0 && done != total)
-                {
-                    try { File.Delete(zip); } catch { }
-                    throw new Exception("download truncated (" + done + "/" + total + " bytes)");
-                }
+                DownloadZip(url, accept, info, zip, progress);
             }
 
             // The digest is what makes "download and run this exe" safe. GitHub publishes one for
@@ -257,6 +300,55 @@ namespace Amc
             }
             try { File.Delete(zip); } catch { }
             return exe;
+        }
+
+        /// <summary>One download attempt; a fresh request lets a retry follow a new 302/signed URL.</summary>
+        static void DownloadOnce(string url, string accept, UpdateInfo info, string zip, Action<int, int> progress)
+        {
+            using (var resp = (HttpWebResponse)Request(url, accept, DownloadTimeoutMs).GetResponse())
+            using (var input = resp.GetResponseStream())
+            using (var file = File.Create(zip))
+            {
+                var buf = new byte[64 * 1024];
+                long total = resp.ContentLength > 0 ? resp.ContentLength : info.Size;
+                long done = 0;
+                int n;
+                while ((n = input.Read(buf, 0, buf.Length)) > 0)
+                {
+                    file.Write(buf, 0, n);
+                    done += n;
+                    if (progress != null) progress((int)done, (int)total);
+                }
+                // A half-closed connection used to leave a short zip behind and the failure only
+                // surfaced later as "zip has no Lyricard.exe"; check the length while we can.
+                if (total > 0 && done != total)
+                    throw new Exception("download truncated (" + done + "/" + total + " bytes)");
+            }
+        }
+
+        /// <summary>Download the zip with one retry; a partial file is removed between attempts.</summary>
+        static void DownloadZip(string url, string accept, UpdateInfo info, string zip, Action<int, int> progress)
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    DownloadOnce(url, accept, info, zip, progress);
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    try { if (File.Exists(zip)) File.Delete(zip); } catch { }
+                    if (attempt >= 1)
+                    {
+                        try { LyricsService.Log("update: download failed: " + ex.Message); } catch { }
+                        throw;
+                    }
+                    try { LyricsService.Log("update: download failed: " + ex.Message + " (retrying once)"); } catch { }
+                    System.Threading.Thread.Sleep(1000);
+                    if (progress != null) progress(0, (int)info.Size);
+                }
+            }
         }
 
         /// <summary>

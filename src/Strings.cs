@@ -399,9 +399,7 @@ namespace Amc
             Both("page.lyr.clearcache", "清除歌词缓存", "Clear lyric cache");
             Both("page.lyr.opendir", "打开数据目录", "Open data folder");
             Both("page.lyr.confirm", "确定要清掉全部歌词缓存吗？下次播放会重新联网取词。", "Clear the whole lyric cache? They will be fetched again on next play.");
-            Both("page.about.blurb",
-                 "Lyricard —— 一张浮在桌面上的歌词卡片。版式是模板，画板里拖出你自己的一张；默认跟 Apple Music，也可以同时盯 11 家播放器。",
-                 "Lyricard — a floating lyric card whose layout is a template you drag together. It follows Apple Music by default and can watch any of ten players.");
+            Both("page.about.blurb", "Lyricard —— 一张浮在桌面上的歌词卡片。版式是模板，画板里拖出你自己的一张；默认跟 Apple Music，也可以同时盯 11 家播放器。", "Lyricard — a floating lyric card whose layout is a template you drag together. It follows Apple Music by default and can watch any of ten players.");
             Both("page.about.credits", "第三方：歌词来自 QQ 音乐 / 网易云音乐 / lrclib / 酷狗的公开接口，非官方，仅供个人同步显示；图标自绘；字体使用系统字体。", "Third party: lyrics come from the public QQ Music / NetEase / lrclib / Kugou endpoints — unofficial, for personal display only. Icon drawn in code, system fonts.");
             Both("page.about.shortcuts", "快捷键与入口：托盘双击打开主页面 · 右键卡片出菜单 · Esc 关闭当前面板", "Gestures: double-click the tray icon for this page · right-click the card for its menu · Esc closes the current panel");
             Both("page.about.license", "许可", "License");
@@ -433,6 +431,7 @@ namespace Amc
             Both("upd.downloading", "正在下载 {0}%", "Downloading {0}%");
             Both("upd.ready", "下载完成，即将重启安装…", "Downloaded, restarting to install…");
             Both("upd.fail", "检查失败：{0}", "Update check failed: {0}");
+            Both("upd.dlFail", "下载失败：{0}", "Download failed: {0}");
             Both("upd.skip", "跳过这个版本", "Skip this version");
             Both("upd.skipped", "已跳过 {0}", "Skipped {0}");
             Both("nav.update", "更新", "Update");

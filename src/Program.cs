@@ -236,14 +236,15 @@ namespace Amc
                     });
                 }
                 // Silent update probe: one request, no window, no poller. Skipped versions stay
-                // quiet. Kept off the UI thread because it is a network round-trip.
+                // quiet. Kept off the UI thread because it is a network round-trip. A failed first
+                // try is retried once 30 s later: at logon the network stack may still be coming up.
                 if (cfg.AutoCheckUpdate)
                 {
                     var upd = new System.Threading.Thread(delegate()
                     {
                         try
                         {
-                            UpdateInfo info = Updater.Check();
+                            UpdateInfo info = Updater.CheckStartup(30000, delegate(string msg) { LyricsService.Log(msg); });
                             if (info != null && info.Version.ToString() != cfg.SkippedVersion)
                             {
                                 Updater.Pending = info;

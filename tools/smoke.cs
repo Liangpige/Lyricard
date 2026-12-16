@@ -14,6 +14,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Net;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
@@ -64,6 +65,10 @@ static class Smoke
         Run("a new track starts from zero and only believes matching numbers", ZeroStartWindow);
         Run("netease 4.x is the laggy family", NetEase4IsLaggy);
         Run("update check finds the zip wherever it sits", UpdateCheckOrder);
+        Run("update check keeps the asset API endpoint", UpdateCheckAssetApiUrl);
+        Run("update download asks for zip bytes with a longer timeout", UpdateRequestSettings);
+        Run("startup update check retries once after a failure", UpdateStartupRetries);
+        Run("update failure labels distinguish download from check", UpdateFailureLabels);
         Run("update refuses a release without a digest", UpdateNeedsDigest);
         Run("update refuses a zip whose digest differs", UpdateBadDigest);
         Run("update installs a matching zip", UpdateGoodDigest);
@@ -833,13 +838,21 @@ static class Smoke
     /// <summary>Writes a fake /releases/latest payload and points the updater at it.</summary>
     static string UpdateFixture(string dir, string digest, string zipPath)
     {
+        return UpdateFixture(dir, digest, zipPath, null);
+    }
+
+    static string UpdateFixture(string dir, string digest, string zipPath, string assetApiUrl)
+    {
         string exe = "Lyricard-v9.9.9.exe";
+        string apiField = string.IsNullOrEmpty(assetApiUrl)
+            ? ""
+            : "\"url\":\"" + assetApiUrl + "\",";
         string json =
             "{\"tag_name\":\"v9.9.9\",\"draft\":false,\"body\":\"# Notes\\nFirst line\",\"assets\":[" +
             "{\"name\":\"" + exe + "\",\"size\":10,\"browser_download_url\":\"file:///nope.exe\"}," +
             "{\"name\":\"sha256sums.txt\",\"size\":12,\"browser_download_url\":\"file:///nope.txt\"}," +
             "{\"name\":\"Lyricard-v9.9.9.zip\",\"size\":100,\"digest\":\"" +
-            (digest == null ? "" : "sha256:" + digest) + "\",\"browser_download_url\":\"" +
+            (digest == null ? "" : "sha256:" + digest) + "\"," + apiField + "\"browser_download_url\":\"" +
             new Uri(zipPath).AbsoluteUri + "\"}," +
             "{\"name\":\"sig.txt\",\"size\":9,\"browser_download_url\":\"file:///nope.sig\"}]}";
         string file = Path.Combine(dir, "release.json");
@@ -883,6 +896,98 @@ static class Smoke
             Expect(tag == "v9.9.9", "tag lost");
         }
         finally { TryDelete(dir); }
+    }
+
+    static void UpdateCheckAssetApiUrl()
+    {
+        string dir = Temp("updapi");
+        try
+        {
+            Type t = UpdaterType();
+            string zip = MakeReleaseZip(dir);
+            string digest = Sha(zip).ToLowerInvariant();
+            const string assetApi = "https://api.github.com/repos/Liangpige/Lyricard/releases/assets/880386710";
+            string api = UpdateFixture(dir, digest, zip, assetApi);
+            UpdaterField(t, "ApiUrl", api);
+            object info = t.GetMethod("Check").Invoke(null, null);
+            Expect(info != null, "no update found");
+            string stored = (string)info.GetType().GetField("AssetApiUrl").GetValue(info);
+            Expect(stored == assetApi, "asset API url lost: " + stored);
+            string browser = (string)info.GetType().GetField("Url").GetValue(info);
+            Expect(browser.EndsWith(".zip", StringComparison.OrdinalIgnoreCase), "browser url changed: " + browser);
+
+            MethodInfo pick = t.GetMethod("PickDownloadUrl", BindingFlags.NonPublic | BindingFlags.Static);
+            Expect(pick != null, "Updater.PickDownloadUrl is missing");
+            object[] args = new object[] { info, null };
+            string picked = (string)pick.Invoke(null, args);
+            Expect(picked == assetApi, "download did not prefer the asset API: " + picked);
+            Expect((string)args[1] == "application/octet-stream", "wrong Accept for asset API: " + args[1]);
+        }
+        finally { TryDelete(dir); }
+    }
+
+    static void UpdateRequestSettings()
+    {
+        Type t = UpdaterType();
+        Type[] withAccept = new Type[] { typeof(string), typeof(string), typeof(int) };
+        MethodInfo req = t.GetMethod("Request", BindingFlags.NonPublic | BindingFlags.Static, null, withAccept, null);
+        Expect(req != null, "Updater.Request(url, accept, timeout) is missing");
+        var download = (HttpWebRequest)req.Invoke(null,
+            new object[] { "https://api.github.com/x", "application/octet-stream", 60000 });
+        Expect(download.Accept == "application/octet-stream", "wrong Accept: " + download.Accept);
+        Expect(download.Timeout == 60000 && download.ReadWriteTimeout == 60000, "download timeout was not widened");
+
+        MethodInfo check = t.GetMethod("Request", BindingFlags.NonPublic | BindingFlags.Static, null,
+            new Type[] { typeof(string) }, null);
+        Expect(check != null, "Updater.Request(url) is missing");
+        var probe = (HttpWebRequest)check.Invoke(null, new object[] { "https://api.github.com/x" });
+        Expect(probe.Accept == "application/vnd.github+json", "check Accept changed: " + probe.Accept);
+        Expect(probe.Timeout == 30000 && probe.ReadWriteTimeout == 30000, "check timeout was not widened");
+    }
+
+    static void UpdateStartupRetries()
+    {
+        string dir = Temp("updstart");
+        try
+        {
+            Type t = UpdaterType();
+            FieldInfo apiField = t.GetField("ApiUrl", BindingFlags.Public | BindingFlags.Static);
+            string old = (string)apiField.GetValue(null);
+            try
+            {
+                UpdaterField(t, "ApiUrl", new Uri(Path.Combine(dir, "missing.json")).AbsoluteUri);
+                var logs = new System.Collections.Generic.List<string>();
+                MethodInfo startup = t.GetMethod("CheckStartup");
+                Expect(startup != null, "Updater.CheckStartup is missing");
+                object info = startup.Invoke(null, new object[] { 10, (Action<string>)logs.Add });
+                Expect(info == null, "failed check must return null");
+                Expect(logs.Count == 2, "startup check did not retry once: " + logs.Count);
+                Expect(logs[0].Contains("retrying in"), "first log does not announce the retry: " + logs[0]);
+                Expect(logs[1].Contains("after retry"), "second log does not mark the final failure: " + logs[1]);
+
+                string current = Path.Combine(dir, "current.json");
+                File.WriteAllText(current,
+                    "{\"tag_name\":\"v0.0.1\",\"draft\":false,\"assets\":[]}", new UTF8Encoding(false));
+                UpdaterField(t, "ApiUrl", new Uri(current).AbsoluteUri);
+                var okLogs = new System.Collections.Generic.List<string>();
+                info = startup.Invoke(null, new object[] { 1000, (Action<string>)okLogs.Add });
+                Expect(info == null && okLogs.Count == 0, "an up-to-date check logged or retried");
+            }
+            finally { apiField.SetValue(null, old); }
+        }
+        finally { TryDelete(dir); }
+    }
+
+    static void UpdateFailureLabels()
+    {
+        Type s = asm.GetType("Amc.Strings");
+        Expect(s != null, "Amc.Strings is missing");
+        IDictionary zh = (IDictionary)s.GetField("Zh", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+        IDictionary en = (IDictionary)s.GetField("En", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+        Expect((string)zh["upd.fail"] == "检查失败：{0}", "check failure label changed");
+        Expect((string)zh["upd.dlFail"] == "下载失败：{0}", "download failure label missing");
+        Expect(((string)en["upd.dlFail"]).IndexOf("Download failed", StringComparison.Ordinal) >= 0,
+            "english download failure label missing");
     }
 
     static void UpdateNeedsDigest()
