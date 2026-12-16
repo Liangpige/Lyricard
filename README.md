@@ -3,7 +3,7 @@
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](docs/compatibility.md)
-[![Version](https://img.shields.io/badge/version-v1.0.2-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
+[![Version](https://img.shields.io/badge/version-v1.0.3-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
 [![Runtime](https://img.shields.io/badge/runtime-.NET%20Framework%204.x-512bd4.svg)](docs/compatibility.md)
 
 **一张浮在桌面上的歌词卡片。**
@@ -108,6 +108,7 @@ Release 页面有三类文件：
 - 歌名页有「歌名与艺人同框」。
 - 文字渐变开启后，用当前文字色作起点、尾色作终点，按 0–360° 角度生成渐变；自适应明暗开关仍然生效。
 - 颜色行的色块可以直接点，也可以按旁边的 `…` 进入取色页手工调（见下文）。
+- **歌词矢量轮廓**（默认关闭）：开启后歌词改用矢量轮廓绘制，切换动效结束回到静止时不会再出现像素级轻微跳动；笔画比系统文字略柔。只影响歌词，不改变标题和艺人，支持多行歌词、长歌词滚动、逐字高亮、文字渐变和自适应颜色，配置键为 `LyricOutline`，也会随外观预设保存。
 - **多行歌词**是一个总开关，打开后才会显示行数 1–5、在唱行、非在唱颜色/不透明度、在唱字号倍率、行距这些设置。只有开启且行数大于 1 时模块才会变高，紧接着把下方模块一起下移，画板和卡片使用同一份尺寸计算。在唱行固定在设定的那一行，前后行补空行，切歌时不会上下跳。
 - **长歌词滚动**默认开启：单行歌词超出框宽时不用省略号截断，而是随当前行的进度把整行从左侧平移到右侧，末尾正好露出最后一句。首句、末句都不会被甩出框外。
 - 连续两行文字相同也会正常滚动（按行号或文字变化判断），不会卡住。
