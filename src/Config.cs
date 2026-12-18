@@ -278,6 +278,12 @@ namespace Amc
         public double LyricInactiveOpacity = 0.45;
         public double LyricActiveScale = 1.15;
         public double LyricLineGap = 4;
+        /// <summary>Show translation / next-line / romanization rows below the active lyric line.</summary>
+        public bool LyricExtra = false;
+        /// <summary>Priority order of extra row kinds: translation, next, romanization.</summary>
+        public string LyricExtraOrder = LyricExtraUtil.DefaultOrder;
+        /// <summary>BCP-47 preference for translation/romanization; empty = auto.</summary>
+        public string LyricExtraLang = "";
         // Font weight per text module: 300 light, 400 regular, 500 medium, 600 semibold, 700 bold.
         public int TitleWeight = 600;
         public int ArtistWeight = 400;

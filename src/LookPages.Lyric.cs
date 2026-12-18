@@ -120,6 +120,7 @@ namespace Amc
                 _cfg.SaveDebounced();
             }));
             box.Children.Add(activeRow); multiRows.Add(activeRow);
+            LyricExtraBlock(box, multiRows);
             FrameworkElement inactiveColor = Row(Strings.T("lbl.lyricInactiveColor"), ColorRow("", _cfg.LyricInactiveColor, delegate(string v)
             {
                 _cfg.LyricInactiveColor = v;

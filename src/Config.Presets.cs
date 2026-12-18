@@ -95,6 +95,9 @@ namespace Amc
             l.Add("LyricInactiveOpacity=" + LyricInactiveOpacity.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("LyricActiveScale=" + LyricActiveScale.ToString("0.###", CultureInfo.InvariantCulture));
             l.Add("LyricLineGap=" + LyricLineGap.ToString("0.###", CultureInfo.InvariantCulture));
+            l.Add("LyricExtra=" + (LyricExtra ? "True" : "False"));
+            l.Add("LyricExtraOrder=" + LyricExtraOrder);
+            l.Add("LyricExtraLang=" + LyricExtraLang);
             l.Add("TitleWeight=" + TitleWeight.ToString(CultureInfo.InvariantCulture));
             l.Add("ArtistWeight=" + ArtistWeight.ToString(CultureInfo.InvariantCulture));
             l.Add("LyricWeight=" + LyricWeight.ToString(CultureInfo.InvariantCulture));

@@ -58,6 +58,9 @@ namespace Amc
 
         // Set by the "换一个歌词源" menu item: one-shot, ignored after this call.
         public static string SkipSource;
+        // Set by Config when the user turns on extra lyric rows. Old cache entries without
+        // #extra=1 get one network re-search; fresh entries always carry the marker.
+        public static bool ExtraWanted;
 
         // A transport failure is not the same answer as "the sources do not have this song":
         // the first is worth retrying, the second is worth remembering. Get() clears this flag,
@@ -135,6 +138,10 @@ namespace Amc
                                 // Written when the race did not know about scripts: let one
                                 // search per song per run look for a Simplified copy.
                                 Log("  cache traditional " + key + " -> searching again");
+                            }
+                            else if (!localFile && ExtraWanted && !doc.ExtraChecked && _extraRetried.Add(key))
+                            {
+                                Log("  cache extra " + key + " -> searching again");
                             }
                             else if (localFile || doc.Score >= 0.80) { RememberDoc(title, artist, doc); return doc; }
                             else Log("  cache stale " + key + " score=" + doc.Score.ToString("0.###", CultureInfo.InvariantCulture) + " -> searching again");
@@ -238,6 +245,7 @@ namespace Amc
 
         /// <summary>Keys whose cached Traditional copy already got one re-search this run.</summary>
         static readonly HashSet<string> _tradRetried = new HashSet<string>();
+        static readonly HashSet<string> _extraRetried = new HashSet<string>();
 
 
 

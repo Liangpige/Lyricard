@@ -1,0 +1,102 @@
+// ---------------------------------------------------------------------------
+// LookPages.LyricExtra.cs
+//
+// The extra-row block inside the multi-line lyrics card: master switch and
+// three ordered kinds (translation / next line / romanization), each with
+// enable and move up/down controls.
+// ---------------------------------------------------------------------------
+using System;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Controls;
+
+namespace Amc
+{
+    public partial class MainWindow
+    {
+        void LyricExtraBlock(StackPanel box, List<FrameworkElement> multiRows)
+        {
+            FrameworkElement extraToggle = Row(Strings.T("lbl.lyricExtra"), Toggle(_cfg.LyricExtra, delegate(bool v)
+            {
+                _cfg.LyricExtra = v;
+                LyricsService.ExtraWanted = v;
+                _card.ApplyLook();
+                _cfg.SaveDebounced();
+                RebuildAll();
+            }));
+            box.Children.Add(extraToggle);
+            multiRows.Add(extraToggle);
+
+            var orderPanel = new StackPanel();
+            string[] all = { LyricExtraUtil.TokenTranslation, LyricExtraUtil.TokenNext, LyricExtraUtil.TokenRomanization };
+            string[] keys = { "extra.translation", "extra.next", "extra.romanization" };
+            for (int k = 0; k < all.Length; k++)
+            {
+                string token = all[k];
+                var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+                var name = Label(Strings.T(keys[k]), 11.5, TextDim, FontWeights.Normal);
+                name.VerticalAlignment = VerticalAlignment.Center;
+                name.Width = 132;
+                line.Children.Add(name);
+                List<string> current = new List<string>(LyricExtraUtil.ParseOrder(_cfg.LyricExtraOrder));
+                bool on = current.Contains(token);
+                UIElement sw = Toggle(on, delegate(bool v)
+                {
+                    List<string> list = new List<string>(LyricExtraUtil.ParseOrder(_cfg.LyricExtraOrder));
+                    if (v)
+                    {
+                        if (!list.Contains(token)) list.Add(token);
+                    }
+                    else
+                    {
+                        if (list.Count <= 1) { RebuildAll(); return; }
+                        list.Remove(token);
+                    }
+                    ApplyExtraOrder(list);
+                });
+                FrameworkElement swFe = sw as FrameworkElement;
+                if (swFe != null) swFe.Margin = new Thickness(0, 0, 8, 0);
+                line.Children.Add(sw);
+                Border up = Pill(Strings.T("extra.up"), delegate { MoveExtraToken(token, -1); }, false);
+                Border down = Pill(Strings.T("extra.down"), delegate { MoveExtraToken(token, 1); }, false);
+                up.VerticalAlignment = VerticalAlignment.Center;
+                down.VerticalAlignment = VerticalAlignment.Center;
+                up.Opacity = on ? 1.0 : 0.35;
+                down.Opacity = on ? 1.0 : 0.35;
+                line.Children.Add(up);
+                line.Children.Add(down);
+                orderPanel.Children.Add(line);
+            }
+            FrameworkElement orderRow = Row(Strings.T("lbl.lyricExtraOrder"), orderPanel);
+            FrameworkElement hint = Hint(Strings.T("lyricExtra.hint"));
+            if (_cfg.LyricExtra)
+            {
+                box.Children.Add(orderRow);
+                multiRows.Add(orderRow);
+                box.Children.Add(hint);
+                multiRows.Add(hint);
+            }
+        }
+
+        void ApplyExtraOrder(List<string> list)
+        {
+            _cfg.LyricExtraOrder = LyricExtraUtil.NormalizeOrder(string.Join(",", list.ToArray()));
+            _card.ApplyLook();
+            _cfg.SaveDebounced();
+            RebuildAll();
+        }
+
+        void MoveExtraToken(string token, int delta)
+        {
+            List<string> list = new List<string>(LyricExtraUtil.ParseOrder(_cfg.LyricExtraOrder));
+            int at = list.IndexOf(token);
+            if (at < 0) return;
+            int other = at + delta;
+            if (other < 0 || other >= list.Count) return;
+            string tmp = list[at];
+            list[at] = list[other];
+            list[other] = tmp;
+            ApplyExtraOrder(list);
+        }
+    }
+}

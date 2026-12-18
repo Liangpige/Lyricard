@@ -40,6 +40,8 @@ static class Smoke
         Run("parse drops untimed lines", ParseDropsUntimed);
         Run("parse keeps the original of a same-stamp pair", ParseSameStampPair);
         Run("parse drops a translated block", ParseTranslationBlock);
+        Run("parse keeps tagged and untagged extras and formats them", ParseLrcExtras);
+        Run("sanitize cleans extras without changing the main lines", SanitizeLrcExtras);
         Run("placeholder lyrics become instrumental", PlaceholderIsInstrumental);
         Run("version parsing", VersionParsing);
         Run("multi-line window", MultiLineWindow);
@@ -81,6 +83,11 @@ static class Smoke
         Run("lrclib search fallback picks the best scored hit", LrclibSearchFallback);
         Run("local lyric folder changes change its signature", LocalWatchSignature);
         Run("local import sanitizes name and matches a dashed title", LocalImportAndDash);
+        Run("extra lyrics pick language, order and fall back", LyricExtraPick);
+        Run("extra lyric row plan fills only the slots below the active line", LyricExtraPlan);
+        Run("ttml extras attach translations and romanizations", TtmlExtras);
+        Run("provider extras decode, attach and merge", LyricExtraProviders);
+        Run("extra lyric config and cache marker persist", LyricExtraSetting);
 
         Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
         Environment.Exit(fail == 0 ? 0 : 1);
@@ -253,6 +260,80 @@ static class Smoke
         int n = (int)Lines(doc).Count;
         Expect(n == 2, "expected one block, got " + n + " lines");
         Expect(Line(doc, 0) == "hello" && Line(doc, 1) == "world", "kept the translated block");
+    }
+
+    static void ParseLrcExtras()
+    {
+        string lrc =
+            "#src=unit\r\n" +
+            "#extra=1\r\n" +
+            "[00:01.00]hello\r\n" +
+            "[00:01.00][>zh-Hans]你好\r\n" +
+            "[00:01.00][<ja-Latn]haro\r\n" +
+            "[00:01.00]你好\r\n" +
+            "[00:03.00]world\r\n" +
+            "[00:03.00]世界\r\n" +
+            "无时间戳译文\r\n";
+        object doc = Parse(lrc, "unit", "hello", "unit artist");
+        Expect((bool)Field(doc, "ExtraChecked"), "#extra=1 was not read");
+        IList lines = Lines(doc);
+        Expect(lines.Count == 2, "expected 2 sung lines, got " + lines.Count);
+        IList e0 = ExtrasAt(doc, 0);
+        IList e1 = ExtrasAt(doc, 1);
+        Expect(e0 != null && e0.Count == 3, "line 0 extras were " + (e0 == null ? 0 : e0.Count));
+        Expect(Field(e0[0], "Kind").ToString() == "Translation" && (string)Field(e0[0], "Lang") == "zh-Hans" &&
+            (string)Field(e0[0], "Text") == "你好", "translation tag was not preserved");
+        Expect(Field(e0[1], "Kind").ToString() == "Romanization" && (string)Field(e0[1], "Lang") == "ja-Latn" &&
+            (string)Field(e0[1], "Text") == "haro", "romanization tag was not preserved");
+        Expect(Field(e0[2], "Kind").ToString() == "Translation" && (string)Field(e0[2], "Lang") == "" &&
+            (string)Field(e0[2], "Text") == "你好", "untagged same-stamp translation was not preserved");
+        Expect(e1 != null && e1.Count == 2, "line 1 extras were " + (e1 == null ? 0 : e1.Count));
+        Expect((string)Field(e1[0], "Text") == "世界" && (string)Field(e1[1], "Text") == "无时间戳译文",
+            "same-stamp/untimed extras were not attached");
+
+        object pure = Parse("just plain text\r\nsecond line\r\n", "unit");
+        Expect(Lines(pure).Count == 0, "a pure untimed file must stay empty");
+
+        Type svc = asm.GetType("Amc.LyricsService");
+        MethodInfo fmt = svc.GetMethod("FormatLrc", BindingFlags.NonPublic | BindingFlags.Static);
+        Expect(fmt != null, "FormatLrc is missing");
+        string text = (string)fmt.Invoke(null, new object[] { doc });
+        Expect(text.Contains("#extra=1"), "cache format did not record #extra=1");
+        Expect(text.Contains("[00:01.00][>zh-Hans]你好") && text.Contains("[00:01.00][<ja-Latn]haro"),
+            "cache format lost an extra row");
+        object back = Parse(text, "unit", "hello", "unit artist");
+        Expect(Lines(back).Count == 2, "round trip changed the sung line count");
+        IList e0b = ExtrasAt(back, 0);
+        IList e1b = ExtrasAt(back, 1);
+        Expect(e0b != null && e0b.Count == 3 && e1b != null && e1b.Count == 2,
+            "round trip changed the extras");
+        Expect(Field(e0b[0], "Kind").ToString() == "Translation" && (string)Field(e0b[0], "Lang") == "zh-Hans" &&
+            (string)Field(e0b[0], "Text") == "你好", "round trip lost a translation");
+        Expect((string)Field(e1b[1], "Text") == "无时间戳译文", "round trip lost an untimed extra");
+    }
+
+    static void SanitizeLrcExtras()
+    {
+        string lrc =
+            "[00:01.00]hello\r\n" +
+            "[00:01.00][>zh]你好\r\n" +
+            "[00:01.00][>zh]作词：某人\r\n" +
+            "[00:01.00][>zh]。。。\r\n" +
+            "[00:01.00][>zh]hello\r\n" +
+            "[00:03.00]world\r\n" +
+            "[00:03.00][>zh]世界\r\n";
+        object doc = Parse(lrc, "unit", "hello", "unit artist");
+        Type svc = asm.GetType("Amc.LyricsService");
+        MethodInfo sanitize = svc.GetMethod("Sanitize", BindingFlags.NonPublic | BindingFlags.Static);
+        Expect(sanitize != null, "Sanitize is missing");
+        object clean = sanitize.Invoke(null, new object[] { doc, "hello", "unit artist", 5.0 });
+        Expect(Lines(clean).Count == 2, "sanitize changed the sung line count");
+        IList e0 = ExtrasAt(clean, 0);
+        IList e1 = ExtrasAt(clean, 1);
+        Expect(e0 != null && e0.Count == 1 && (string)Field(e0[0], "Text") == "你好",
+            "sanitize kept a credit, placeholder or duplicate extra");
+        Expect(e1 != null && e1.Count == 1 && (string)Field(e1[0], "Text") == "世界",
+            "sanitize dropped a real extra");
     }
 
     static void PlaceholderIsInstrumental()
@@ -624,6 +705,261 @@ static class Smoke
             cache.GetMethod("UseDirForTests").Invoke(null, new object[] { null });
             TryDelete(dir);
         }
+    }
+
+    // --- extra lyric rows (translations/romanizations and the row plan) ---
+
+    static object ExtraLine(string text, double time)
+    {
+        Type t = asm.GetType("Amc.LyricLine");
+        object line = Activator.CreateInstance(t, true);
+        t.GetField("Time").SetValue(line, time);
+        t.GetField("Text").SetValue(line, text);
+        return line;
+    }
+
+    static void AddExtra(object line, string kind, string lang, string text)
+    {
+        Type util = asm.GetType("Amc.LyricExtraUtil");
+        Type kt = asm.GetType("Amc.LyricExtraKind");
+        object k = Enum.Parse(kt, kind);
+        util.GetMethod("Add").Invoke(null, new object[] { line, k, lang, text });
+    }
+
+    static object ExtraDoc(object[] lines)
+    {
+        Type lt = asm.GetType("Amc.LyricLine");
+        Type listType = typeof(System.Collections.Generic.List<>).MakeGenericType(lt);
+        IList list = (IList)Activator.CreateInstance(listType);
+        for (int i = 0; i < lines.Length; i++) list.Add(lines[i]);
+        Type dt = asm.GetType("Amc.LyricDoc");
+        object doc = Activator.CreateInstance(dt, true);
+        dt.GetField("Lines").SetValue(doc, list);
+        return doc;
+    }
+
+    static void LyricExtraPick()
+    {
+        Type util = asm.GetType("Amc.LyricExtraUtil");
+        Type kt = asm.GetType("Amc.LyricExtraKind");
+        Expect(util != null && kt != null, "extra lyric helper types are missing");
+        if (util == null || kt == null) return;
+        object line = ExtraLine("original", 0);
+        AddExtra(line, "Translation", "zh-Hant", "繁體");
+        AddExtra(line, "Translation", "zh-Hans", "简体");
+        AddExtra(line, "Translation", "en", "English");
+        AddExtra(line, "Translation", "", "untagged");
+        AddExtra(line, "Romanization", "ja-Latn", "romaji");
+
+        MethodInfo pick = util.GetMethod("PickText");
+        Func<string, string, string> p = delegate(string kind, string lang)
+        {
+            return (string)pick.Invoke(null, new object[] { line, Enum.Parse(kt, kind), lang });
+        };
+        Expect(p("Translation", "zh-Hans") == "简体", "exact zh-Hans was not preferred");
+        Expect(p("Translation", "en") == "English", "exact en failed");
+        Expect(p("Translation", "") == "简体", "auto language did not prefer zh-Hans");
+        Expect(p("Translation", "fr") == "untagged", "untagged fallback failed");
+        Expect(p("Romanization", "") == "romaji", "romanization pick failed");
+        Expect(p("Romanization", "ja-Latn") == "romaji", "exact romanization failed");
+
+        MethodInfo norm = util.GetMethod("NormalizeOrder");
+        Expect((string)norm.Invoke(null, new object[] { "bogus, NEXT,translation,next,romanization" }) ==
+            "next,translation,romanization", "order was not normalized/deduped");
+        Expect((string)norm.Invoke(null, new object[] { "" }) == "translation,next,romanization",
+            "empty order did not fall back to default");
+        Expect((string)norm.Invoke(null, new object[] { "bogus" }) == "translation,next,romanization",
+            "invalid order did not fall back to default");
+    }
+
+    static void LyricExtraPlan()
+    {
+        Type plan = asm.GetType("Amc.LyricRowPlan");
+        Type rt = asm.GetType("Amc.LyricRowKind");
+        Expect(plan != null && rt != null, "LyricRowPlan is missing");
+        if (plan == null || rt == null) return;
+        MethodInfo build = plan.GetMethod("Build");
+        object[] lines = new object[5];
+        for (int i = 0; i < lines.Length; i++) lines[i] = ExtraLine("L" + i, i);
+        AddExtra(lines[1], "Translation", "zh-Hans", "T1");
+        AddExtra(lines[1], "Romanization", "ja-Latn", "R1");
+        object doc = ExtraDoc(lines);
+
+        Func<int, int, int, bool, string, string, object[]> b = delegate(int active, int rowCount, int activeRow,
+            bool extra, string order, string lang)
+        {
+            Array arr = (Array)build.Invoke(null, new object[] { doc, active, rowCount, activeRow, extra, order, lang });
+            object[] outRows = new object[arr.Length];
+            for (int i = 0; i < arr.Length; i++) outRows[i] = arr.GetValue(i);
+            return outRows;
+        };
+        Func<object, string> text = delegate(object r) { return (string)r.GetType().GetField("Text").GetValue(r); };
+        Func<object, string> kind = delegate(object r) { return r.GetType().GetField("Kind").GetValue(r).ToString(); };
+        Func<object, int> index = delegate(object r) { return (int)r.GetType().GetField("LineIndex").GetValue(r); };
+        Func<object, bool> isActive = delegate(object r) { return (bool)r.GetType().GetField("IsActive").GetValue(r); };
+
+        object[] rows = b(1, 4, 2, true, "translation,next,romanization", "");
+        Expect(rows.Length == 4, "plan returned " + rows.Length + " rows");
+        Expect(text(rows[0]) == "L0" && kind(rows[0]) == "Original", "upper row is not L0");
+        Expect(text(rows[1]) == "L1" && isActive(rows[1]), "active row is not L1");
+        Expect(text(rows[2]) == "T1" && kind(rows[2]) == "Translation" && index(rows[2]) == 1,
+            "translation slot wrong: " + text(rows[2]));
+        Expect(text(rows[3]) == "L2" && kind(rows[3]) == "Next" && index(rows[3]) == 2,
+            "next slot wrong: " + text(rows[3]));
+
+        rows = b(1, 4, 2, true, "translation,romanization,next", "");
+        Expect(text(rows[2]) == "T1" && text(rows[3]) == "R1" && kind(rows[3]) == "Romanization",
+            "translation/romanization order failed: " + text(rows[2]) + "/" + text(rows[3]));
+
+        rows = b(1, 4, 2, true, "translation,next,romanization", "en");
+        Expect(text(rows[2]) == "L2" && kind(rows[2]) == "Next", "missing language did not fall back to next");
+        Expect(text(rows[3]) == "L3" && kind(rows[3]) == "Next", "second fallback row is not L3");
+
+        rows = b(1, 4, 2, false, "translation,next,romanization", "");
+        Expect(text(rows[2]) == "L2" && text(rows[3]) == "L3", "extra-off plan changed the old window");
+        Expect(kind(rows[2]) == "Original" && kind(rows[3]) == "Original", "extra-off kinds are not Original");
+
+        rows = b(1, 3, 3, true, "translation,next,romanization", "");
+        Expect(text(rows[1]) == "L0" && text(rows[2]) == "L1" && isActive(rows[2]),
+            "active-row=3 window is wrong");
+
+        rows = b(4, 3, 2, true, "translation,next,romanization", "");
+        Expect(text(rows[2]) == "" && index(rows[2]) == -1, "last line should leave the lower slot blank");
+    }
+
+    static void TtmlExtras()
+    {
+        Type tt = asm.GetType("Amc.TtmlSource", true);
+        MethodInfo parse = tt.GetMethod("Parse", BindingFlags.NonPublic | BindingFlags.Static);
+        Expect(parse != null, "TtmlSource.Parse is missing");
+        if (parse == null) return;
+        string xml = @"<?xml version=""1.0"" encoding=""utf-8""?>
+<tt xmlns=""http://www.w3.org/ns/ttml"" xmlns:ttm=""http://www.w3.org/ns/ttml#metadata"" xmlns:itunes=""http://music.apple.com/lyric/1"">
+  <head><metadata><iTunesMetadata>
+    <translations><translation xml:lang=""zh-Hans""><text for=""L1"" type=""subtitle"">你好世界</text></translation></translations>
+    <transliterations><transliteration xml:lang=""ja-Latn""><text for=""L1"">ni hao</text></transliteration></transliterations>
+  </iTunesMetadata></metadata></head>
+  <body><div>
+    <p begin=""00:01.000"" end=""00:03.000"" itunes:key=""L1""><span begin=""00:01.000"" end=""00:02.000"">Hello</span> <span begin=""00:02.100"" end=""00:02.800"">world</span><span ttm:role=""x-translation"" xml:lang=""zh-Hans"">行内译文</span><span ttm:role=""x-roman"" xml:lang=""ja-Latn"">halloo</span></p>
+    <p begin=""00:04.000"" end=""00:05.000"">Second line</p>
+    <p begin=""00:06.000"" end=""00:07.000"">Third line</p>
+  </div></body>
+</tt>";
+        object doc = parse.Invoke(null, new object[] { xml });
+        Expect(doc != null, "TTML with extras did not parse");
+        if (doc == null) return;
+        IList lines = Lines(doc);
+        Expect(lines.Count == 3, "TTML line count is " + lines.Count);
+        Expect(Line(doc, 0) == "Hello world", "TTML main line: " + Line(doc, 0));
+        Expect(Line(doc, 0).IndexOf("你好世界", StringComparison.Ordinal) < 0 &&
+               Line(doc, 0).IndexOf("行内译文", StringComparison.Ordinal) < 0 &&
+               Line(doc, 0).IndexOf("halloo", StringComparison.Ordinal) < 0,
+               "TTML extras leaked into the sung line");
+        IList extras = ExtrasAt(doc, 0);
+        Expect(extras != null && extras.Count >= 4, "TTML extras count: " + (extras == null ? -1 : extras.Count));
+        bool headZh = false, headRoma = false, inlineZh = false, inlineRoma = false;
+        if (extras != null)
+        {
+            foreach (object x in extras)
+            {
+                string kind = Field(x, "Kind").ToString(), lang = (string)Field(x, "Lang"), text = (string)Field(x, "Text");
+                if (kind == "Translation" && lang == "zh-Hans" && text == "你好世界") headZh = true;
+                if (kind == "Romanization" && lang == "ja-Latn" && text == "ni hao") headRoma = true;
+                if (kind == "Translation" && lang == "zh-Hans" && text == "行内译文") inlineZh = true;
+                if (kind == "Romanization" && lang == "ja-Latn" && text == "halloo") inlineRoma = true;
+            }
+        }
+        Expect(headZh && headRoma && inlineZh && inlineRoma, "TTML extras missing head or inline rows");
+    }
+
+    static void LyricExtraProviders()
+    {
+        Type src = asm.GetType("Amc.LyricExtraSource", true);
+        MethodInfo attach = src.GetMethod("AttachLrc", BindingFlags.Public | BindingFlags.Static);
+        MethodInfo merge = src.GetMethod("Merge", BindingFlags.Public | BindingFlags.Static);
+        MethodInfo decode = src.GetMethod("DecodeField", BindingFlags.Public | BindingFlags.Static);
+        Type kt = asm.GetType("Amc.LyricExtraKind", true);
+        Expect(attach != null && merge != null && decode != null && kt != null, "extra source helpers missing");
+        if (attach == null || merge == null || decode == null || kt == null) return;
+
+        object doc = Parse("[00:01.00]Hello\n[00:02.00]World\n", "unit");
+        int added = (int)attach.Invoke(null, new object[] { doc, "[00:01.08]你好\n[00:02.00]世界\n[00:09.00]orphan", Enum.Parse(kt, "Translation"), "zh-Hans" });
+        Expect(added == 2, "AttachLrc added " + added + ", expected 2");
+        Expect(Lines(doc).Count == 2, "AttachLrc changed the sung line count");
+        Expect(ExtrasAt(doc, 0).Count == 1 && (string)Field(ExtrasAt(doc, 0)[0], "Text") == "你好", "AttachLrc missed row 0");
+
+        string encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes("[00:01.00]decoded"));
+        Expect((string)decode.Invoke(null, new object[] { encoded }) == "[00:01.00]decoded", "DecodeField did not decode base64 LRC");
+        Expect((string)decode.Invoke(null, new object[] { "[00:01.00]plain" }) == "[00:01.00]plain", "DecodeField damaged plain LRC");
+
+        object p = ExtraDoc(new object[] { ExtraLine("Hello", 1.0), ExtraLine("World", 2.0) });
+        AddExtra(Lines(p)[0], "Translation", "zh-Hans", "keep");
+        object o = ExtraDoc(new object[] { ExtraLine("Hello", 1.0), ExtraLine("World", 2.0) });
+        AddExtra(Lines(o)[0], "Translation", "zh-Hans", "duplicate should not overwrite");
+        AddExtra(Lines(o)[0], "Translation", "zh-Hant", "繁體");
+        AddExtra(Lines(o)[0], "Romanization", "ja-Latn", "romaji");
+        int copied = (int)merge.Invoke(null, new object[] { p, o });
+        Expect(copied == 2, "Merge copied " + copied + ", expected 2");
+        IList px = ExtrasAt(p, 0);
+        Expect(px.Count == 3, "Merge primary extras: " + px.Count);
+        bool kept = false, gotZh = false, gotRoma = false;
+        foreach (object x in px)
+        {
+            if ((string)Field(x, "Text") == "keep") kept = true;
+            if ((string)Field(x, "Text") == "繁體") gotZh = true;
+            if ((string)Field(x, "Text") == "romaji") gotRoma = true;
+        }
+        Expect(kept && gotZh && gotRoma, "Merge lost or overwrote an extra");
+
+        object j = asm.GetType("Amc.J", true).GetMethod("Parse").Invoke(null, new object[] {
+            "{\"tlyric\":{\"lyric\":\"[00:01.00]你好\\n[00:02.00]世界\"},\"romalrc\":{\"lyric\":\"[00:01.00]ni hao\\n[00:02.00]shi jie\"}}" });
+        Type svc = asm.GetType("Amc.LyricsService", true);
+        MethodInfo ne = svc.GetMethod("AttachNeteaseExtras", BindingFlags.NonPublic | BindingFlags.Static);
+        Expect(ne != null, "AttachNeteaseExtras is missing");
+        if (ne != null)
+        {
+            ne.Invoke(null, new object[] { j, doc });
+            Expect(ExtrasAt(doc, 0).Count >= 2, "NetEase tlyric/romalrc were not attached");
+        }
+    }
+
+    static void LyricExtraSetting()
+    {
+        Type t = asm.GetType("Amc.Config", true);
+        object cfg = Activator.CreateInstance(t);
+        FieldInfo extra = t.GetField("LyricExtra", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        FieldInfo order = t.GetField("LyricExtraOrder", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        FieldInfo lang = t.GetField("LyricExtraLang", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        Expect(extra != null && order != null && lang != null, "extra lyric config fields missing");
+        if (extra == null || order == null || lang == null) return;
+        Expect((bool)extra.GetValue(cfg) == false, "LyricExtra must default to false");
+        MethodInfo apply = t.GetMethod("ApplyKeyCore", BindingFlags.Instance | BindingFlags.NonPublic);
+        Expect((bool)apply.Invoke(cfg, new object[] { "LyricExtra", "True" }), "ApplyKeyCore rejected LyricExtra");
+        Expect((bool)extra.GetValue(cfg), "LyricExtra=True did not stick");
+        Expect((string)order.GetValue(cfg) == "translation,next,romanization", "LyricExtraOrder default is wrong");
+        apply.Invoke(cfg, new object[] { "LyricExtraOrder", "romanization, NEXT,translation,next" });
+        Expect((string)order.GetValue(cfg) == "romanization,next,translation", "LyricExtraOrder was not normalized");
+        apply.Invoke(cfg, new object[] { "LyricExtraLang", "zh-Hans" });
+        string dump = (string)t.GetMethod("Dump", BindingFlags.Instance | BindingFlags.Public).Invoke(cfg, null);
+        Expect(dump.IndexOf("LyricExtra=True", StringComparison.Ordinal) >= 0 &&
+               dump.IndexOf("LyricExtraOrder=romanization,next,translation", StringComparison.Ordinal) >= 0 &&
+               dump.IndexOf("LyricExtraLang=zh-Hans", StringComparison.Ordinal) >= 0,
+               "Dump omitted the extra lyric settings");
+        IEnumerable pairs = t.GetMethod("LookPairs").Invoke(cfg, null) as IEnumerable;
+        bool found = false;
+        foreach (string pair in pairs)
+        {
+            if (pair != null && pair.StartsWith("LyricExtraOrder=", StringComparison.Ordinal)) found = true;
+        }
+        Expect(found, "LookPairs did not carry LyricExtraOrder");
+        apply.Invoke(cfg, new object[] { "LyricExtra", "False" });
+        t.GetMethod("ResetLookOff").Invoke(cfg, null);
+        Expect(!(bool)extra.GetValue(cfg), "ResetLookOff left LyricExtra on");
+
+        object parsed = Parse("#src=unit\n#extra=1\n[00:01.00]hello\n", "unit");
+        Expect((bool)Field(parsed, "ExtraChecked"), "parse did not remember #extra=1");
+        object old = Parse("#src=unit\n[00:01.00]hello\n", "unit");
+        Expect(!(bool)Field(old, "ExtraChecked"), "old cache was marked as extra-checked");
     }
 
     static void ConfigTextIo()
@@ -1309,6 +1645,11 @@ static class Smoke
     {
         object line = Lines(doc)[i];
         return (string)Field(line, "Text");
+    }
+
+    static IList ExtrasAt(object doc, int i)
+    {
+        return (IList)Field(Lines(doc)[i], "Extras");
     }
 
     static object Field(object o, string name)

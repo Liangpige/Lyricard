@@ -211,10 +211,14 @@ namespace Amc
             }
             else
             {
-                string[] raw = new string[_doc.Lines.Count];
-                for (int i = 0; i < _doc.Lines.Count; i++)
-                    raw[i] = CapChars(_doc.Lines[i].Text, ModuleKind.Lyrics);
-                window = LyricWindow.Window(raw, idx, rows, activeRow);
+                LyricRow[] plan = LyricRowPlan.Build(_doc, idx, rows, activeRow,
+                    _cfg.LyricExtra, _cfg.LyricExtraOrder, _cfg.LyricExtraLang);
+                window = new string[rows];
+                for (int i = 0; i < rows; i++)
+                {
+                    string t = (i == activeRow - 1) ? activeText : (plan[i] == null ? "" : plan[i].Text);
+                    window[i] = CapChars(t ?? "", ModuleKind.Lyrics);
+                }
             }
             _lyricRendered = LyricWindow.Join(window);
 

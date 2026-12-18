@@ -18,7 +18,6 @@ namespace Amc
 {
     public partial class LyricsService
     {
-
         // Copy every cached lyric into data\lrc so the user can keep / share them.
         // Returns the number written; never overwrites an existing file.
         public static string ExportToLocal(out int written, out int existed, out int skipped)
@@ -42,6 +41,8 @@ namespace Amc
                         if (line.StartsWith("#matched=")) { name = line.Substring(9).Trim(); continue; }
                         if (line.StartsWith("#instr=1")) { instr = true; continue; }
                         if (line.StartsWith("#src=")) continue;
+                        if (line.StartsWith("#score=")) continue;
+                        if (line.StartsWith("#extra=")) continue;
                         if (line.Trim().Length == 0) continue;
                         body.AppendLine(line);
                     }
@@ -74,22 +75,6 @@ namespace Amc
             return s;
         }
 
-        static string FormatLrc(LyricDoc doc)
-        {
-            var sb = new StringBuilder();
-            sb.AppendLine("#src=" + doc.Source);
-            sb.AppendLine("#matched=" + doc.Matched);
-            sb.AppendLine("#score=" + doc.Score.ToString("0.###", CultureInfo.InvariantCulture));
-            if (doc.Instrumental) sb.AppendLine("#instr=1");
-            foreach (var l in doc.Lines)
-            {
-                int min = (int)(l.Time / 60);
-                double sec = l.Time - min * 60;
-                sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "[{0:00}:{1:00.00}]{2}", min, sec, l.Text));
-            }
-            return sb.ToString();
-        }
-
         public static LyricDoc Parse(string text, string source)
         {
             return Parse(text, source, null, null);
@@ -101,11 +86,13 @@ namespace Amc
             doc.Source = source ?? "";
             if (string.IsNullOrEmpty(text)) return doc;
             double offset = 0;
-            var list = new List<LyricLine>();
+            var raw = new List<LrcRowRaw>();
+            LrcRowRaw lastTimed = null;
+            int order = 0;
             // Counters for the one diagnostic line at the end: a translated file is the
             // common shape, and knowing how many rows each rule ate turns a report of
             // "the first line is missing" into something we can check against the .lrc.
-            int untimedDrop = 0, tagDrop = 0;
+            int untimedDrop = 0, tagDrop = 0, extrasN = 0, dupDrop = 0;
             foreach (string rawLine in text.Replace("\r", "").Split('\n'))
             {
                 string line = rawLine.Trim();
@@ -120,6 +107,7 @@ namespace Amc
                         if (double.TryParse(line.Substring(7), NumberStyles.Float, CultureInfo.InvariantCulture, out sc)) doc.Score = sc;
                     }
                     else if (line.StartsWith("#instr=1")) doc.Instrumental = true;
+                    else if (line.StartsWith("#extra=1")) doc.ExtraChecked = true;
                     continue;
                 }
                 var off = Regex.Match(line, @"^\[offset:\s*([+-]?\d+)\]\s*$", RegexOptions.IgnoreCase);
@@ -134,51 +122,105 @@ namespace Amc
                 {
                     // Metadata looks like "[ar:…]"; a bare row with no stamp is a continuation
                     // line -- most often the translation of the line above.
-                    if (line[0] != '[') untimedDrop++;
+                    Match tag = LrcTagRx.Match(line);
+                    if (tag.Success)
+                    {
+                        string tagText = tag.Groups[3].Value.Trim();
+                        if (tagText.Length == 0 || IsIgnorableLrcBody(tagText)) { tagDrop++; continue; }
+                        if (lastTimed == null) { tagDrop++; continue; }
+                        raw.Add(new LrcRowRaw
+                        {
+                            Time = lastTimed.Time,
+                            Text = tagText,
+                            Order = order++,
+                            Tagged = true,
+                            Kind = tag.Groups[1].Value == ">" ? LyricExtraKind.Translation : LyricExtraKind.Romanization,
+                            Lang = tag.Groups[2].Value.Trim()
+                        });
+                        continue;
+                    }
+                    if (line[0] != '[')
+                    {
+                        if (lastTimed == null) { untimedDrop++; continue; }
+                        if (IsIgnorableLrcBody(line)) continue;
+                        raw.Add(new LrcRowRaw { Time = lastTimed.Time, Text = line, Order = order++, Tagged = false });
+                    }
                     continue;
                 }
                 string body = TimeRx.Replace(line, "").Trim();
                 if (body.Length == 0) continue;
                 // Extended LRC ("A2 extension") sub-lines carry the translation/romanization
                 // right after the original's stamp -- "[00:12.34][>zh]译文" or a bare
-                // "[>zh]译文". The card shows one row per sung line, so drop them whole.
-                if (body.IndexOf("[>") >= 0 || body.IndexOf("[<") >= 0) { tagDrop++; continue; }
-                // A body that is nothing but a bracketed tag ("[ar:…]", "[ti:…]") is metadata.
-                if (body[0] == '[' && body[body.Length - 1] == ']') continue;
-                if (MetaRx.IsMatch(body))
+                // "[>zh]译文". They are kept as extras on the sung line, never as its own line.
+                bool tagged = false;
+                LyricExtraKind kind = LyricExtraKind.Translation;
+                string lang = "";
+                Match tm = LrcTagRx.Match(body);
+                if (tm.Success)
                 {
+                    tagged = true;
+                    kind = tm.Groups[1].Value == ">" ? LyricExtraKind.Translation : LyricExtraKind.Romanization;
+                    lang = tm.Groups[2].Value.Trim();
+                    body = tm.Groups[3].Value.Trim();
+                    if (body.Length == 0) { tagDrop++; continue; }
+                }
+                else if (body.IndexOf("[>") >= 0 || body.IndexOf("[<") >= 0) { tagDrop++; continue; }
+                if (IsIgnorableLrcBody(body))
+                {
+                    if (tagged) tagDrop++;
                     continue;
                 }
-                if (CreditRx.IsMatch(body))
-                {
-                    continue;
-                }
-                if (IsCredit(body))
-                {
-                    continue;
-                }
-                // Credit blocks at the head of a lyric file ("Album : ...", "合声：...") are
-                // caught by IsCredit above. A blanket "an early line with a colon is a credit"
-                // rule used to live here and silently ate real first lines -- "Third line: with
-                // a colon" was a test case that reproduced it.
                 foreach (Match m in ms)
                 {
                     double t = Stamp(m);
-                    list.Add(new LyricLine { Time = t + offset, Text = body });
+                    var row = new LrcRowRaw { Time = t + offset, Text = body, Order = order++, Tagged = tagged, Kind = kind, Lang = lang };
+                    raw.Add(row);
+                    if (!tagged) lastTimed = row;
                 }
             }
-            // Stable sort: files that write the translation on the very same stamp as the
-            // original rely on file order to keep the original first.
-            var order = new int[list.Count];
-            for (int i = 0; i < order.Length; i++) order[i] = i;
-            Array.Sort(order, delegate (int a, int b)
+            var orderIdx = new int[raw.Count];
+            for (int i = 0; i < orderIdx.Length; i++) orderIdx[i] = i;
+            Array.Sort(orderIdx, delegate (int a, int b)
             {
-                int cmp = list[a].Time.CompareTo(list[b].Time);
-                return cmp != 0 ? cmp : a.CompareTo(b);
+                int cmp = raw[a].Time.CompareTo(raw[b].Time);
+                return cmp != 0 ? cmp : raw[a].Order.CompareTo(raw[b].Order);
             });
-            var sorted = new List<LyricLine>(list.Count);
-            foreach (int i in order) sorted.Add(list[i]);
-            list = sorted;
+            var sorted = new List<LrcRowRaw>(raw.Count);
+            foreach (int i in orderIdx) sorted.Add(raw[i]);
+
+            // Group identical stamps first. The first untagged row is the sung line; every
+            // other row in the group becomes its translation/romanization extra. Identical
+            // text is dropped so repeated karaoke rows do not create duplicate extras.
+            var list = new List<LyricLine>();
+            bool repeated = false;
+            for (int i = 0; i < sorted.Count; )
+            {
+                int j = i + 1;
+                while (j < sorted.Count && sorted[j].Time - sorted[i].Time <= DupWindow) j++;
+                int mainIdx = -1;
+                for (int k = i; k < j; k++)
+                    if (!sorted[k].Tagged) { mainIdx = k; break; }
+                if (mainIdx < 0)
+                {
+                    tagDrop += j - i;
+                    i = j;
+                    continue;
+                }
+                if (j - i > 1) repeated = true;
+                LrcRowRaw rm = sorted[mainIdx];
+                var main = new LyricLine { Time = rm.Time, Text = rm.Text };
+                for (int k = i; k < j; k++)
+                {
+                    if (k == mainIdx) continue;
+                    LrcRowRaw r = sorted[k];
+                    if (r.Text == main.Text) { dupDrop++; continue; }
+                    LyricExtraKind xk = r.Tagged ? r.Kind : GuessExtraKind(main.Text, r.Text);
+                    string xl = r.Tagged ? r.Lang : "";
+                    if (LyricExtraUtil.Add(main, xk, xl, r.Text)) extrasN++;
+                }
+                list.Add(main);
+                i = j;
+            }
 
             // A repeated stamp is the signature of a file that keeps the originals in one
             // block and the translation block after it (or of a karaoke file that prints a
@@ -187,10 +229,6 @@ namespace Amc
             // shape, where the translation sits on its own, slightly later stamp; running it
             // on a repeated-stamp file mistakes a genuinely mixed-language original for a
             // translation and eats the English rows of a Japanese/English rap.
-            bool repeated = false;
-            for (int i = 1; i < list.Count; i++)
-                if (list[i].Time - list[i - 1].Time <= DupWindow) { repeated = true; break; }
-
             // Bilingual LRC files put the translation (or the romanization) on its own row:
             // same stamp, a fraction of a second later, or a couple of seconds later when the
             // translator keyed it to the end of the sung line. Keep one row per sung line --
@@ -248,12 +286,20 @@ namespace Amc
                         // Same sung line in two scripts: the better-ranked row wins.
                         if (ScriptRank(ck, primary) > ScriptRank(lk, primary))
                         {
-                            Log("  lrc skip secondary t=" + F2(filtered[last].Time) + " text=" + Clip(filtered[last].Text));
+                            LyricLine old = filtered[last];
+                            LyricExtraKind xk = GuessExtraKind(cur.Text, old.Text);
+                            if (LyricExtraUtil.Add(cur, xk, "", old.Text)) extrasN++;
+                            if (old.Extras != null)
+                                foreach (var x in old.Extras)
+                                    if (LyricExtraUtil.Add(cur, x.Kind, x.Lang, x.Text)) extrasN++;
+                            Log("  lrc skip secondary t=" + F2(old.Time) + " text=" + Clip(old.Text));
                             filtered[last] = cur;
                             filteredKind[last] = ck;
                         }
                         else
                         {
+                            LyricExtraKind xk = GuessExtraKind(filtered[last].Text, cur.Text);
+                            if (LyricExtraUtil.Add(filtered[last], xk, "", cur.Text)) extrasN++;
                             Log("  lrc skip secondary t=" + F2(cur.Time) + " text=" + Clip(cur.Text));
                         }
                         continue;
@@ -262,27 +308,13 @@ namespace Amc
                 filtered.Add(cur);
                 filteredKind.Add(ck);
             }
-            // Drop repeated stamps: on a translated file everything after the first row on a
-            // stamp is the translation, so keeping the first copy keeps the original. The
-            // window also catches files whose translation block is a hundredth of a second
-            // off, and stays far below the tightest real gap between two sung lines.
-            var uniq = new List<LyricLine>();
-            int dupDrop = 0;
-            for (int i = 0; i < filtered.Count; i++)
-            {
-                if (uniq.Count > 0 && filtered[i].Time - uniq[uniq.Count - 1].Time <= DupWindow)
-                {
-                    dupDrop++;
-                    continue;
-                }
-                uniq.Add(filtered[i]);
-            }
-            if (dupDrop + untimedDrop + tagDrop > 0)
-                Log("  lrc parse kept=" + uniq.Count.ToString(CultureInfo.InvariantCulture)
+            if (dupDrop + untimedDrop + tagDrop + extrasN > 0)
+                Log("  lrc parse kept=" + filtered.Count.ToString(CultureInfo.InvariantCulture)
                     + " same-stamp=" + dupDrop.ToString(CultureInfo.InvariantCulture)
+                    + " extras=" + extrasN.ToString(CultureInfo.InvariantCulture)
                     + " untimed=" + untimedDrop.ToString(CultureInfo.InvariantCulture)
                     + " tags=" + tagDrop.ToString(CultureInfo.InvariantCulture));
-            doc.Lines = uniq;
+            doc.Lines = filtered;
             return doc;
         }
 
@@ -356,7 +388,7 @@ namespace Amc
             if (doc == null) return null;
             var keep = new List<LyricLine>();
             bool instr = doc.Instrumental;
-            int credits = 0;
+            int credits = 0, extraDropped = 0;
             string ct = TextUtil.Clean(title);
             string ca = TextUtil.Clean(artist);
             foreach (var l in doc.Lines)
@@ -379,9 +411,40 @@ namespace Amc
                 // never sung, so drop them outright. The helper keeps this conservative on
                 // purpose: only short lines that start with a known role word match.
                 if (TextUtil.LooksLikeInfoLine(t)) { credits++; continue; }
+                // Extras are display-only attachments: clean them here without letting them
+                // affect the main document's notice / synced / timing checks.
+                if (l.Extras != null && l.Extras.Count > 0)
+                {
+                    var clean = new List<LyricExtra>();
+                    foreach (var x in l.Extras)
+                    {
+                        if (x == null) { extraDropped++; continue; }
+                        string xt = (x.Text ?? "").Trim();
+                        if (xt.Length == 0 || xt == t || !HasWordChar(xt) ||
+                            PlaceholderRx.IsMatch(xt) || TextUtil.LooksLikeInfoLine(xt))
+                        {
+                            extraDropped++;
+                            continue;
+                        }
+                        if (xt.IndexOf("QQ音乐", StringComparison.Ordinal) >= 0 ||
+                            xt.IndexOf("网易云音乐", StringComparison.Ordinal) >= 0 ||
+                            xt.IndexOf("酷狗", StringComparison.Ordinal) >= 0)
+                        {
+                            extraDropped++;
+                            continue;
+                        }
+                        bool dup = false;
+                        foreach (var e in clean)
+                            if (e.Kind == x.Kind && e.Lang == x.Lang && e.Text == xt) { dup = true; break; }
+                        if (dup) { extraDropped++; continue; }
+                        clean.Add(new LyricExtra { Kind = x.Kind, Lang = x.Lang ?? "", Text = xt });
+                    }
+                    l.Extras = clean;
+                }
                 keep.Add(l);
             }
             if (credits > 0) Log("  lyrics dropped " + credits + " credit line(s)");
+            if (extraDropped > 0) Log("  lyrics dropped " + extraDropped + " extra line(s)");
             // Some providers answer with a one-or-two-line notice in wording nobody
             // enumerated ("这首歌还没有歌词哦"). If the whole document is tiny and looks
             // like a notice, normalise it to the instrumental state so that every source

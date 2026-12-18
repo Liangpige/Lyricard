@@ -270,6 +270,9 @@ namespace Amc
                         case "LyricInactiveOpacity": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) LyricInactiveOpacity = d; break;
                         case "LyricActiveScale": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) LyricActiveScale = d; break;
                         case "LyricLineGap": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) LyricLineGap = d; break;
+                        case "LyricExtra": LyricExtra = v == "True" || v == "true" || v == "1"; LyricsService.ExtraWanted = LyricExtra; break;
+                        case "LyricExtraOrder": LyricExtraOrder = LyricExtraUtil.NormalizeOrder(v); break;
+                        case "LyricExtraLang": LyricExtraLang = v ?? ""; break;
                         case "TitleColor": TitleColor = v; break;
                         case "ArtistColor": ArtistColor = v; break;
                         case "LyricColor": LyricColor = v; break;

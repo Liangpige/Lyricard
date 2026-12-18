@@ -23,6 +23,8 @@ namespace Amc
         public string Text = "";
         /// <summary>Per-character/phrase timing from AMLL TTML; empty for plain LRC.</summary>
         public List<LyricWord> Words;
+        /// <summary>Translations/romanizations attached to this sung line, in source order.</summary>
+        public List<LyricExtra> Extras;
     }
 
     /// <summary>One timed span inside a lyric line (a character or a short phrase).</summary>
@@ -41,6 +43,8 @@ namespace Amc
         public bool Instrumental;
         /// <summary>Score the matcher gave this document when it was picked (0 when unknown).</summary>
         public double Score;
+        /// <summary>True once this document was fetched with the extra-line request (cache marker #extra=1).</summary>
+        public bool ExtraChecked;
     }
 
     /// <summary>One search hit before the lyric body is fetched, with its match components.</summary>

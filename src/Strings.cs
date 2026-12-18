@@ -16,7 +16,7 @@ namespace Amc
     /// The three lyric placeholder lines are NOT in here: they are intentionally always
     /// English ("Waiting for music" style), see CardWindow.TxtWait/TxtInstr/TxtNone.
     /// </summary>
-    public static class Strings
+    public static partial class Strings
     {
         public const int LangAuto = 0;
         public const int LangZh = 1;
@@ -661,6 +661,7 @@ namespace Amc
             Both("btn.reset", "恢复默认", "Restore defaults");
             Both("board.apply", "应用", "Apply");
             Both("board.cancel", "取消", "Cancel");
+            ExtraStrings();
         }
 
         // CultureInfo.CurrentUICulture follows the system locale, which can differ from the

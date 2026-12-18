@@ -105,9 +105,11 @@ namespace Amc
             doc.Source = cached ? "ttml-cache" : "ttml";
             int wordLines = 0;
             for (int i = 0; i < doc.Lines.Count; i++) if (doc.Lines[i].Words != null) wordLines++;
+            int extraLines = LyricExtraUtil.CountExtras(doc.Lines);
             LyricsService.Log("  ttml " + (cached ? "cache" : "net") + " id=" + id +
                               " lines=" + doc.Lines.Count.ToString(CultureInfo.InvariantCulture) +
-                              " wordlines=" + wordLines.ToString(CultureInfo.InvariantCulture));
+                              " wordlines=" + wordLines.ToString(CultureInfo.InvariantCulture) +
+                              " extras=" + extraLines.ToString(CultureInfo.InvariantCulture));
             return doc;
         }
 
@@ -172,6 +174,7 @@ namespace Amc
             if (x.Root == null) return null;
 
             var lines = new List<LyricLine>();
+            Dictionary<string, List<TtmlHeadExtra>> headExtras = ReadHeadExtras(x);
             foreach (XElement el in x.Descendants())
             {
                 if (!string.Equals(el.Name.LocalName, "p", StringComparison.Ordinal)) continue;
@@ -192,6 +195,17 @@ namespace Amc
                 one.Time = t;
                 one.Text = line;
                 one.Words = words;
+                CollectExtras(el, one);
+                string key = ItunesKey(el);
+                List<TtmlHeadExtra> hs;
+                if (key.Length > 0 && headExtras.TryGetValue(key, out hs))
+                {
+                    for (int j = 0; j < hs.Count; j++)
+                    {
+                        TtmlHeadExtra h = hs[j];
+                        if (h != null) LyricExtraUtil.Add(one, h.Kind, h.Lang, h.Text);
+                    }
+                }
                 lines.Add(one);
             }
             if (lines.Count < 3) return null;
@@ -335,6 +349,108 @@ namespace Amc
             if (a != null) return a.Value;
             a = el.Attribute("role");
             return a == null ? null : a.Value;
+        }
+
+        sealed class TtmlHeadExtra
+        {
+            public LyricExtraKind Kind;
+            public string Lang = "";
+            public string Text = "";
+        }
+
+        static string ItunesKey(XElement el)
+        {
+            foreach (XAttribute a in el.Attributes())
+                if (string.Equals(a.Name.LocalName, "key", StringComparison.OrdinalIgnoreCase)) return a.Value.Trim();
+            return "";
+        }
+
+        static string XmlLang(XElement el)
+        {
+            XAttribute a = el.Attribute(XName.Get("lang", "http://www.w3.org/XML/1998/namespace"));
+            if (a != null) return a.Value.Trim();
+            a = el.Attribute("lang");
+            return a == null ? "" : a.Value.Trim();
+        }
+
+        static string AttrByLocal(XElement el, string name)
+        {
+            foreach (XAttribute a in el.Attributes())
+                if (string.Equals(a.Name.LocalName, name, StringComparison.OrdinalIgnoreCase)) return a.Value.Trim();
+            return "";
+        }
+
+        // Apple Music style head metadata:
+        // <translations><translation xml:lang="zh-Hans"><text for="L1">…</text></translation></translations>
+        static Dictionary<string, List<TtmlHeadExtra>> ReadHeadExtras(XDocument x)
+        {
+            var map = new Dictionary<string, List<TtmlHeadExtra>>(StringComparer.Ordinal);
+            foreach (XElement block in x.Descendants())
+            {
+                string name = block.Name.LocalName;
+                bool trans = string.Equals(name, "translations", StringComparison.OrdinalIgnoreCase);
+                bool roma = string.Equals(name, "transliterations", StringComparison.OrdinalIgnoreCase);
+                if (!trans && !roma) continue;
+                LyricExtraKind kind = trans ? LyricExtraKind.Translation : LyricExtraKind.Romanization;
+                string blockLang = XmlLang(block);
+                foreach (XElement textEl in block.Descendants())
+                {
+                    if (!string.Equals(textEl.Name.LocalName, "text", StringComparison.OrdinalIgnoreCase)) continue;
+                    string key = AttrByLocal(textEl, "for");
+                    if (key.Length == 0) continue;
+                    string type = AttrByLocal(textEl, "type");
+                    XElement parent = textEl.Parent;
+                    while (type.Length == 0 && parent != null && parent != block)
+                    {
+                        type = AttrByLocal(parent, "type");
+                        parent = parent.Parent;
+                    }
+                    if (type.Length > 0 && !string.Equals(type, "subtitle", StringComparison.OrdinalIgnoreCase) &&
+                        !string.Equals(type, "transliteration", StringComparison.OrdinalIgnoreCase)) continue;
+                    string lang = XmlLang(textEl);
+                    if (lang.Length == 0)
+                    {
+                        XElement p = textEl.Parent;
+                        while (lang.Length == 0 && p != null && p != block)
+                        {
+                            lang = XmlLang(p);
+                            p = p.Parent;
+                        }
+                    }
+                    if (lang.Length == 0) lang = blockLang;
+                    var sb = new StringBuilder();
+                    AppendText(textEl, sb);
+                    string body = sb.ToString().Trim();
+                    if (body.Length == 0) continue;
+                    List<TtmlHeadExtra> list;
+                    if (!map.TryGetValue(key, out list)) { list = new List<TtmlHeadExtra>(); map[key] = list; }
+                    list.Add(new TtmlHeadExtra { Kind = kind, Lang = lang, Text = body });
+                }
+            }
+            return map;
+        }
+
+        static void CollectExtras(XElement el, LyricLine line)
+        {
+            foreach (XElement child in el.Elements())
+            {
+                string role = Role(child);
+                if (string.Equals(role, "x-translation", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(role, "x-roman", StringComparison.OrdinalIgnoreCase))
+                {
+                    var sb = new StringBuilder();
+                    AppendText(child, sb);
+                    string body = sb.ToString().Trim();
+                    if (body.Length > 0)
+                        LyricExtraUtil.Add(line,
+                            string.Equals(role, "x-roman", StringComparison.OrdinalIgnoreCase)
+                                ? LyricExtraKind.Romanization : LyricExtraKind.Translation,
+                            XmlLang(child), body);
+                    continue;
+                }
+                if (role != null && role.StartsWith("x-", StringComparison.OrdinalIgnoreCase)) continue;
+                CollectExtras(child, line);
+            }
         }
 
         // TTML times look like 00:01:23.456, 01:23.456 or 12.5s.

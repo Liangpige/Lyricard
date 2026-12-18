@@ -238,6 +238,10 @@ namespace Amc
             LyricInactiveOpacity = Clamp(LyricInactiveOpacity, 0.1, 1.0);
             LyricActiveScale = Clamp(LyricActiveScale, 1.0, 2.0);
             LyricLineGap = Clamp(LyricLineGap, 0, 24);
+            LyricExtraOrder = LyricExtraUtil.NormalizeOrder(LyricExtraOrder);
+            if (LyricExtraLang == null) LyricExtraLang = "";
+            if (LyricExtraLang.Length > 32) LyricExtraLang = LyricExtraLang.Substring(0, 32);
+            LyricsService.ExtraWanted = LyricExtra;
             TitleWeight = ClampWeight(TitleWeight);
             ArtistWeight = ClampWeight(ArtistWeight);
             LyricWeight = ClampWeight(LyricWeight);

@@ -377,7 +377,7 @@ namespace Amc
                         ttThread.Start();
                     }
 
-                    string url = "https://music.163.com/api/song/lyric?id=" + c.Id + "&lv=1&tv=-1";
+                    string url = "https://music.163.com/api/song/lyric?id=" + c.Id + "&lv=-1&tv=-1&rv=-1";
                     string body = Get(url, null);
                     if (ttThread != null) ttThread.Join(2500);
                     if (string.IsNullOrEmpty(body)) return tt;
@@ -391,7 +391,9 @@ namespace Amc
                     }
                     string lrc = lj["lrc"] != null ? lj["lrc"].Str("lyric") : null;
                     if (string.IsNullOrEmpty(lrc)) return tt;
-                    return Better(tt, Parse(lrc, "netease", c.Name, c.Artist));
+                    LyricDoc mainDoc = Parse(lrc, "netease", c.Name, c.Artist);
+                    AttachNeteaseExtras(lj, mainDoc);
+                    return Better(tt, mainDoc);
                 }
                 if (c.Src == "kugou")
                 {
@@ -421,33 +423,7 @@ namespace Amc
                     return Parse(lrc, "kugou", c.Name, c.Artist);
                 }
                 if (c.Src == "qq")
-                {
-                    // Same database, different folder: it is keyed by the QQ songmid we already
-                    // hold, so the QQ copy of TTML costs one request and no lookup. It competes
-                    // with the LRC below on DocScore, it does not replace it.
-                    LyricDoc tt = null;
-                    System.Threading.Thread ttThread = null;
-                    if (!quick)
-                    {
-                        ttThread = new System.Threading.Thread(delegate ()
-                        {
-                            try { tt = TtmlSource.Fetch(c.Id, "qq"); } catch { }
-                        });
-                        ttThread.IsBackground = true;
-                        ttThread.Start();
-                    }
-
-                    string url = "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=" + Uri.EscapeDataString(c.Id) + "&format=json&nobase64=1";
-                    string body = Get(url, "https://y.qq.com/");
-                    if (ttThread != null) ttThread.Join(2500);
-                    if (string.IsNullOrEmpty(body)) return tt;
-                    int b = body.IndexOf('{');
-                    if (b < 0) return null;
-                    var lj = J.Parse(body.Substring(b));
-                    string lrc = lj.Str("lyric");
-                    if (string.IsNullOrEmpty(lrc)) return tt;
-                    return Better(tt, Parse(lrc, "qq", c.Name, c.Artist));
-                }
+                    return FetchQq(c, quick);
             }
             catch (Exception ex) { Log("  lyric fail " + c.Src + " " + ex.GetType().Name); }
             return null;
@@ -473,9 +449,12 @@ namespace Amc
             double st = DocScore(ttml);
             double sl = DocScore(lrc);
             bool takeTtml = st >= sl;
+            LyricDoc win = takeTtml ? ttml : lrc;
+            LyricDoc lose = takeTtml ? lrc : ttml;
+            LyricExtraSource.Merge(win, lose);
             Log("  ttml vs lrc ttml=" + F2(st) + "(" + ttml.Lines.Count + ")"
                 + " lrc=" + F2(sl) + "(" + lrc.Lines.Count + ") -> " + (takeTtml ? "ttml" : "lrc"));
-            return takeTtml ? ttml : lrc;
+            return win;
         }
 
         /// <summary>
