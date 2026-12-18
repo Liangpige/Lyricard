@@ -1,9 +1,10 @@
 // ---------------------------------------------------------------------------
 // LookPages.LyricExtra.cs
 //
-// The extra-row block inside the multi-line lyrics card: master switch and
+// The extra-row block in its own "show translations" card: master switch and
 // three ordered kinds (translation / next line / romanization), each with
-// enable and move up/down controls.
+// enable and move up/down controls. It is deliberately outside multiRows so
+// turning off multi-line lyrics does not hide this card.
 // ---------------------------------------------------------------------------
 using System;
 using System.Collections.Generic;
@@ -14,7 +15,7 @@ namespace Amc
 {
     public partial class MainWindow
     {
-        void LyricExtraBlock(StackPanel box, List<FrameworkElement> multiRows)
+        void LyricExtraBlock(StackPanel box)
         {
             FrameworkElement extraToggle = Row(Strings.T("lbl.lyricExtra"), Toggle(_cfg.LyricExtra, delegate(bool v)
             {
@@ -25,7 +26,6 @@ namespace Amc
                 RebuildAll();
             }));
             box.Children.Add(extraToggle);
-            multiRows.Add(extraToggle);
 
             var orderPanel = new StackPanel();
             string[] all = { LyricExtraUtil.TokenTranslation, LyricExtraUtil.TokenNext, LyricExtraUtil.TokenRomanization };
@@ -68,13 +68,14 @@ namespace Amc
                 orderPanel.Children.Add(line);
             }
             FrameworkElement orderRow = Row(Strings.T("lbl.lyricExtraOrder"), orderPanel);
+            // Full-width row: paired in TwoColumn it is too wide for half a card and
+            // the move buttons get clipped at the right edge.
+            orderRow.Tag = null;
             FrameworkElement hint = Hint(Strings.T("lyricExtra.hint"));
             if (_cfg.LyricExtra)
             {
                 box.Children.Add(orderRow);
-                multiRows.Add(orderRow);
                 box.Children.Add(hint);
-                multiRows.Add(hint);
             }
         }
 

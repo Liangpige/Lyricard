@@ -10,10 +10,11 @@ namespace Amc
     {
         static void ExtraStrings()
         {
+            Both("page.look.lyricExtra", "显示译文", "Show translations");
             Both("lbl.lyricExtra", "歌词附加行", "Extra lyric rows");
             Both("lyricExtra.hint",
-                "开启后在唱歌词下方显示当前句翻译、下一句歌词或当前句音译；需要歌词数据里有翻译或音译。行数仍由上面的「歌词显示行数」控制。",
-                "Adds translation, next-line or romanization rows below the active line when the lyric data has them. Row count stays controlled by Lyric lines above.");
+                "需要先开启「多行歌词」。开启后在唱歌词下方显示当前句翻译、下一句歌词或当前句音译；需要歌词数据里有对应内容。行数由「歌词显示行数」控制。",
+                "Turn on Multi-line lyrics first. Adds translation, next-line or romanization rows below the active line when the lyric data has them. Row count stays controlled by Lyric lines.");
             Both("lbl.lyricExtraOrder", "附加行顺序（可启用或停用）", "Extra row order (enable or disable)");
             Both("extra.translation", "当前句翻译", "Translation");
             Both("extra.next", "下一句歌词", "Next lyric line");

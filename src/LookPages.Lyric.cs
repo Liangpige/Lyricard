@@ -120,7 +120,6 @@ namespace Amc
                 _cfg.SaveDebounced();
             }));
             box.Children.Add(activeRow); multiRows.Add(activeRow);
-            LyricExtraBlock(box, multiRows);
             FrameworkElement inactiveColor = Row(Strings.T("lbl.lyricInactiveColor"), ColorRow("", _cfg.LyricInactiveColor, delegate(string v)
             {
                 _cfg.LyricInactiveColor = v;
@@ -169,6 +168,11 @@ namespace Amc
                         if (p != null) p.Visibility = Visibility.Visible;
                     }
                 }));
+
+            // ---- translation / extra lyric rows: own card, independent of the
+            // multi-line switch (the hint says multi-line lyrics must be on) ----
+            box.Children.Add(Section(Strings.T("page.look.lyricExtra")));
+            LyricExtraBlock(box);
         }
     }
 }
