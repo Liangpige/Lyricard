@@ -297,6 +297,18 @@ namespace Amc
 
             if (best != null)
             {
+                // The winning sheet supplies the sung lines, but another source may have the
+                // translation/romanization for those same lines (KuGou has no translation
+                // endpoint, QQ does). Merge extras from every other passing source; Merge
+                // pairs by close time and matching text, so mismatched sheets do not cross over.
+                for (int ri = 0; ri < results.Count; ri++)
+                {
+                    SrcResult other = results[ri];
+                    if (other == null || other.Doc == null || other.Doc == best.Doc) continue;
+                    int copied = LyricExtraSource.Merge(best.Doc, other.Doc);
+                    if (copied > 0)
+                        Log("  extras merged from " + other.Src + " copied=" + copied.ToString(CultureInfo.InvariantCulture));
+                }
                 best.Doc.Score = best.Score;
                 Log("  take " + best.Doc.Source + " " + best.Doc.Matched + " score=" + F2(best.Score)
                     + " burst=" + MaxCluster(best.Doc).ToString(CultureInfo.InvariantCulture)
