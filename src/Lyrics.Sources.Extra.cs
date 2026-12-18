@@ -51,9 +51,28 @@ namespace Amc
                 try { mainDoc = FetchQqOld(c); }
                 catch (Exception ex) { Log("  qq lyric fail " + ex.GetType().Name); }
             }
-            if (ttThread != null) ttThread.Join(2500);
+            if (ttThread != null)
+            {
+                // The QQ LRC + translation is already complete here; TTML is only a
+                // higher-precision upgrade and its CDN can take several seconds. Waiting
+                // the old 2.5 s for it made the whole QQ result miss the race's
+                // cross-source merge window, so other winners never saw its extras.
+                // Keep the long fallback wait only when the LRC itself failed.
+                if (mainDoc == null) ttThread.Join(2500);
+                else ttThread.Join(300);
+            }
             if (mainDoc == null) return tt;
-            return Better(tt, mainDoc);
+            LyricDoc win = Better(tt, mainDoc);
+            if (win != null && mainDoc.Lines != null && win.Lines != null &&
+                LyricExtraUtil.CountExtras(mainDoc.Lines) > 0 &&
+                LyricExtraUtil.CountExtras(win.Lines) == 0)
+            {
+                // TTML has better timings but no extras and the alignment could not copy
+                // them from the LRC. Translation is the point here, so keep the LRC.
+                Log("  qq ttml lost extras -> lrc");
+                return mainDoc;
+            }
+            return win;
         }
 
         static string JsonText(string s)
