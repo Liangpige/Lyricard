@@ -17,51 +17,55 @@ namespace Amc
     {
         void LyricExtraBlock(StackPanel box)
         {
-            FrameworkElement singleToggle = Row(Strings.T("lbl.lyricSingleExtra"), Toggle(_cfg.LyricSingleExtra, delegate(bool v)
+            var singleRows = new List<FrameworkElement>();
+            FrameworkElement singleToggle = null;
+            singleToggle = Row(Strings.T("lbl.lyricSingleExtra"), Toggle(_cfg.LyricSingleExtra, delegate(bool v)
             {
                 _cfg.LyricSingleExtra = v;
                 LyricsService.ExtraWanted = _cfg.LyricExtra || _cfg.LyricSingleExtra;
                 _card.ApplyLook();
                 _card.NotifyLayoutChanged();
                 _cfg.SaveDebounced();
-                RebuildAll();
+                ToggleExtraRows(singleToggle, singleRows, v);
             }));
             singleToggle.Tag = null;
             box.Children.Add(singleToggle);
             box.Children.Add(Hint(Strings.T("lyricSingleExtra.hint")));
-            if (_cfg.LyricSingleExtra)
+            FrameworkElement singleOpacity = Row(Strings.T("lbl.lyricSingleOpacity"), Stepper(_cfg.LyricSingleOpacity, 0.1, 1.0, 0.05, "0.00", delegate(double v)
             {
-                box.Children.Add(Row(Strings.T("lbl.lyricSingleOpacity"), Stepper(_cfg.LyricSingleOpacity, 0.1, 1.0, 0.05, "0.00", delegate(double v)
-                {
-                    _cfg.LyricSingleOpacity = v;
-                    _card.ApplyLook();
-                    _cfg.SaveDebounced();
-                })));
-                box.Children.Add(Row(Strings.T("lbl.lyricSingleScale"), Stepper(_cfg.LyricSingleScale, 0.5, 1.5, 0.05, "0.00", delegate(double v)
-                {
-                    _cfg.LyricSingleScale = v;
-                    _card.ApplyLook();
-                    _card.NotifyLayoutChanged();
-                    _cfg.SaveDebounced();
-                    RebuildAll();
-                })));
-                box.Children.Add(Row(Strings.T("lbl.lyricSingleGap"), Stepper(_cfg.LyricSingleGap, 0, 24, 1, "0", delegate(double v)
-                {
-                    _cfg.LyricSingleGap = v;
-                    _card.ApplyLook();
-                    _card.NotifyLayoutChanged();
-                    _cfg.SaveDebounced();
-                    RebuildAll();
-                })));
-            }
+                _cfg.LyricSingleOpacity = v;
+                _card.ApplyLook();
+                _cfg.SaveDebounced();
+            }));
+            FrameworkElement singleScale = Row(Strings.T("lbl.lyricSingleScale"), Stepper(_cfg.LyricSingleScale, 0.5, 1.5, 0.05, "0.00", delegate(double v)
+            {
+                _cfg.LyricSingleScale = v;
+                _card.ApplyLook();
+                _card.NotifyLayoutChanged();
+                _cfg.SaveDebounced();
+                RebuildAll();
+            }));
+            FrameworkElement singleGap = Row(Strings.T("lbl.lyricSingleGap"), Stepper(_cfg.LyricSingleGap, 0, 24, 1, "0", delegate(double v)
+            {
+                _cfg.LyricSingleGap = v;
+                _card.ApplyLook();
+                _card.NotifyLayoutChanged();
+                _cfg.SaveDebounced();
+                RebuildAll();
+            }));
+            box.Children.Add(singleOpacity); singleRows.Add(singleOpacity);
+            box.Children.Add(singleScale); singleRows.Add(singleScale);
+            box.Children.Add(singleGap); singleRows.Add(singleGap);
 
-            FrameworkElement extraToggle = Row(Strings.T("lbl.lyricExtra"), Toggle(_cfg.LyricExtra, delegate(bool v)
+            var extraRows = new List<FrameworkElement>();
+            FrameworkElement extraToggle = null;
+            extraToggle = Row(Strings.T("lbl.lyricExtra"), Toggle(_cfg.LyricExtra, delegate(bool v)
             {
                 _cfg.LyricExtra = v;
                 LyricsService.ExtraWanted = _cfg.LyricExtra || _cfg.LyricSingleExtra;
                 _card.ApplyLook();
                 _cfg.SaveDebounced();
-                RebuildAll();
+                ToggleExtraRows(extraToggle, extraRows, v);
             }));
             extraToggle.Tag = null;
             box.Children.Add(extraToggle);
@@ -111,10 +115,57 @@ namespace Amc
             // the move buttons get clipped at the right edge.
             orderRow.Tag = null;
             FrameworkElement hint = Hint(Strings.T("lyricExtra.hint"));
-            if (_cfg.LyricExtra)
+            box.Children.Add(orderRow); extraRows.Add(orderRow);
+            box.Children.Add(hint); extraRows.Add(hint);
+
+            for (int i = 0; i < singleRows.Count; i++)
+                singleRows[i].Visibility = _cfg.LyricSingleExtra ? Visibility.Visible : Visibility.Collapsed;
+            for (int i = 0; i < extraRows.Count; i++)
+                extraRows[i].Visibility = _cfg.LyricExtra ? Visibility.Visible : Visibility.Collapsed;
+            Dispatcher.BeginInvoke(new Action(delegate
             {
-                box.Children.Add(orderRow);
-                box.Children.Add(hint);
+                SetExtraRowUnits(singleToggle, singleRows, _cfg.LyricSingleExtra);
+                SetExtraRowUnits(extraToggle, extraRows, _cfg.LyricExtra);
+            }));
+        }
+
+        void SetExtraRowUnits(FrameworkElement toggle, List<FrameworkElement> rows, bool show)
+        {
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (rows[i] == null) continue;
+                rows[i].Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+                FrameworkElement unit = UnitOf(rows[i], toggle);
+                if (unit != null) unit.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+
+        void ToggleExtraRows(FrameworkElement toggle, List<FrameworkElement> rows, bool show)
+        {
+            Border card = CardOf(toggle);
+            var units = new List<FrameworkElement>();
+            for (int i = 0; i < rows.Count; i++) units.Add(UnitOf(rows[i], toggle));
+            if (show)
+            {
+                double from = card != null ? card.ActualHeight : -1;
+                for (int i = 0; i < units.Count; i++) if (units[i] != null) units[i].Visibility = Visibility.Visible;
+                for (int i = 0; i < rows.Count; i++) if (rows[i] != null) rows[i].Visibility = Visibility.Visible;
+                if (card != null) card.UpdateLayout();
+                AnimateCardGrow(card, from, 240);
+            }
+            else
+            {
+                AnimateCardShrink(card, units, 220, delegate
+                {
+                    for (int i = 0; i < units.Count; i++) if (units[i] != null) units[i].Visibility = Visibility.Collapsed;
+                    for (int i = 0; i < rows.Count; i++) if (rows[i] != null) rows[i].Visibility = Visibility.Collapsed;
+                    if (card != null)
+                    {
+                        card.BeginAnimation(FrameworkElement.HeightProperty, null);
+                        card.Height = double.NaN;
+                        card.ClipToBounds = false;
+                    }
+                });
             }
         }
 
