@@ -88,6 +88,7 @@ static class Smoke
         Run("ttml extras attach translations and romanizations", TtmlExtras);
         Run("provider extras decode, attach and merge", LyricExtraProviders);
         Run("extra lyric config and cache marker persist", LyricExtraSetting);
+        Run("single-line translation keeps two rows and centres the original", LyricSingleLayout);
 
         Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
         Environment.Exit(fail == 0 ? 0 : 1);
@@ -954,33 +955,42 @@ static class Smoke
         Type t = asm.GetType("Amc.Config", true);
         object cfg = Activator.CreateInstance(t);
         FieldInfo extra = t.GetField("LyricExtra", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        FieldInfo single = t.GetField("LyricSingleExtra", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         FieldInfo order = t.GetField("LyricExtraOrder", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         FieldInfo lang = t.GetField("LyricExtraLang", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-        Expect(extra != null && order != null && lang != null, "extra lyric config fields missing");
-        if (extra == null || order == null || lang == null) return;
+        Expect(extra != null && single != null && order != null && lang != null, "extra lyric config fields missing");
+        if (extra == null || single == null || order == null || lang == null) return;
         Expect((bool)extra.GetValue(cfg) == false, "LyricExtra must default to false");
+        Expect((bool)single.GetValue(cfg) == false, "LyricSingleExtra must default to false");
         MethodInfo apply = t.GetMethod("ApplyKeyCore", BindingFlags.Instance | BindingFlags.NonPublic);
         Expect((bool)apply.Invoke(cfg, new object[] { "LyricExtra", "True" }), "ApplyKeyCore rejected LyricExtra");
         Expect((bool)extra.GetValue(cfg), "LyricExtra=True did not stick");
+        Expect((bool)apply.Invoke(cfg, new object[] { "LyricSingleExtra", "True" }), "ApplyKeyCore rejected LyricSingleExtra");
+        Expect((bool)single.GetValue(cfg), "LyricSingleExtra=True did not stick");
         Expect((string)order.GetValue(cfg) == "translation,next,romanization", "LyricExtraOrder default is wrong");
         apply.Invoke(cfg, new object[] { "LyricExtraOrder", "romanization, NEXT,translation,next" });
         Expect((string)order.GetValue(cfg) == "romanization,next,translation", "LyricExtraOrder was not normalized");
         apply.Invoke(cfg, new object[] { "LyricExtraLang", "zh-Hans" });
         string dump = (string)t.GetMethod("Dump", BindingFlags.Instance | BindingFlags.Public).Invoke(cfg, null);
         Expect(dump.IndexOf("LyricExtra=True", StringComparison.Ordinal) >= 0 &&
+               dump.IndexOf("LyricSingleExtra=True", StringComparison.Ordinal) >= 0 &&
                dump.IndexOf("LyricExtraOrder=romanization,next,translation", StringComparison.Ordinal) >= 0 &&
                dump.IndexOf("LyricExtraLang=zh-Hans", StringComparison.Ordinal) >= 0,
                "Dump omitted the extra lyric settings");
         IEnumerable pairs = t.GetMethod("LookPairs").Invoke(cfg, null) as IEnumerable;
         bool found = false;
+        bool foundSingle = false;
         foreach (string pair in pairs)
         {
             if (pair != null && pair.StartsWith("LyricExtraOrder=", StringComparison.Ordinal)) found = true;
+            if (pair != null && pair.StartsWith("LyricSingleExtra=True", StringComparison.Ordinal)) foundSingle = true;
         }
         Expect(found, "LookPairs did not carry LyricExtraOrder");
+        Expect(foundSingle, "LookPairs did not carry LyricSingleExtra");
         apply.Invoke(cfg, new object[] { "LyricExtra", "False" });
         t.GetMethod("ResetLookOff").Invoke(cfg, null);
         Expect(!(bool)extra.GetValue(cfg), "ResetLookOff left LyricExtra on");
+        Expect(!(bool)single.GetValue(cfg), "ResetLookOff left LyricSingleExtra on");
 
         object parsed = Parse("#src=unit\n#extra=1\n[00:01.00]hello\n", "unit");
         Expect((bool)Field(parsed, "ExtraChecked"), "parse did not remember #extra=1");
@@ -998,12 +1008,50 @@ static class Smoke
         {
             wanted.SetValue(null, true);
             enabled.SetValue(null, false);
+            apply.Invoke(cfg, new object[] { "LyricExtra", "False" });
+            apply.Invoke(cfg, new object[] { "LyricSingleExtra", "True" });
+            Expect((bool)wanted.GetValue(null), "single-line extra did not enable lyric extras");
+            apply.Invoke(cfg, new object[] { "LyricExtra", "True" });
+            apply.Invoke(cfg, new object[] { "LyricSingleExtra", "False" });
+            Expect((bool)wanted.GetValue(null), "turning single-line extra off disabled multi-line extras");
             t.GetMethod("SelfCheck", BindingFlags.Instance | BindingFlags.Public).Invoke(cfg, null);
             Expect((bool)wanted.GetValue(null), "SelfCheck reset ExtraWanted to the probe default");
             Expect(!(bool)enabled.GetValue(null), "SelfCheck reset TtmlSource.Enabled to the probe default");
             wanted.SetValue(null, false);
             enabled.SetValue(null, true);
         }
+    }
+
+    static void LyricSingleLayout()
+    {
+        Type t = asm.GetType("Amc.LyricSingle", true);
+        MethodInfo rows = t.GetMethod("RowCount", BindingFlags.Public | BindingFlags.Static);
+        MethodInfo rh = t.GetMethod("RowHeightFor", BindingFlags.Public | BindingFlags.Static);
+        MethodInfo vt = t.GetMethod("VerticalTop", BindingFlags.Public | BindingFlags.Static);
+        MethodInfo tr = t.GetMethod("Translation", BindingFlags.Public | BindingFlags.Static);
+        Expect(rows != null && rh != null && vt != null && tr != null, "LyricSingle helpers missing");
+        if (rows == null || rh == null || vt == null || tr == null) return;
+
+        Expect((int)rows.Invoke(null, new object[] { false, 5, false }) == 1, "single off must stay at one row");
+        Expect((int)rows.Invoke(null, new object[] { false, 5, true }) == 2, "single on must reserve two rows");
+        Expect((int)rows.Invoke(null, new object[] { true, 5, true }) == 5, "multi rows must ignore the single-line switch");
+        double h1 = (double)rh.Invoke(null, new object[] { false, true, 20.0, 4.0, 1.15 });
+        double h0 = (double)rh.Invoke(null, new object[] { false, false, 20.0, 4.0, 1.15 });
+        double hm = (double)rh.Invoke(null, new object[] { true, false, 20.0, 4.0, 1.15 });
+        Expect(h1 > 20.0 && h0 == 0.0 && hm > 20.0, "single-line row height is wrong");
+        Expect(Math.Abs((double)vt.Invoke(null, new object[] { true, 25.0, 50.0 })) < 0.001, "translated line was not top-aligned");
+        Expect(Math.Abs((double)vt.Invoke(null, new object[] { false, 25.0, 50.0 }) - 12.5) < 0.001,
+            "untranslated line was not centred in the two-row box");
+        Expect(Math.Abs((double)vt.Invoke(null, new object[] { false, 25.0, 25.0 }) - 12.5) < 0.001,
+            "centred fallback for one row is wrong");
+
+        object line = ExtraLine("hello", 1.0);
+        AddExtra(line, "Translation", "zh-Hans", "你好");
+        AddExtra(line, "Translation", "en", "hi");
+        Expect((string)tr.Invoke(null, new object[] { line, "zh-Hans" }) == "你好", "Chinese translation was not picked");
+        Expect((string)tr.Invoke(null, new object[] { line, "en" }) == "hi", "English translation was not picked");
+        object plain = ExtraLine("hello", 2.0);
+        Expect((string)tr.Invoke(null, new object[] { plain, "" }) == "", "a line without translation must return empty text");
     }
 
     static void ConfigTextIo()

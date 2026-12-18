@@ -152,17 +152,22 @@ namespace Amc
             if (_lyric == null) return;
             _lyric.Inlines.Clear();
             _lyric.Text = text;
+            _singleExtraHasTranslation = false;
+            RefreshSingleExtraOffset();
         }
 
         void RefreshLyricText()
         {
             if (_lyric == null) return;
             if (!_cfg.LyricMulti) HideActiveLyric();
-            if (_cfg.LyricMulti)
+            bool singleExtra = !_cfg.LyricMulti && _cfg.LyricSingleExtra;
+            if (_cfg.LyricMulti || singleExtra)
             {
                 SetLyricContent(_lineIdx, string.IsNullOrEmpty(_lineText) ? TxtWait : _lineText);
                 return;
             }
+            _singleExtraHasTranslation = false;
+            RefreshSingleExtraOffset();
             _lyric.Inlines.Clear();
             string visible = _lineText == null ? "" : _lineText;
             if (_cfg.LyricScroll) visible = visible.TrimEnd();
@@ -181,12 +186,20 @@ namespace Amc
             _wordModel = null;
             _wordRuns.Clear();
             _wordSung = -1;
+            bool singleExtra = !_cfg.LyricMulti && _cfg.LyricSingleExtra;
             if (!_cfg.LyricMulti || _doc == null)
             {
                 HideActiveLyric();
+                _singleExtraHasTranslation = false;
+                if (singleExtra)
+                {
+                    DrawSingleExtra(idx, activeText);
+                    return;
+                }
                 // 长歌词滚动模式下不逐字上色（作者明确不要卡拉 OK 效果）；
                 // TTML 的词级数据仍保留，关掉滚动时可用于逐字显示。
                 List<LyricWord> words = _cfg.LyricMulti || _cfg.LyricScroll ? null : WordsFor(idx, activeText);
+                RefreshSingleExtraOffset();
                 _lyric.Inlines.Clear();
                 if (words != null)
                 {
@@ -200,6 +213,8 @@ namespace Amc
                 _lyricRendered = _lyric.Text;
                 return;
             }
+            _singleExtraHasTranslation = false;
+            RefreshSingleExtraOffset();
             int rows = LyricWindow.ClampRows(_cfg.LyricRows);
             int activeRow = LyricWindow.ClampActive(_cfg.LyricActiveRow, rows);
             string[] window;

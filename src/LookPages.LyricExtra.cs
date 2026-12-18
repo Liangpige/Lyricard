@@ -17,14 +17,27 @@ namespace Amc
     {
         void LyricExtraBlock(StackPanel box)
         {
+            FrameworkElement singleToggle = Row(Strings.T("lbl.lyricSingleExtra"), Toggle(_cfg.LyricSingleExtra, delegate(bool v)
+            {
+                _cfg.LyricSingleExtra = v;
+                LyricsService.ExtraWanted = _cfg.LyricExtra || _cfg.LyricSingleExtra;
+                _card.ApplyLook();
+                _card.NotifyLayoutChanged();
+                _cfg.SaveDebounced();
+            }));
+            singleToggle.Tag = null;
+            box.Children.Add(singleToggle);
+            box.Children.Add(Hint(Strings.T("lyricSingleExtra.hint")));
+
             FrameworkElement extraToggle = Row(Strings.T("lbl.lyricExtra"), Toggle(_cfg.LyricExtra, delegate(bool v)
             {
                 _cfg.LyricExtra = v;
-                LyricsService.ExtraWanted = v;
+                LyricsService.ExtraWanted = _cfg.LyricExtra || _cfg.LyricSingleExtra;
                 _card.ApplyLook();
                 _cfg.SaveDebounced();
                 RebuildAll();
             }));
+            extraToggle.Tag = null;
             box.Children.Add(extraToggle);
 
             var orderPanel = new StackPanel();

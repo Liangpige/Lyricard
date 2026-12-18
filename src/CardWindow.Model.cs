@@ -139,10 +139,9 @@ namespace Amc
             m.TitleFont = _baseTitleSize * _cfg.TitleScale;
             m.ArtistFont = _baseArtistSize * _cfg.ArtistScale;
             m.LyricFont = _baseLyricSize * _cfg.LyricScale;
-            m.LyricRows = _cfg.LyricMulti ? LyricWindow.ClampRows(_cfg.LyricRows) : 1;
-            m.LyricRowH = _cfg.LyricMulti
-                ? LyricWindow.RowHeight(m.LyricFont, _cfg.LyricLineGap, _cfg.LyricActiveScale)
-                : 0;
+            m.LyricRows = LyricSingle.RowCount(_cfg.LyricMulti, _cfg.LyricRows, _cfg.LyricSingleExtra);
+            m.LyricRowH = LyricSingle.RowHeightFor(_cfg.LyricMulti, _cfg.LyricSingleExtra,
+                m.LyricFont, _cfg.LyricLineGap, _cfg.LyricActiveScale);
             // The text column must NOT follow BarScale. It used to, so shortening the progress bar
             // also pulled the auto-placed cover (and the card's width) leftwards, which looked like
             // the cover moving on its own. Bar length is the Progress module's width and nothing else.

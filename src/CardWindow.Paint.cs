@@ -437,6 +437,7 @@ namespace Amc
                 _lyric.Width = Math.Max(1.0, l.W);
                 _lyric.TextTrimming = _cfg.LyricScroll && !_cfg.LyricMulti ? TextTrimming.None : TextTrimming.CharacterEllipsis;
                 _lyric.TextWrapping = TextWrapping.NoWrap;
+                RefreshSingleExtraOffset();
             }
         }
 

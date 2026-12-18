@@ -96,6 +96,7 @@ namespace Amc
             LyricActiveScale = 1.15;
             LyricLineGap = 4;
             LyricExtra = false;
+            LyricSingleExtra = false;
             LyricExtraOrder = LyricExtraUtil.DefaultOrder;
             LyricExtraLang = "";
             TitleWeight = 600;

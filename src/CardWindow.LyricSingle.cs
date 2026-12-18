@@ -1,0 +1,70 @@
+// ---------------------------------------------------------------------------
+// CardWindow.LyricSingle.cs
+//
+// Single-line mode with a translation row: two reserved rows, original first,
+// translation second; without a translation the original is vertically centred.
+// Kept out of CardWindow.Lyric.cs so the main lyric file stays below its budget.
+// ---------------------------------------------------------------------------
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+
+namespace Amc
+{
+    public partial class CardWindow : Window
+    {
+        /// <summary>Anchor the single-line original: top when a translation exists,
+        /// otherwise the vertical centre of the reserved two-row box.</summary>
+        void RefreshSingleExtraOffset()
+        {
+            if (_lyric == null) return;
+            if (_cfg.LyricMulti || !_cfg.LyricSingleExtra)
+            {
+                Canvas.SetTop(_lyric, 0);
+                return;
+            }
+            double rowH = LyricSingle.RowHeightFor(false, true, _lyric.FontSize, _cfg.LyricLineGap, 1.0);
+            double boxH = _hostLyric != null && !double.IsNaN(_hostLyric.Height) ? _hostLyric.Height : 0;
+            Canvas.SetTop(_lyric, LyricSingle.VerticalTop(_singleExtraHasTranslation, rowH, boxH));
+        }
+
+        /// <summary>Render the original lyric (word-coloured when scrolling is off) and,
+        /// when available, its translation as a second row in the same TextBlock.</summary>
+        void DrawSingleExtra(int idx, string activeText)
+        {
+            string tr = (_doc != null && idx >= 0 && idx < _doc.Lines.Count)
+                ? LyricSingle.Translation(_doc.Lines[idx], _cfg.LyricExtraLang) : "";
+            if (tr.Length > 0) tr = CapChars(tr, ModuleKind.Lyrics);
+            string origText = activeText == null ? "" : activeText;
+            string orig = _cfg.LyricScroll ? origText.TrimEnd() : CapChars(origText, ModuleKind.Lyrics);
+            List<LyricWord> words = _cfg.LyricScroll ? null : WordsFor(idx, activeText);
+            _lyric.Inlines.Clear();
+            _wordActiveBrush = _lyric.Foreground;
+            _wordInactiveBrush = InactiveBrush(_wordActiveBrush);
+            if (words != null)
+            {
+                AddWordRuns(words, _lyric.FontSize);
+            }
+            else
+            {
+                var origRun = new Run(orig);
+                origRun.FontSize = _lyric.FontSize;
+                origRun.Foreground = _wordActiveBrush;
+                _lyric.Inlines.Add(origRun);
+            }
+            if (tr.Length > 0)
+            {
+                _lyric.Inlines.Add(new LineBreak());
+                var trRun = new Run(tr);
+                trRun.FontSize = _lyric.FontSize;
+                trRun.Foreground = _wordInactiveBrush;
+                _lyric.Inlines.Add(trRun);
+            }
+            _lyric.InvalidateOutline();
+            _lyricRendered = tr.Length > 0 ? orig + "\n" + tr : orig;
+            _singleExtraHasTranslation = tr.Length > 0;
+            RefreshSingleExtraOffset();
+        }
+    }
+}

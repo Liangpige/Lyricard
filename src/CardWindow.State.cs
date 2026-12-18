@@ -43,6 +43,7 @@ namespace Amc
         Canvas _lyricCanvas;
         Canvas _lyricActiveCanvas;
         LyricTextBlock _lyricActive;
+        bool _singleExtraHasTranslation;
         TranslateTransform _lyricActivePan;
         string _panActiveKey;
         double _panActiveW;

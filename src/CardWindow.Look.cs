@@ -68,9 +68,15 @@ namespace Amc
             _runTitle.FontSize = ts;
             _runArtist.FontSize = asz;
             _lyric.FontSize = ls;
+            bool singleExtra = !_cfg.LyricMulti && _cfg.LyricSingleExtra;
             if (_cfg.LyricMulti)
             {
                 _lyric.LineHeight = LyricWindow.RowHeight(ls, _cfg.LyricLineGap, _cfg.LyricActiveScale);
+                _lyric.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            }
+            else if (singleExtra)
+            {
+                _lyric.LineHeight = LyricSingle.RowHeightFor(false, true, ls, _cfg.LyricLineGap, _cfg.LyricActiveScale);
                 _lyric.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
             }
             else
