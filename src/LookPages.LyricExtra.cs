@@ -24,10 +24,36 @@ namespace Amc
                 _card.ApplyLook();
                 _card.NotifyLayoutChanged();
                 _cfg.SaveDebounced();
+                RebuildAll();
             }));
             singleToggle.Tag = null;
             box.Children.Add(singleToggle);
             box.Children.Add(Hint(Strings.T("lyricSingleExtra.hint")));
+            if (_cfg.LyricSingleExtra)
+            {
+                box.Children.Add(Row(Strings.T("lbl.lyricSingleOpacity"), Stepper(_cfg.LyricSingleOpacity, 0.1, 1.0, 0.05, "0.00", delegate(double v)
+                {
+                    _cfg.LyricSingleOpacity = v;
+                    _card.ApplyLook();
+                    _cfg.SaveDebounced();
+                })));
+                box.Children.Add(Row(Strings.T("lbl.lyricSingleScale"), Stepper(_cfg.LyricSingleScale, 0.5, 1.5, 0.05, "0.00", delegate(double v)
+                {
+                    _cfg.LyricSingleScale = v;
+                    _card.ApplyLook();
+                    _card.NotifyLayoutChanged();
+                    _cfg.SaveDebounced();
+                    RebuildAll();
+                })));
+                box.Children.Add(Row(Strings.T("lbl.lyricSingleGap"), Stepper(_cfg.LyricSingleGap, 0, 24, 1, "0", delegate(double v)
+                {
+                    _cfg.LyricSingleGap = v;
+                    _card.ApplyLook();
+                    _card.NotifyLayoutChanged();
+                    _cfg.SaveDebounced();
+                    RebuildAll();
+                })));
+            }
 
             FrameworkElement extraToggle = Row(Strings.T("lbl.lyricExtra"), Toggle(_cfg.LyricExtra, delegate(bool v)
             {

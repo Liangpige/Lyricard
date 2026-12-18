@@ -956,17 +956,31 @@ static class Smoke
         object cfg = Activator.CreateInstance(t);
         FieldInfo extra = t.GetField("LyricExtra", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         FieldInfo single = t.GetField("LyricSingleExtra", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        FieldInfo singleOpacity = t.GetField("LyricSingleOpacity", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        FieldInfo singleScale = t.GetField("LyricSingleScale", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        FieldInfo singleGap = t.GetField("LyricSingleGap", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         FieldInfo order = t.GetField("LyricExtraOrder", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         FieldInfo lang = t.GetField("LyricExtraLang", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-        Expect(extra != null && single != null && order != null && lang != null, "extra lyric config fields missing");
-        if (extra == null || single == null || order == null || lang == null) return;
+        Expect(extra != null && single != null && singleOpacity != null && singleScale != null && singleGap != null &&
+               order != null && lang != null, "extra lyric config fields missing");
+        if (extra == null || single == null || singleOpacity == null || singleScale == null || singleGap == null ||
+            order == null || lang == null) return;
         Expect((bool)extra.GetValue(cfg) == false, "LyricExtra must default to false");
         Expect((bool)single.GetValue(cfg) == false, "LyricSingleExtra must default to false");
+        Expect(Math.Abs((double)singleOpacity.GetValue(cfg) - 0.45) < 0.001, "LyricSingleOpacity default is wrong");
+        Expect(Math.Abs((double)singleScale.GetValue(cfg) - 1.0) < 0.001, "LyricSingleScale default is wrong");
+        Expect(Math.Abs((double)singleGap.GetValue(cfg) - 4.0) < 0.001, "LyricSingleGap default is wrong");
         MethodInfo apply = t.GetMethod("ApplyKeyCore", BindingFlags.Instance | BindingFlags.NonPublic);
         Expect((bool)apply.Invoke(cfg, new object[] { "LyricExtra", "True" }), "ApplyKeyCore rejected LyricExtra");
         Expect((bool)extra.GetValue(cfg), "LyricExtra=True did not stick");
         Expect((bool)apply.Invoke(cfg, new object[] { "LyricSingleExtra", "True" }), "ApplyKeyCore rejected LyricSingleExtra");
         Expect((bool)single.GetValue(cfg), "LyricSingleExtra=True did not stick");
+        Expect((bool)apply.Invoke(cfg, new object[] { "LyricSingleOpacity", "0.70" }), "ApplyKeyCore rejected LyricSingleOpacity");
+        Expect((bool)apply.Invoke(cfg, new object[] { "LyricSingleScale", "1.25" }), "ApplyKeyCore rejected LyricSingleScale");
+        Expect((bool)apply.Invoke(cfg, new object[] { "LyricSingleGap", "8" }), "ApplyKeyCore rejected LyricSingleGap");
+        Expect(Math.Abs((double)singleOpacity.GetValue(cfg) - 0.70) < 0.001 &&
+               Math.Abs((double)singleScale.GetValue(cfg) - 1.25) < 0.001 &&
+               Math.Abs((double)singleGap.GetValue(cfg) - 8.0) < 0.001, "single translation style keys did not stick");
         Expect((string)order.GetValue(cfg) == "translation,next,romanization", "LyricExtraOrder default is wrong");
         apply.Invoke(cfg, new object[] { "LyricExtraOrder", "romanization, NEXT,translation,next" });
         Expect((string)order.GetValue(cfg) == "romanization,next,translation", "LyricExtraOrder was not normalized");
@@ -974,19 +988,37 @@ static class Smoke
         string dump = (string)t.GetMethod("Dump", BindingFlags.Instance | BindingFlags.Public).Invoke(cfg, null);
         Expect(dump.IndexOf("LyricExtra=True", StringComparison.Ordinal) >= 0 &&
                dump.IndexOf("LyricSingleExtra=True", StringComparison.Ordinal) >= 0 &&
+               dump.IndexOf("LyricSingleOpacity=0.7", StringComparison.Ordinal) >= 0 &&
+               dump.IndexOf("LyricSingleScale=1.25", StringComparison.Ordinal) >= 0 &&
+               dump.IndexOf("LyricSingleGap=8", StringComparison.Ordinal) >= 0 &&
                dump.IndexOf("LyricExtraOrder=romanization,next,translation", StringComparison.Ordinal) >= 0 &&
                dump.IndexOf("LyricExtraLang=zh-Hans", StringComparison.Ordinal) >= 0,
                "Dump omitted the extra lyric settings");
         IEnumerable pairs = t.GetMethod("LookPairs").Invoke(cfg, null) as IEnumerable;
         bool found = false;
         bool foundSingle = false;
+        bool foundOpacity = false;
+        bool foundScale = false;
+        bool foundGap = false;
         foreach (string pair in pairs)
         {
             if (pair != null && pair.StartsWith("LyricExtraOrder=", StringComparison.Ordinal)) found = true;
             if (pair != null && pair.StartsWith("LyricSingleExtra=True", StringComparison.Ordinal)) foundSingle = true;
+            if (pair != null && pair.StartsWith("LyricSingleOpacity=0.7", StringComparison.Ordinal)) foundOpacity = true;
+            if (pair != null && pair.StartsWith("LyricSingleScale=1.25", StringComparison.Ordinal)) foundScale = true;
+            if (pair != null && pair.StartsWith("LyricSingleGap=8", StringComparison.Ordinal)) foundGap = true;
         }
         Expect(found, "LookPairs did not carry LyricExtraOrder");
         Expect(foundSingle, "LookPairs did not carry LyricSingleExtra");
+        Expect(foundOpacity && foundScale && foundGap, "LookPairs did not carry single translation styles");
+        singleOpacity.SetValue(cfg, 0.0);
+        singleScale.SetValue(cfg, 9.0);
+        singleGap.SetValue(cfg, 99.0);
+        MethodInfo clamp = t.GetMethod("ClampAll", BindingFlags.Instance | BindingFlags.NonPublic);
+        clamp.Invoke(cfg, null);
+        Expect(Math.Abs((double)singleOpacity.GetValue(cfg) - 0.1) < 0.001 &&
+               Math.Abs((double)singleScale.GetValue(cfg) - 1.5) < 0.001 &&
+               Math.Abs((double)singleGap.GetValue(cfg) - 24.0) < 0.001, "single translation style clamp is wrong");
         apply.Invoke(cfg, new object[] { "LyricExtra", "False" });
         t.GetMethod("ResetLookOff").Invoke(cfg, null);
         Expect(!(bool)extra.GetValue(cfg), "ResetLookOff left LyricExtra on");
@@ -1029,16 +1061,24 @@ static class Smoke
         MethodInfo rh = t.GetMethod("RowHeightFor", BindingFlags.Public | BindingFlags.Static);
         MethodInfo vt = t.GetMethod("VerticalTop", BindingFlags.Public | BindingFlags.Static);
         MethodInfo tr = t.GetMethod("Translation", BindingFlags.Public | BindingFlags.Static);
-        Expect(rows != null && rh != null && vt != null && tr != null, "LyricSingle helpers missing");
-        if (rows == null || rh == null || vt == null || tr == null) return;
+        MethodInfo scale = t.GetMethod("ScaleOf", BindingFlags.Public | BindingFlags.Static);
+        Expect(rows != null && rh != null && vt != null && tr != null && scale != null, "LyricSingle helpers missing");
+        if (rows == null || rh == null || vt == null || tr == null || scale == null) return;
 
         Expect((int)rows.Invoke(null, new object[] { false, 5, false }) == 1, "single off must stay at one row");
         Expect((int)rows.Invoke(null, new object[] { false, 5, true }) == 2, "single on must reserve two rows");
         Expect((int)rows.Invoke(null, new object[] { true, 5, true }) == 5, "multi rows must ignore the single-line switch");
         double h1 = (double)rh.Invoke(null, new object[] { false, true, 20.0, 4.0, 1.15 });
+        double hBase = (double)rh.Invoke(null, new object[] { false, true, 20.0, 4.0, 1.0 });
+        double hSmall = (double)rh.Invoke(null, new object[] { false, true, 20.0, 4.0, 0.5 });
+        double hBig = (double)rh.Invoke(null, new object[] { false, true, 20.0, 4.0, 1.5 });
         double h0 = (double)rh.Invoke(null, new object[] { false, false, 20.0, 4.0, 1.15 });
         double hm = (double)rh.Invoke(null, new object[] { true, false, 20.0, 4.0, 1.15 });
         Expect(h1 > 20.0 && h0 == 0.0 && hm > 20.0, "single-line row height is wrong");
+        Expect(hSmall == hBase && hBig > hBase, "single translation scale must only grow the two-row height");
+        Expect(Math.Abs((double)scale.Invoke(null, new object[] { 0.1 }) - 0.5) < 0.001 &&
+               Math.Abs((double)scale.Invoke(null, new object[] { 9.0 }) - 1.5) < 0.001,
+               "single translation scale clamp is wrong");
         Expect(Math.Abs((double)vt.Invoke(null, new object[] { true, 25.0, 50.0 })) < 0.001, "translated line was not top-aligned");
         Expect(Math.Abs((double)vt.Invoke(null, new object[] { false, 25.0, 50.0 }) - 12.5) < 0.001,
             "untranslated line was not centred in the two-row box");

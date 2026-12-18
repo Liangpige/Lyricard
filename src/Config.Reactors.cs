@@ -238,6 +238,9 @@ namespace Amc
             LyricInactiveOpacity = Clamp(LyricInactiveOpacity, 0.1, 1.0);
             LyricActiveScale = Clamp(LyricActiveScale, 1.0, 2.0);
             LyricLineGap = Clamp(LyricLineGap, 0, 24);
+            LyricSingleOpacity = Clamp(LyricSingleOpacity, 0.1, 1.0);
+            LyricSingleScale = Clamp(LyricSingleScale, 0.5, 1.5);
+            LyricSingleGap = Clamp(LyricSingleGap, 0, 24);
             LyricExtraOrder = LyricExtraUtil.NormalizeOrder(LyricExtraOrder);
             if (LyricExtraLang == null) LyricExtraLang = "";
             if (LyricExtraLang.Length > 32) LyricExtraLang = LyricExtraLang.Substring(0, 32);

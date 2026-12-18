@@ -283,6 +283,10 @@ namespace Amc
         /// <summary>Show a translation row below the original line when multi-line lyrics are off.
         /// The lyric module still reserves two rows; without a translation the original is centred.</summary>
         public bool LyricSingleExtra = false;
+        /// <summary>Style of the single-line translation row (multi-line uses its own inactive/active settings).</summary>
+        public double LyricSingleOpacity = 0.45;
+        public double LyricSingleScale = 1.0;
+        public double LyricSingleGap = 4;
         /// <summary>Priority order of extra row kinds: translation, next, romanization.</summary>
         public string LyricExtraOrder = LyricExtraUtil.DefaultOrder;
         /// <summary>BCP-47 preference for translation/romanization; empty = auto.</summary>

@@ -20,11 +20,21 @@ namespace Amc
         }
 
         public static double RowHeightFor(bool multi, bool singleExtra, double font,
-            double gap, double activeScale)
+            double gap, double scale)
         {
-            if (multi) return LyricWindow.RowHeight(font, gap, activeScale);
-            if (singleExtra) return LyricWindow.RowHeight(font, gap, 1.0);
+            if (multi) return LyricWindow.RowHeight(font, gap, scale);
+            if (singleExtra)
+                return LyricWindow.RowHeight(font, gap, ScaleOf(scale));
             return 0;
+        }
+
+        /// <summary>Clamp the single-line translation font multiplier. Values below 1 do
+        /// not shrink the row itself; the row still has to fit the original line.</summary>
+        public static double ScaleOf(double scale)
+        {
+            if (scale < 0.5) return 0.5;
+            if (scale > 1.5) return 1.5;
+            return scale;
         }
 
         public static string Translation(LyricLine line, string language)

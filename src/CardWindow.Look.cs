@@ -76,7 +76,7 @@ namespace Amc
             }
             else if (singleExtra)
             {
-                _lyric.LineHeight = LyricSingle.RowHeightFor(false, true, ls, _cfg.LyricLineGap, _cfg.LyricActiveScale);
+                _lyric.LineHeight = LyricSingle.RowHeightFor(false, true, ls, _cfg.LyricSingleGap, _cfg.LyricSingleScale);
                 _lyric.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
             }
             else
