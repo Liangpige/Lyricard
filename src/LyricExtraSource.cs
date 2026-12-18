@@ -108,35 +108,92 @@ namespace Amc
         public static int Merge(LyricDoc primary, LyricDoc other)
         {
             if (primary == null || other == null || primary.Lines == null || other.Lines == null) return 0;
-            var used = new bool[other.Lines.Count];
-            int copied = 0;
-            for (int i = 0; i < primary.Lines.Count; i++)
+            int n = primary.Lines.Count, m = other.Lines.Count;
+            if (n == 0 || m == 0) return 0;
+            // Align the two sheets in order instead of demanding the same timestamp.
+            // Providers differ by up to a second or two and sometimes merge two sung
+            // lines into one (QQ's "Ohhhh you make me" vs lrclib's two rows), so a
+            // pairwise time window alone dropped nearly every cross-source extra.
+            var dp = new double[n + 1, m + 1];
+            var back = new int[n + 1, m + 1];
+            for (int i = 1; i <= n; i++)
             {
-                LyricLine p = primary.Lines[i];
-                if (p == null) continue;
-                int best = -1;
-                double bestGap = 0.25;
-                for (int j = 0; j < other.Lines.Count; j++)
+                LyricLine p = primary.Lines[i - 1];
+                for (int j = 1; j <= m; j++)
                 {
-                    if (used[j] || other.Lines[j] == null) continue;
-                    double gap = Math.Abs(other.Lines[j].Time - p.Time);
-                    if (gap > bestGap || !SameText(p.Text, other.Lines[j].Text)) continue;
-                    best = j; bestGap = gap;
+                    double best = dp[i - 1, j];
+                    int dir = 0;
+                    if (dp[i, j - 1] > best) { best = dp[i, j - 1]; dir = 1; }
+                    double sc = MatchScore(p, other.Lines[j - 1]);
+                    if (sc > 0 && dp[i - 1, j - 1] + sc > best)
+                    {
+                        best = dp[i - 1, j - 1] + sc;
+                        dir = 2;
+                    }
+                    dp[i, j] = best;
+                    back[i, j] = dir;
                 }
-                if (best < 0) continue;
-                used[best] = true;
-                LyricLine o = other.Lines[best];
-                if (o.Extras == null) continue;
-                for (int k = 0; k < o.Extras.Count; k++)
+            }
+            int copied = 0;
+            int pi = n, oj = m;
+            while (pi > 0 && oj > 0)
+            {
+                int dir = back[pi, oj];
+                if (dir == 2)
                 {
-                    LyricExtra x = o.Extras[k];
-                    if (x == null || string.IsNullOrEmpty(x.Text)) continue;
-                    if (HasKindLang(p, x.Kind, x.Lang)) continue;
-                    if (LyricExtraUtil.Add(p, x.Kind, x.Lang, x.Text)) copied++;
+                    copied += CopyExtras(primary.Lines[pi - 1], other.Lines[oj - 1]);
+                    pi--; oj--;
+                }
+                else if (dir == 0) pi--;
+                else oj--;
+            }
+            // A line merged by the other provider covers the span until its next
+            // line. Fill unmatched primary lines inside that span too, otherwise
+            // the second half of a split chorus row would show no translation.
+            for (int j = 0; j < m; j++)
+            {
+                LyricLine o = other.Lines[j];
+                if (o == null || o.Extras == null || o.Extras.Count == 0) continue;
+                double start = o.Time;
+                double end = (j + 1 < m && other.Lines[j + 1] != null)
+                    ? other.Lines[j + 1].Time : o.Time + 10.0;
+                if (end <= start) end = start + 10.0;
+                for (int i = 0; i < n; i++)
+                {
+                    LyricLine p = primary.Lines[i];
+                    if (p == null) continue;
+                    if (p.Time < start - 0.35 || p.Time >= end - 0.001) continue;
+                    copied += CopyExtras(p, o);
                 }
             }
             if (copied > 0) LyricsService.Log("  merge extras copied=" + copied.ToString(CultureInfo.InvariantCulture));
             return copied;
+        }
+
+        static int CopyExtras(LyricLine p, LyricLine o)
+        {
+            if (p == null || o == null || o.Extras == null) return 0;
+            int copied = 0;
+            for (int k = 0; k < o.Extras.Count; k++)
+            {
+                LyricExtra x = o.Extras[k];
+                if (x == null || string.IsNullOrEmpty(x.Text)) continue;
+                if (HasKindLang(p, x.Kind, x.Lang)) continue;
+                if (LyricExtraUtil.Add(p, x.Kind, x.Lang, x.Text)) copied++;
+            }
+            return copied;
+        }
+
+        static double MatchScore(LyricLine p, LyricLine o)
+        {
+            if (p == null || o == null) return -1;
+            double gap = Math.Abs(p.Time - o.Time);
+            if (gap > 2.5) return -1;
+            double sim = TextUtil.Similar(p.Text, o.Text);
+            if (sim < 0.25) return -1;
+            if (gap > 0.6 && sim < 0.45) return -1;
+            if (gap > 1.2 && sim < 0.65) return -1;
+            return sim + 0.5 * (1.0 - gap / 2.5);
         }
 
         static bool HasKindLang(LyricLine line, LyricExtraKind kind, string lang)
@@ -153,20 +210,5 @@ namespace Amc
             return false;
         }
 
-        static bool SameText(string a, string b)
-        {
-            string x = NormText(a), y = NormText(b);
-            if (x.Length == 0 || y.Length == 0) return false;
-            if (x == y) return true;
-            return TextUtil.Similar(x, y) >= 0.92;
-        }
-
-        static string NormText(string s)
-        {
-            if (string.IsNullOrEmpty(s)) return "";
-            var sb = new StringBuilder(s.Length);
-            foreach (char c in s) if (!char.IsWhiteSpace(c)) sb.Append(char.ToLowerInvariant(c));
-            return sb.ToString();
-        }
     }
 }

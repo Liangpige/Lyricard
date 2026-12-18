@@ -911,6 +911,32 @@ static class Smoke
         }
         Expect(kept && gotZh && gotRoma, "Merge lost or overwrote an extra");
 
+        // Cross-provider sheets differ in timestamp, transcription and even line
+        // splitting: lrclib splits "Oh-oh-oh-oh / You make me" while QQ keeps one
+        // "Ohhhh you make me" row. The extra must still reach all sung rows.
+        object p2 = ExtraDoc(new object[]
+        {
+            ExtraLine("We are one", 22.69),
+            ExtraLine("Oh-oh-oh-oh", 30.58),
+            ExtraLine("You make me", 32.35),
+            ExtraLine("Final line", 40.0)
+        });
+        object o2 = ExtraDoc(new object[]
+        {
+            ExtraLine("We are one", 23.12),
+            ExtraLine("Ohhhh you make me", 30.48),
+            ExtraLine("Final line", 40.5)
+        });
+        AddExtra(Lines(o2)[0], "Translation", "zh-Hans", "我们是一体的");
+        AddExtra(Lines(o2)[1], "Translation", "zh-Hans", "你让我着迷");
+        AddExtra(Lines(o2)[2], "Translation", "zh-Hans", "最后");
+        int offsetCopied = (int)merge.Invoke(null, new object[] { p2, o2 });
+        Expect(offsetCopied == 4, "offset merge copied " + offsetCopied + ", expected 4");
+        Expect(ExtrasAt(p2, 1).Count == 1 && (string)Field(ExtrasAt(p2, 1)[0], "Text") == "你让我着迷",
+            "offset row did not receive the translation");
+        Expect(ExtrasAt(p2, 2).Count == 1 && (string)Field(ExtrasAt(p2, 2)[0], "Text") == "你让我着迷",
+            "split row did not inherit the translation across the merged span");
+
         object j = asm.GetType("Amc.J", true).GetMethod("Parse").Invoke(null, new object[] {
             "{\"tlyric\":{\"lyric\":\"[00:01.00]你好\\n[00:02.00]世界\"},\"romalrc\":{\"lyric\":\"[00:01.00]ni hao\\n[00:02.00]shi jie\"}}" });
         Type svc = asm.GetType("Amc.LyricsService", true);
