@@ -63,6 +63,10 @@ namespace Amc
         /// <summary>How long a winner is kept provisional so a clearly better late copy can take over.</summary>
         public const int GraceMs = 700;
 
+        /// <summary>Extra wait when the winner has no translation/romanization: QQ/NetEase's
+        /// extra payload often arrives a few hundred ms to ~1.5 s after KuGou/lrclib wins.</summary>
+        public const int ExtraGraceMs = 1500;
+
         public static SrcResult BestOf(List<SrcResult> results)
         {
             SrcResult best = null;
@@ -129,12 +133,18 @@ namespace Amc
             {
                 // Grace window: a late copy wins only if it is clearly better, not merely better.
                 DateTime until = DateTime.Now.AddMilliseconds(GraceMs);
-                while (DateTime.Now < until)
+                DateTime extraUntil = until.AddMilliseconds(ExtraGraceMs);
+                while (DateTime.Now < extraUntil)
                 {
                     SrcResult better;
                     lock (gate) { better = BestOf(results); }
                     if (better != null && better.Effective > best.Effective + 0.02) best = better;
-                    if (!AnyAlive(threads)) break;
+                    if (DateTime.Now >= until)
+                    {
+                        bool hasExtras = best.Doc != null && best.Doc.Lines != null &&
+                                         LyricExtraUtil.CountExtras(best.Doc.Lines) > 0;
+                        if (hasExtras || !AnyAlive(threads)) break;
+                    }
                     Thread.Sleep(30);
                 }
             }
