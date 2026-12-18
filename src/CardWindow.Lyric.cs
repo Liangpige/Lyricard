@@ -469,6 +469,9 @@ namespace Amc
             }
             // LRC lines often carry trailing spaces; measuring them would park the last visible
             // glyph in the middle while invisible spaces sit at the right edge.
+            // The single-line translation lives in _lyricActive and must stay put while the
+            // original row pans; only this block moves horizontally.
+            _lyricActivePan.X = 0;
             string panText = line.Text == null ? "" : line.Text.TrimEnd();
             string panKey = _lineIdx.ToString(CultureInfo.InvariantCulture) + "|"
                           + _lyric.FontSize.ToString("0.###", CultureInfo.InvariantCulture) + "|"

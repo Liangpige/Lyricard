@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Media;
 
 namespace Amc
 {
@@ -26,6 +27,14 @@ namespace Amc
             }
             double rowH = LyricSingle.RowHeightFor(false, true, _lyric.FontSize, _cfg.LyricLineGap, 1.0);
             double boxH = _hostLyric != null && !double.IsNaN(_hostLyric.Height) ? _hostLyric.Height : 0;
+            if (_lyricActive != null)
+            {
+                double boxW = _hostLyric != null ? _hostLyric.Width : 0;
+                if (boxW > 2.0) _lyricActive.Width = boxW;
+                Canvas.SetLeft(_lyricActive, 0);
+                Canvas.SetTop(_lyricActive, rowH);
+                _lyricActivePan.X = 0;
+            }
             Canvas.SetTop(_lyric, LyricSingle.VerticalTop(_singleExtraHasTranslation, rowH, boxH));
         }
 
@@ -53,17 +62,32 @@ namespace Amc
                 origRun.Foreground = _wordActiveBrush;
                 _lyric.Inlines.Add(origRun);
             }
-            if (tr.Length > 0)
-            {
-                _lyric.Inlines.Add(new LineBreak());
-                var trRun = new Run(tr);
-                trRun.FontSize = _lyric.FontSize;
-                trRun.Foreground = _wordInactiveBrush;
-                _lyric.Inlines.Add(trRun);
-            }
             _lyric.InvalidateOutline();
+            bool hasTranslation = tr.Length > 0;
+            if (_lyricActive != null)
+            {
+                if (hasTranslation)
+                {
+                    double rowH = LyricSingle.RowHeightFor(false, true, _lyric.FontSize, _cfg.LyricLineGap, 1.0);
+                    _lyricActive.Visibility = Visibility.Visible;
+                    _lyricActive.Text = tr;
+                    _lyricActive.FontSize = _lyric.FontSize;
+                    _lyricActive.LineHeight = rowH;
+                    _lyricActive.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+                    _lyricActive.Foreground = _wordInactiveBrush;
+                    _lyricActive.Height = rowH;
+                    _lyricActive.TextTrimming = TextTrimming.CharacterEllipsis;
+                    _lyricActive.TextWrapping = TextWrapping.NoWrap;
+                    _lyricActivePan.X = 0;
+                }
+                else
+                {
+                    _lyricActive.Visibility = Visibility.Collapsed;
+                    _lyricActivePan.X = 0;
+                }
+            }
             _lyricRendered = tr.Length > 0 ? orig + "\n" + tr : orig;
-            _singleExtraHasTranslation = tr.Length > 0;
+            _singleExtraHasTranslation = hasTranslation;
             RefreshSingleExtraOffset();
         }
     }
