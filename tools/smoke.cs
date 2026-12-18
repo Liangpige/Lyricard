@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // smoke.cs — runnable smoke tests for the shipped exe (no NuGet, no test runner).
 //
 // Loads bin\Lyricard.exe by reflection and checks the parts that are pure logic:
@@ -986,6 +986,24 @@ static class Smoke
         Expect((bool)Field(parsed, "ExtraChecked"), "parse did not remember #extra=1");
         object old = Parse("#src=unit\n[00:01.00]hello\n", "unit");
         Expect(!(bool)Field(old, "ExtraChecked"), "old cache was marked as extra-checked");
+
+        // SelfCheck feeds a scratch Config with factory defaults through ApplyKeyCore.
+        // That must not leak those defaults onto the live static flags.
+        Type svc = asm.GetType("Amc.LyricsService", true);
+        FieldInfo wanted = svc.GetField("ExtraWanted", BindingFlags.Public | BindingFlags.Static);
+        Type ttml = asm.GetType("Amc.TtmlSource", true);
+        FieldInfo enabled = ttml.GetField("Enabled", BindingFlags.Public | BindingFlags.Static);
+        Expect(wanted != null && enabled != null, "extra static flags missing");
+        if (wanted != null && enabled != null)
+        {
+            wanted.SetValue(null, true);
+            enabled.SetValue(null, false);
+            t.GetMethod("SelfCheck", BindingFlags.Instance | BindingFlags.Public).Invoke(cfg, null);
+            Expect((bool)wanted.GetValue(null), "SelfCheck reset ExtraWanted to the probe default");
+            Expect(!(bool)enabled.GetValue(null), "SelfCheck reset TtmlSource.Enabled to the probe default");
+            wanted.SetValue(null, false);
+            enabled.SetValue(null, true);
+        }
     }
 
     static void ConfigTextIo()

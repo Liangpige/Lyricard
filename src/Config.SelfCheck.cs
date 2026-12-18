@@ -1,4 +1,4 @@
-﻿// Config.SelfCheck.cs - part of the partial Config class; see Config.cs for the data fields.
+// Config.SelfCheck.cs - part of the partial Config class; see Config.cs for the data fields.
 //
 // Why this exists: the config layer keeps three lists by hand - the fields, the Save() writer and
 // the ApplyKey() reader - and history says they drift. A look key that Save() writes but nobody
@@ -20,6 +20,11 @@ namespace Amc
         /// </summary>
         public void SelfCheck()
         {
+            // ApplyKeyCore also mirrors a couple of flags onto static services. The scratch
+            // Config has factory defaults, so sharing those side effects would silently reset
+            // the live flags (e.g. ExtraWanted back to False) right after Load() set them.
+            bool oldTtml = TtmlSource.Enabled;
+            bool oldExtra = LyricsService.ExtraWanted;
             try
             {
                 var probe = new Config();
@@ -64,6 +69,11 @@ namespace Amc
             {
                 // A diagnostic must never be the reason the app fails to boot.
                 LyricsService.Log("config selfcheck failed: " + ex.Message);
+            }
+            finally
+            {
+                TtmlSource.Enabled = oldTtml;
+                LyricsService.ExtraWanted = oldExtra;
             }
         }
 
