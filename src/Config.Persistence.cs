@@ -313,6 +313,7 @@ namespace Amc
             sb.AppendLine("LyricSingleOpacity=" + LyricSingleOpacity.ToString("0.###", CultureInfo.InvariantCulture));
             sb.AppendLine("LyricSingleScale=" + LyricSingleScale.ToString("0.###", CultureInfo.InvariantCulture));
             sb.AppendLine("LyricSingleGap=" + LyricSingleGap.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.AppendLine("LyricExtraScroll=" + (LyricExtraScroll ? "True" : "False"));
             sb.AppendLine("LyricExtraOrder=" + LyricExtraOrder);
             sb.AppendLine("LyricExtraLang=" + LyricExtraLang);
             sb.AppendLine("TitleWeight=" + TitleWeight.ToString(CultureInfo.InvariantCulture));

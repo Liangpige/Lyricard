@@ -218,6 +218,33 @@ namespace Amc
             _lyricActive.RenderTransform = activeGroup;
             _lyricActiveCanvas.Children.Add(_lyricActive);
             lyricHost.Children.Add(_lyricActiveCanvas);
+
+            // The active line's translation is a sibling overlay of its own, so its
+            // horizontal pan is independent from both the original row and the inline
+            // lyrics TextBlock (which keeps the surrounding non-active rows).
+            _lyricTransCanvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
+            _lyricTrans = new LyricTextBlock
+            {
+                FontSize = 15,
+                Foreground = White(0.95),
+                TextTrimming = TextTrimming.None,
+                TextWrapping = TextWrapping.NoWrap,
+                Margin = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                TextAlignment = TextAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+                Visibility = Visibility.Collapsed,
+                Text = "",
+                Outline = _cfg.LyricOutline
+            };
+            _lyricTransPan = new TranslateTransform(0, 0);
+            var transGroup = new TransformGroup();
+            transGroup.Children.Add(_reactorLyricShift);
+            transGroup.Children.Add(_lyricShift);
+            transGroup.Children.Add(_lyricTransPan);
+            _lyricTrans.RenderTransform = transGroup;
+            _lyricTransCanvas.Children.Add(_lyricTrans);
+            lyricHost.Children.Add(_lyricTransCanvas);
             root.Children.Add(lyricHost);
 
             // --- progress ---

@@ -45,8 +45,15 @@ namespace Amc
         LyricTextBlock _lyricActive;
         bool _singleExtraHasTranslation;
         TranslateTransform _lyricActivePan;
+        // Active multi-line translation row: its own clipped overlay so a long
+        // translation can pan independently of the original lyric row.
+        Canvas _lyricTransCanvas;
+        LyricTextBlock _lyricTrans;
+        TranslateTransform _lyricTransPan;
         string _panActiveKey;
         double _panActiveW;
+        string _panTransKey;
+        double _panTransW;
         string _panKey;
         double _panTextW;
         double _panStartT = -1;

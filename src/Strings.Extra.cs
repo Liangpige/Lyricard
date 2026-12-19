@@ -19,6 +19,10 @@ namespace Amc
             Both("lbl.lyricSingleOpacity", "译文不透明度", "Translation opacity");
             Both("lbl.lyricSingleScale", "译文字号倍率", "Translation size");
             Both("lbl.lyricSingleGap", "译文行距", "Translation gap");
+            Both("lbl.lyricExtraScroll", "长译文滚动", "Scroll long translations");
+            Both("lyricExtraScroll.hint",
+                "译文超出歌词宽度时按译文自身长度滚动，与原文滚动互不影响。",
+                "Pans a translation wider than the lyric box by its own length; the original lyric's scroll is independent.");
             Both("lyricExtra.hint",
                 "多行歌词开启时生效。开启后在唱歌词下方显示当前句翻译、下一句歌词或当前句音译；需要歌词数据里有对应内容。行数由「歌词显示行数」控制。",
                 "Multi-line lyrics only. Adds translation, next-line or romanization rows below the active line when the lyric data has them. Row count stays controlled by Lyric lines.");

@@ -287,6 +287,9 @@ namespace Amc
         public double LyricSingleOpacity = 0.45;
         public double LyricSingleScale = 1.0;
         public double LyricSingleGap = 4;
+        /// <summary>Scroll a long translation by its own measured width, independently of
+        /// the original lyric pan (multi-line active translation and single-line translation).</summary>
+        public bool LyricExtraScroll = false;
         /// <summary>Priority order of extra row kinds: translation, next, romanization.</summary>
         public string LyricExtraOrder = LyricExtraUtil.DefaultOrder;
         /// <summary>BCP-47 preference for translation/romanization; empty = auto.</summary>

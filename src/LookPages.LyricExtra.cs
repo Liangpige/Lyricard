@@ -57,6 +57,17 @@ namespace Amc
             box.Children.Add(singleScale); singleRows.Add(singleScale);
             box.Children.Add(singleGap); singleRows.Add(singleGap);
 
+            FrameworkElement scrollRow = Row(Strings.T("lbl.lyricExtraScroll"), Toggle(_cfg.LyricExtraScroll, delegate(bool v)
+            {
+                _cfg.LyricExtraScroll = v;
+                _cfg.SaveDebounced();
+                _card.ApplyLook();
+                _card.RefreshLyricGeometry();
+            }));
+            scrollRow.Tag = null;
+            box.Children.Add(scrollRow);
+            box.Children.Add(Hint(Strings.T("lyricExtraScroll.hint")));
+
             var extraRows = new List<FrameworkElement>();
             FrameworkElement extraToggle = null;
             extraToggle = Row(Strings.T("lbl.lyricExtra"), Toggle(_cfg.LyricExtra, delegate(bool v)

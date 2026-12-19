@@ -434,6 +434,7 @@ namespace Amc
                 if (_hostLyric != null) { _hostLyric.Width = Math.Max(1.0, l.W); _hostLyric.Height = Math.Max(1.0, l.H); _hostLyric.ClipToBounds = true; }
                 if (_lyricCanvas != null) { _lyricCanvas.Width = Math.Max(1.0, l.W); _lyricCanvas.Height = Math.Max(1.0, l.H); }
                 if (_lyricActiveCanvas != null) { _lyricActiveCanvas.Width = Math.Max(1.0, l.W); _lyricActiveCanvas.Height = Math.Max(1.0, l.H); }
+                if (_lyricTransCanvas != null) { _lyricTransCanvas.Width = Math.Max(1.0, l.W); _lyricTransCanvas.Height = Math.Max(1.0, l.H); }
                 _lyric.Width = Math.Max(1.0, l.W);
                 _lyric.TextTrimming = _cfg.LyricScroll && !_cfg.LyricMulti ? TextTrimming.None : TextTrimming.CharacterEllipsis;
                 _lyric.TextWrapping = TextWrapping.NoWrap;
@@ -471,6 +472,12 @@ namespace Amc
                 _lyricActive.TextAlignment = taLyric;
                 _lyricActive.HorizontalAlignment = HostAlign(taLyric);
                 _lyricActive.Margin = new Thickness(0);
+            }
+            if (_lyricTrans != null)
+            {
+                _lyricTrans.TextAlignment = taLyric;
+                _lyricTrans.HorizontalAlignment = HostAlign(taLyric);
+                _lyricTrans.Margin = new Thickness(0);
             }
             if (_artist != null)
             {

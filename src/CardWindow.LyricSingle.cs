@@ -33,7 +33,7 @@ namespace Amc
                 if (boxW > 2.0) _lyricActive.Width = boxW;
                 Canvas.SetLeft(_lyricActive, 0);
                 Canvas.SetTop(_lyricActive, rowH);
-                _lyricActivePan.X = 0;
+                if (!_cfg.LyricExtraScroll) _lyricActivePan.X = 0;
             }
             Canvas.SetTop(_lyric, LyricSingle.VerticalTop(_singleExtraHasTranslation, rowH, boxH));
         }
@@ -44,7 +44,8 @@ namespace Amc
         {
             string tr = (_doc != null && idx >= 0 && idx < _doc.Lines.Count)
                 ? LyricSingle.Translation(_doc.Lines[idx], _cfg.LyricExtraLang) : "";
-            if (tr.Length > 0) tr = CapChars(tr, ModuleKind.Lyrics);
+            if (tr.Length > 0 && !_cfg.LyricExtraScroll) tr = CapChars(tr, ModuleKind.Lyrics);
+            if (tr.Length > 0) tr = tr.TrimEnd();
             string origText = activeText == null ? "" : activeText;
             string orig = _cfg.LyricScroll ? origText.TrimEnd() : CapChars(origText, ModuleKind.Lyrics);
             List<LyricWord> words = _cfg.LyricScroll ? null : WordsFor(idx, activeText);
@@ -77,9 +78,10 @@ namespace Amc
                     _lyricActive.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
                     _lyricActive.Foreground = SingleTranslationBrush(_wordActiveBrush);
                     _lyricActive.Height = rowH;
-                    _lyricActive.TextTrimming = TextTrimming.CharacterEllipsis;
+                    _lyricActive.TextTrimming = _cfg.LyricExtraScroll ? TextTrimming.None : TextTrimming.CharacterEllipsis;
                     _lyricActive.TextWrapping = TextWrapping.NoWrap;
                     _lyricActivePan.X = 0;
+                    _panTransKey = null;
                 }
                 else
                 {

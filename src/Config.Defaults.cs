@@ -100,6 +100,7 @@ namespace Amc
             LyricSingleOpacity = 0.45;
             LyricSingleScale = 1.0;
             LyricSingleGap = 4;
+            LyricExtraScroll = false;
             LyricExtraOrder = LyricExtraUtil.DefaultOrder;
             LyricExtraLang = "";
             TitleWeight = 600;

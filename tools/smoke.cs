@@ -89,6 +89,7 @@ static class Smoke
         Run("provider extras decode, attach and merge", LyricExtraProviders);
         Run("extra lyric config and cache marker persist", LyricExtraSetting);
         Run("single-line translation keeps two rows and centres the original", LyricSingleLayout);
+        Run("long translations pan by their own width", LyricExtraScrollMath);
 
         Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
         Environment.Exit(fail == 0 ? 0 : 1);
@@ -959,17 +960,19 @@ static class Smoke
         FieldInfo singleOpacity = t.GetField("LyricSingleOpacity", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         FieldInfo singleScale = t.GetField("LyricSingleScale", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         FieldInfo singleGap = t.GetField("LyricSingleGap", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        FieldInfo extraScroll = t.GetField("LyricExtraScroll", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         FieldInfo order = t.GetField("LyricExtraOrder", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         FieldInfo lang = t.GetField("LyricExtraLang", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         Expect(extra != null && single != null && singleOpacity != null && singleScale != null && singleGap != null &&
-               order != null && lang != null, "extra lyric config fields missing");
+               extraScroll != null && order != null && lang != null, "extra lyric config fields missing");
         if (extra == null || single == null || singleOpacity == null || singleScale == null || singleGap == null ||
-            order == null || lang == null) return;
+            extraScroll == null || order == null || lang == null) return;
         Expect((bool)extra.GetValue(cfg) == false, "LyricExtra must default to false");
         Expect((bool)single.GetValue(cfg) == false, "LyricSingleExtra must default to false");
         Expect(Math.Abs((double)singleOpacity.GetValue(cfg) - 0.45) < 0.001, "LyricSingleOpacity default is wrong");
         Expect(Math.Abs((double)singleScale.GetValue(cfg) - 1.0) < 0.001, "LyricSingleScale default is wrong");
         Expect(Math.Abs((double)singleGap.GetValue(cfg) - 4.0) < 0.001, "LyricSingleGap default is wrong");
+        Expect((bool)extraScroll.GetValue(cfg) == false, "LyricExtraScroll must default to false");
         MethodInfo apply = t.GetMethod("ApplyKeyCore", BindingFlags.Instance | BindingFlags.NonPublic);
         Expect((bool)apply.Invoke(cfg, new object[] { "LyricExtra", "True" }), "ApplyKeyCore rejected LyricExtra");
         Expect((bool)extra.GetValue(cfg), "LyricExtra=True did not stick");
@@ -978,6 +981,8 @@ static class Smoke
         Expect((bool)apply.Invoke(cfg, new object[] { "LyricSingleOpacity", "0.70" }), "ApplyKeyCore rejected LyricSingleOpacity");
         Expect((bool)apply.Invoke(cfg, new object[] { "LyricSingleScale", "1.25" }), "ApplyKeyCore rejected LyricSingleScale");
         Expect((bool)apply.Invoke(cfg, new object[] { "LyricSingleGap", "8" }), "ApplyKeyCore rejected LyricSingleGap");
+        Expect((bool)apply.Invoke(cfg, new object[] { "LyricExtraScroll", "True" }), "ApplyKeyCore rejected LyricExtraScroll");
+        Expect((bool)extraScroll.GetValue(cfg), "LyricExtraScroll=True did not stick");
         Expect(Math.Abs((double)singleOpacity.GetValue(cfg) - 0.70) < 0.001 &&
                Math.Abs((double)singleScale.GetValue(cfg) - 1.25) < 0.001 &&
                Math.Abs((double)singleGap.GetValue(cfg) - 8.0) < 0.001, "single translation style keys did not stick");
@@ -991,6 +996,7 @@ static class Smoke
                dump.IndexOf("LyricSingleOpacity=0.7", StringComparison.Ordinal) >= 0 &&
                dump.IndexOf("LyricSingleScale=1.25", StringComparison.Ordinal) >= 0 &&
                dump.IndexOf("LyricSingleGap=8", StringComparison.Ordinal) >= 0 &&
+               dump.IndexOf("LyricExtraScroll=True", StringComparison.Ordinal) >= 0 &&
                dump.IndexOf("LyricExtraOrder=romanization,next,translation", StringComparison.Ordinal) >= 0 &&
                dump.IndexOf("LyricExtraLang=zh-Hans", StringComparison.Ordinal) >= 0,
                "Dump omitted the extra lyric settings");
@@ -1000,6 +1006,7 @@ static class Smoke
         bool foundOpacity = false;
         bool foundScale = false;
         bool foundGap = false;
+        bool foundScroll = false;
         foreach (string pair in pairs)
         {
             if (pair != null && pair.StartsWith("LyricExtraOrder=", StringComparison.Ordinal)) found = true;
@@ -1007,10 +1014,12 @@ static class Smoke
             if (pair != null && pair.StartsWith("LyricSingleOpacity=0.7", StringComparison.Ordinal)) foundOpacity = true;
             if (pair != null && pair.StartsWith("LyricSingleScale=1.25", StringComparison.Ordinal)) foundScale = true;
             if (pair != null && pair.StartsWith("LyricSingleGap=8", StringComparison.Ordinal)) foundGap = true;
+            if (pair != null && pair.StartsWith("LyricExtraScroll=True", StringComparison.Ordinal)) foundScroll = true;
         }
         Expect(found, "LookPairs did not carry LyricExtraOrder");
         Expect(foundSingle, "LookPairs did not carry LyricSingleExtra");
         Expect(foundOpacity && foundScale && foundGap, "LookPairs did not carry single translation styles");
+        Expect(foundScroll, "LookPairs did not carry LyricExtraScroll");
         singleOpacity.SetValue(cfg, 0.0);
         singleScale.SetValue(cfg, 9.0);
         singleGap.SetValue(cfg, 99.0);
@@ -1023,6 +1032,7 @@ static class Smoke
         t.GetMethod("ResetLookOff").Invoke(cfg, null);
         Expect(!(bool)extra.GetValue(cfg), "ResetLookOff left LyricExtra on");
         Expect(!(bool)single.GetValue(cfg), "ResetLookOff left LyricSingleExtra on");
+        Expect(!(bool)extraScroll.GetValue(cfg), "ResetLookOff left LyricExtraScroll on");
 
         object parsed = Parse("#src=unit\n#extra=1\n[00:01.00]hello\n", "unit");
         Expect((bool)Field(parsed, "ExtraChecked"), "parse did not remember #extra=1");
@@ -1092,6 +1102,33 @@ static class Smoke
         Expect((string)tr.Invoke(null, new object[] { line, "en" }) == "hi", "English translation was not picked");
         object plain = ExtraLine("hello", 2.0);
         Expect((string)tr.Invoke(null, new object[] { plain, "" }) == "", "a line without translation must return empty text");
+    }
+
+    static void LyricExtraScrollMath()
+    {
+        Type t = asm.GetType("Amc.LyricExtraScroll", true);
+        MethodInfo over = t.GetMethod("Overflows", BindingFlags.Public | BindingFlags.Static);
+        MethodInfo req = t.GetMethod("RequiredWidth", BindingFlags.Public | BindingFlags.Static);
+        MethodInfo off = t.GetMethod("Offset", BindingFlags.Public | BindingFlags.Static);
+        MethodInfo prog = t.GetMethod("Progress", BindingFlags.Public | BindingFlags.Static);
+        Expect(over != null && req != null && off != null && prog != null, "LyricExtraScroll helpers missing");
+        if (over == null || req == null || off == null || prog == null) return;
+        Expect(!(bool)over.Invoke(null, new object[] { 200.0, 200.0 }), "exact fit must not scroll");
+        Expect((bool)over.Invoke(null, new object[] { 300.0, 200.0 }), "long translation must overflow");
+        Expect(Math.Abs((double)req.Invoke(null, new object[] { 300.0, 200.0 }) - 301.0) < 0.001,
+            "overflowing translation width was not widened");
+        Expect(Math.Abs((double)req.Invoke(null, new object[] { 150.0, 200.0 }) - 200.0) < 0.001,
+            "short translation must keep the box width");
+        Expect(Math.Abs((double)off.Invoke(null, new object[] { 300.0, 200.0, 0.5 }) + 50.0) < 0.001,
+            "mid-scroll offset is wrong");
+        Expect(Math.Abs((double)off.Invoke(null, new object[] { 150.0, 200.0, 0.5 })) < 0.001,
+            "short translation must not move");
+        Expect(Math.Abs((double)off.Invoke(null, new object[] { 300.0, 200.0, 1.5 }) + 100.0) < 0.001,
+            "scroll offset was not clamped at the tail");
+        Expect(Math.Abs((double)prog.Invoke(null, new object[] { 0.46, 0.0, 1.0 }) - 0.5) < 0.001 &&
+               Math.Abs((double)prog.Invoke(null, new object[] { -1.0, 0.0, 1.0 })) < 0.001 &&
+               Math.Abs((double)prog.Invoke(null, new object[] { 5.0, 0.0, 1.0 }) - 1.0) < 0.001,
+               "translation scroll timing is wrong");
     }
 
     static void ConfigTextIo()
