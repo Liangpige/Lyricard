@@ -57,41 +57,6 @@ namespace Amc
             box.Children.Add(singleScale); singleRows.Add(singleScale);
             box.Children.Add(singleGap); singleRows.Add(singleGap);
 
-            FrameworkElement scrollRow = Row(Strings.T("lbl.lyricExtraScroll"), Toggle(_cfg.LyricExtraScroll, delegate(bool v)
-            {
-                _cfg.LyricExtraScroll = v;
-                _cfg.SaveDebounced();
-                _card.ApplyLook();
-                _card.RefreshLyricGeometry();
-            }));
-            scrollRow.Tag = null;
-            box.Children.Add(scrollRow);
-            box.Children.Add(Hint(Strings.T("lyricExtraScroll.hint")));
-            FrameworkElement placeholderRow = Row(Strings.T("lbl.lyricExtraPlaceholderOriginal"),
-                Toggle(_cfg.LyricExtraPlaceholderOriginal, delegate(bool v)
-                {
-                    _cfg.LyricExtraPlaceholderOriginal = v;
-                    LyricsService.PlaceholderWanted = v;
-                    _cfg.SaveDebounced();
-                    _card.ApplyLook();
-                    _card.RefreshLyricGeometry();
-                }));
-            placeholderRow.Tag = null;
-            box.Children.Add(placeholderRow);
-            box.Children.Add(Hint(Strings.T("lyricExtraPlaceholderOriginal.hint")));
-            FrameworkElement sameTextRow = Row(Strings.T("lbl.lyricExtraSameText"),
-                Toggle(_cfg.LyricExtraSameText, delegate(bool v)
-                {
-                    _cfg.LyricExtraSameText = v;
-                    LyricsService.SameTextWanted = v;
-                    _cfg.SaveDebounced();
-                    _card.ApplyLook();
-                    _card.RefreshLyricGeometry();
-                }));
-            sameTextRow.Tag = null;
-            box.Children.Add(sameTextRow);
-            box.Children.Add(Hint(Strings.T("lyricExtraSameText.hint")));
-
             var extraRows = new List<FrameworkElement>();
             FrameworkElement extraToggle = null;
             extraToggle = Row(Strings.T("lbl.lyricExtra"), Toggle(_cfg.LyricExtra, delegate(bool v)
@@ -152,6 +117,41 @@ namespace Amc
             FrameworkElement hint = Hint(Strings.T("lyricExtra.hint"));
             box.Children.Add(orderRow); extraRows.Add(orderRow);
             box.Children.Add(hint); extraRows.Add(hint);
+
+            FrameworkElement scrollRow = Row(Strings.T("lbl.lyricExtraScroll"), Toggle(_cfg.LyricExtraScroll, delegate(bool v)
+            {
+                _cfg.LyricExtraScroll = v;
+                _cfg.SaveDebounced();
+                _card.ApplyLook();
+                _card.RefreshLyricGeometry();
+            }));
+            scrollRow.Tag = null;
+            box.Children.Add(scrollRow);
+            box.Children.Add(Hint(Strings.T("lyricExtraScroll.hint")));
+            FrameworkElement placeholderRow = Row(Strings.T("lbl.lyricExtraPlaceholderOriginal"),
+                Toggle(_cfg.LyricExtraPlaceholderOriginal, delegate(bool v)
+                {
+                    _cfg.LyricExtraPlaceholderOriginal = v;
+                    LyricsService.PlaceholderWanted = v;
+                    _cfg.SaveDebounced();
+                    _card.ApplyLook();
+                    _card.RefreshLyricGeometry();
+                }));
+            placeholderRow.Tag = null;
+            box.Children.Add(placeholderRow);
+            box.Children.Add(Hint(Strings.T("lyricExtraPlaceholderOriginal.hint")));
+            FrameworkElement sameTextRow = Row(Strings.T("lbl.lyricExtraSameText"),
+                Toggle(_cfg.LyricExtraSameText, delegate(bool v)
+                {
+                    _cfg.LyricExtraSameText = v;
+                    LyricsService.SameTextWanted = v;
+                    _cfg.SaveDebounced();
+                    _card.ApplyLook();
+                    _card.RefreshLyricGeometry();
+                }));
+            sameTextRow.Tag = null;
+            box.Children.Add(sameTextRow);
+            box.Children.Add(Hint(Strings.T("lyricExtraSameText.hint")));
 
             for (int i = 0; i < singleRows.Count; i++)
                 singleRows[i].Visibility = _cfg.LyricSingleExtra ? Visibility.Visible : Visibility.Collapsed;
