@@ -222,8 +222,9 @@ namespace Amc
                 {
                     if (k == mainIdx) continue;
                     LrcRowRaw r = sorted[k];
-                    if (r.Text == main.Text) { dupDrop++; continue; }
                     LyricExtraKind xk = r.Tagged ? r.Kind : GuessExtraKind(main.Text, r.Text);
+                    // Keep a same-text translation for its display switch; identical romanization still drops.
+                    if (r.Text == main.Text && xk != LyricExtraKind.Translation) { dupDrop++; continue; }
                     string xl = r.Tagged ? r.Lang : "";
                     if (LyricExtraUtil.Add(main, xk, xl, r.Text)) extrasN++;
                 }
@@ -434,7 +435,12 @@ namespace Amc
                         // can fall back to the sung text when the switch is on.
                         bool placeholder = x.Kind == LyricExtraKind.Translation &&
                             LyricExtraUtil.IsPlaceholderText(xt);
-                        if (xt.Length == 0 || xt == t || (!placeholder && !HasWordChar(xt)) ||
+                        // Same-text translations are kept: an optional display switch decides
+                        // whether they are shown, and the cache can still be reused if that
+                        // switch is turned on later. Same-text romanization is still dropped.
+                        bool sameTranslation = x.Kind == LyricExtraKind.Translation && xt == t;
+                        if (xt.Length == 0 || (!sameTranslation && xt == t) ||
+                            (!placeholder && !HasWordChar(xt)) ||
                             PlaceholderRx.IsMatch(xt) || TextUtil.LooksLikeInfoLine(xt))
                         {
                             extraDropped++;

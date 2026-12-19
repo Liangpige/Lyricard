@@ -159,12 +159,15 @@ namespace Amc
 
         /// <summary>Pick a translation/romanization for display. Real text wins over a
         /// placeholder; when only a placeholder translation exists and the switch is on,
-        /// return the original sung line so the translation row can show it instead.</summary>
+        /// return the original sung line so the translation row can show it instead.
+        /// A translation identical to the original is treated as hidden unless
+        /// showSameText is on; identical romanization is still filtered out by Sanitize.</summary>
         public static string PickDisplay(LyricLine line, LyricExtraKind kind, string language,
-            bool placeholderOriginal)
+            bool placeholderOriginal, bool showSameText)
         {
             List<LyricExtra> hits = GetExtras(line, kind, language);
             bool placeholderFound = false;
+            string original = line != null ? (line.Text ?? "").Trim() : "";
             for (int i = 0; i < hits.Count; i++)
             {
                 if (hits[i] == null || string.IsNullOrEmpty(hits[i].Text)) continue;
@@ -173,6 +176,8 @@ namespace Amc
                     placeholderFound = true;
                     continue;
                 }
+                if (kind == LyricExtraKind.Translation && !showSameText &&
+                    string.Equals(hits[i].Text.Trim(), original, StringComparison.Ordinal)) continue;
                 return hits[i].Text;
             }
             if (kind == LyricExtraKind.Translation && placeholderFound && placeholderOriginal &&

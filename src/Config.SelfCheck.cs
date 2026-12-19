@@ -26,6 +26,7 @@ namespace Amc
             bool oldTtml = TtmlSource.Enabled;
             bool oldExtra = LyricsService.ExtraWanted;
             bool oldPlaceholder = LyricsService.PlaceholderWanted;
+            bool oldSameText = LyricsService.SameTextWanted;
             try
             {
                 var probe = new Config();
@@ -76,6 +77,7 @@ namespace Amc
                 TtmlSource.Enabled = oldTtml;
                 LyricsService.ExtraWanted = oldExtra;
                 LyricsService.PlaceholderWanted = oldPlaceholder;
+                LyricsService.SameTextWanted = oldSameText;
             }
         }
 

@@ -45,8 +45,8 @@ namespace Amc
         public double Score;
         /// <summary>True once this document was fetched with the extra-line request (cache marker #extra=1).</summary>
         public bool ExtraChecked;
-        /// <summary>Cache format version for extras (#extra=N). 2 keeps placeholder
-        /// translations so the "placeholder shows the original line" switch can work.</summary>
+        /// <summary>Cache format version for extras (#extra=N). 3 keeps translations
+        /// identical to the original so the "show same-text translations" switch can work.</summary>
         public int ExtraFormat;
     }
 

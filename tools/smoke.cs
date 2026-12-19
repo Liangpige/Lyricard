@@ -91,6 +91,7 @@ static class Smoke
         Run("single-line translation keeps two rows and centres the original", LyricSingleLayout);
         Run("long translations pan by their own width", LyricExtraScrollMath);
         Run("placeholder translations show the original when enabled", LyricPlaceholderOriginal);
+        Run("same-text translations are kept and shown only when enabled", LyricSameText);
 
         Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
         Environment.Exit(fail == 0 ? 0 : 1);
@@ -276,6 +277,8 @@ static class Smoke
             "[00:01.00]你好\r\n" +
             "[00:03.00]world\r\n" +
             "[00:03.00]世界\r\n" +
+            "[00:03.00][>zh-Hans]world\r\n" +
+            "[00:03.00][<ja-Latn]world\r\n" +
             "无时间戳译文\r\n";
         object doc = Parse(lrc, "unit", "hello", "unit artist");
         Expect((bool)Field(doc, "ExtraChecked"), "#extra=1 was not read");
@@ -291,9 +294,12 @@ static class Smoke
             (string)Field(e0[1], "Text") == "haro", "romanization tag was not preserved");
         Expect(Field(e0[2], "Kind").ToString() == "Translation" && (string)Field(e0[2], "Lang") == "" &&
             (string)Field(e0[2], "Text") == "你好", "untagged same-stamp translation was not preserved");
-        Expect(e1 != null && e1.Count == 2, "line 1 extras were " + (e1 == null ? 0 : e1.Count));
-        Expect((string)Field(e1[0], "Text") == "世界" && (string)Field(e1[1], "Text") == "无时间戳译文",
-            "same-stamp/untimed extras were not attached");
+        Expect(e1 != null && e1.Count == 3, "line 1 extras were " + (e1 == null ? 0 : e1.Count));
+        Expect((string)Field(e1[0], "Text") == "世界" && (string)Field(e1[1], "Text") == "world" &&
+            (string)Field(e1[2], "Text") == "无时间戳译文",
+            "same-stamp/untimed extras were not attached or the same-text translation was dropped");
+        Expect(Field(e1[1], "Kind").ToString() == "Translation" &&
+            (string)Field(e1[1], "Lang") == "zh-Hans", "same-text translation was not kept as a translation");
 
         object pure = Parse("just plain text\r\nsecond line\r\n", "unit");
         Expect(Lines(pure).Count == 0, "a pure untimed file must stay empty");
@@ -302,19 +308,20 @@ static class Smoke
         MethodInfo fmt = svc.GetMethod("FormatLrc", BindingFlags.NonPublic | BindingFlags.Static);
         Expect(fmt != null, "FormatLrc is missing");
         string text = (string)fmt.Invoke(null, new object[] { doc });
-        Expect(text.Contains("#extra=2"), "cache format did not record #extra=2");
+        Expect(text.Contains("#extra=3"), "cache format did not record #extra=3");
         Expect(text.Contains("[00:01.00][>zh-Hans]你好") && text.Contains("[00:01.00][<ja-Latn]haro"),
             "cache format lost an extra row");
         object back = Parse(text, "unit", "hello", "unit artist");
         Expect(Lines(back).Count == 2, "round trip changed the sung line count");
-        Expect((int)Field(back, "ExtraFormat") == 2, "round trip did not record #extra=2");
+        Expect((int)Field(back, "ExtraFormat") == 3, "round trip did not record #extra=3");
         IList e0b = ExtrasAt(back, 0);
         IList e1b = ExtrasAt(back, 1);
-        Expect(e0b != null && e0b.Count == 3 && e1b != null && e1b.Count == 2,
+        Expect(e0b != null && e0b.Count == 3 && e1b != null && e1b.Count == 3,
             "round trip changed the extras");
         Expect(Field(e0b[0], "Kind").ToString() == "Translation" && (string)Field(e0b[0], "Lang") == "zh-Hans" &&
             (string)Field(e0b[0], "Text") == "你好", "round trip lost a translation");
-        Expect((string)Field(e1b[1], "Text") == "无时间戳译文", "round trip lost an untimed extra");
+        Expect((string)Field(e1b[1], "Text") == "world" &&
+            (string)Field(e1b[2], "Text") == "无时间戳译文", "round trip lost a same-text or untimed extra");
     }
 
     static void SanitizeLrcExtras()
@@ -326,6 +333,7 @@ static class Smoke
             "[00:01.00][>zh]。。。\r\n" +
             "[00:01.00][<ja-Latn]??\r\n" +
             "[00:01.00][>zh]hello\r\n" +
+            "[00:01.00][<ja-Latn]hello\r\n" +
             "[00:03.00]world\r\n" +
             "[00:03.00][>zh]世界\r\n";
         object doc = Parse(lrc, "unit", "hello", "unit artist");
@@ -336,9 +344,9 @@ static class Smoke
         Expect(Lines(clean).Count == 2, "sanitize changed the sung line count");
         IList e0 = ExtrasAt(clean, 0);
         IList e1 = ExtrasAt(clean, 1);
-        Expect(e0 != null && e0.Count == 2 && (string)Field(e0[0], "Text") == "你好" &&
-            (string)Field(e0[1], "Text") == "。。。",
-            "sanitize kept a credit/duplicate or dropped a placeholder translation");
+        Expect(e0 != null && e0.Count == 3 && (string)Field(e0[0], "Text") == "你好" &&
+            (string)Field(e0[1], "Text") == "。。。" && (string)Field(e0[2], "Text") == "hello",
+            "sanitize kept a credit/duplicate or dropped a placeholder/same-text translation");
         Expect(e1 != null && e1.Count == 1 && (string)Field(e1[0], "Text") == "世界",
             "sanitize dropped a real extra");
     }
@@ -792,10 +800,10 @@ static class Smoke
         AddExtra(lines[1], "Romanization", "ja-Latn", "R1");
         object doc = ExtraDoc(lines);
 
-        Func<int, int, int, bool, string, string, object[]> b = delegate(int active, int rowCount, int activeRow,
-            bool extra, string order, string lang)
+        Func<int, int, int, bool, string, string, bool, object[]> b = delegate(int active, int rowCount, int activeRow,
+            bool extra, string order, string lang, bool showSame)
         {
-            Array arr = (Array)build.Invoke(null, new object[] { doc, active, rowCount, activeRow, extra, order, lang, false });
+            Array arr = (Array)build.Invoke(null, new object[] { doc, active, rowCount, activeRow, extra, order, lang, false, showSame });
             object[] outRows = new object[arr.Length];
             for (int i = 0; i < arr.Length; i++) outRows[i] = arr.GetValue(i);
             return outRows;
@@ -805,7 +813,7 @@ static class Smoke
         Func<object, int> index = delegate(object r) { return (int)r.GetType().GetField("LineIndex").GetValue(r); };
         Func<object, bool> isActive = delegate(object r) { return (bool)r.GetType().GetField("IsActive").GetValue(r); };
 
-        object[] rows = b(1, 4, 2, true, "translation,next,romanization", "");
+        object[] rows = b(1, 4, 2, true, "translation,next,romanization", "", false);
         Expect(rows.Length == 4, "plan returned " + rows.Length + " rows");
         Expect(text(rows[0]) == "L0" && kind(rows[0]) == "Original", "upper row is not L0");
         Expect(text(rows[1]) == "L1" && isActive(rows[1]), "active row is not L1");
@@ -814,24 +822,36 @@ static class Smoke
         Expect(text(rows[3]) == "L2" && kind(rows[3]) == "Next" && index(rows[3]) == 2,
             "next slot wrong: " + text(rows[3]));
 
-        rows = b(1, 4, 2, true, "translation,romanization,next", "");
+        rows = b(1, 4, 2, true, "translation,romanization,next", "", false);
         Expect(text(rows[2]) == "T1" && text(rows[3]) == "R1" && kind(rows[3]) == "Romanization",
             "translation/romanization order failed: " + text(rows[2]) + "/" + text(rows[3]));
 
-        rows = b(1, 4, 2, true, "translation,next,romanization", "en");
+        rows = b(1, 4, 2, true, "translation,next,romanization", "en", false);
         Expect(text(rows[2]) == "L2" && kind(rows[2]) == "Next", "missing language did not fall back to next");
         Expect(text(rows[3]) == "L3" && kind(rows[3]) == "Next", "second fallback row is not L3");
 
-        rows = b(1, 4, 2, false, "translation,next,romanization", "");
+        rows = b(1, 4, 2, false, "translation,next,romanization", "", false);
         Expect(text(rows[2]) == "L2" && text(rows[3]) == "L3", "extra-off plan changed the old window");
         Expect(kind(rows[2]) == "Original" && kind(rows[3]) == "Original", "extra-off kinds are not Original");
 
-        rows = b(1, 3, 3, true, "translation,next,romanization", "");
+        rows = b(1, 3, 3, true, "translation,next,romanization", "", false);
         Expect(text(rows[1]) == "L0" && text(rows[2]) == "L1" && isActive(rows[2]),
             "active-row=3 window is wrong");
 
-        rows = b(4, 3, 2, true, "translation,next,romanization", "");
+        rows = b(4, 3, 2, true, "translation,next,romanization", "", false);
         Expect(text(rows[2]) == "" && index(rows[2]) == -1, "last line should leave the lower slot blank");
+
+        object[] sameLines = new object[2];
+        sameLines[0] = ExtraLine("repeat", 0);
+        sameLines[1] = ExtraLine("next", 2);
+        AddExtra(sameLines[0], "Translation", "zh-Hans", "repeat");
+        doc = ExtraDoc(sameLines);
+        rows = b(0, 3, 2, true, "translation,next,romanization", "", false);
+        Expect(text(rows[2]) == "next" && kind(rows[2]) == "Next",
+            "same-text translation must be hidden when the switch is off");
+        rows = b(0, 3, 2, true, "translation,next,romanization", "", true);
+        Expect(text(rows[2]) == "repeat" && kind(rows[2]) == "Translation",
+            "same-text translation must fill the translation slot when the switch is on");
     }
 
     static void TtmlExtras()
@@ -967,13 +987,14 @@ static class Smoke
         FieldInfo singleGap = t.GetField("LyricSingleGap", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         FieldInfo extraScroll = t.GetField("LyricExtraScroll", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         FieldInfo placeholderOriginal = t.GetField("LyricExtraPlaceholderOriginal", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        FieldInfo sameText = t.GetField("LyricExtraSameText", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         FieldInfo order = t.GetField("LyricExtraOrder", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         FieldInfo lang = t.GetField("LyricExtraLang", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         Expect(extra != null && single != null && singleOpacity != null && singleScale != null && singleGap != null &&
-               extraScroll != null && placeholderOriginal != null && order != null && lang != null,
+               extraScroll != null && placeholderOriginal != null && sameText != null && order != null && lang != null,
                "extra lyric config fields missing");
         if (extra == null || single == null || singleOpacity == null || singleScale == null || singleGap == null ||
-            extraScroll == null || placeholderOriginal == null || order == null || lang == null) return;
+            extraScroll == null || placeholderOriginal == null || sameText == null || order == null || lang == null) return;
         Expect((bool)extra.GetValue(cfg) == false, "LyricExtra must default to false");
         Expect((bool)single.GetValue(cfg) == false, "LyricSingleExtra must default to false");
         Expect(Math.Abs((double)singleOpacity.GetValue(cfg) - 0.45) < 0.001, "LyricSingleOpacity default is wrong");
@@ -982,6 +1003,8 @@ static class Smoke
         Expect((bool)extraScroll.GetValue(cfg) == false, "LyricExtraScroll must default to false");
         Expect((bool)placeholderOriginal.GetValue(cfg) == false,
             "LyricExtraPlaceholderOriginal must default to false");
+        Expect((bool)sameText.GetValue(cfg) == false,
+            "LyricExtraSameText must default to false");
         MethodInfo apply = t.GetMethod("ApplyKeyCore", BindingFlags.Instance | BindingFlags.NonPublic);
         Expect((bool)apply.Invoke(cfg, new object[] { "LyricExtra", "True" }), "ApplyKeyCore rejected LyricExtra");
         Expect((bool)extra.GetValue(cfg), "LyricExtra=True did not stick");
@@ -996,6 +1019,9 @@ static class Smoke
             "ApplyKeyCore rejected LyricExtraPlaceholderOriginal");
         Expect((bool)placeholderOriginal.GetValue(cfg),
             "LyricExtraPlaceholderOriginal=True did not stick");
+        Expect((bool)apply.Invoke(cfg, new object[] { "LyricExtraSameText", "True" }),
+            "ApplyKeyCore rejected LyricExtraSameText");
+        Expect((bool)sameText.GetValue(cfg), "LyricExtraSameText=True did not stick");
         Expect(Math.Abs((double)singleOpacity.GetValue(cfg) - 0.70) < 0.001 &&
                Math.Abs((double)singleScale.GetValue(cfg) - 1.25) < 0.001 &&
                Math.Abs((double)singleGap.GetValue(cfg) - 8.0) < 0.001, "single translation style keys did not stick");
@@ -1011,6 +1037,7 @@ static class Smoke
                dump.IndexOf("LyricSingleGap=8", StringComparison.Ordinal) >= 0 &&
                dump.IndexOf("LyricExtraScroll=True", StringComparison.Ordinal) >= 0 &&
                dump.IndexOf("LyricExtraPlaceholderOriginal=True", StringComparison.Ordinal) >= 0 &&
+               dump.IndexOf("LyricExtraSameText=True", StringComparison.Ordinal) >= 0 &&
                dump.IndexOf("LyricExtraOrder=romanization,next,translation", StringComparison.Ordinal) >= 0 &&
                dump.IndexOf("LyricExtraLang=zh-Hans", StringComparison.Ordinal) >= 0,
                "Dump omitted the extra lyric settings");
@@ -1022,6 +1049,7 @@ static class Smoke
         bool foundGap = false;
         bool foundScroll = false;
         bool foundPlaceholder = false;
+        bool foundSameText = false;
         foreach (string pair in pairs)
         {
             if (pair != null && pair.StartsWith("LyricExtraOrder=", StringComparison.Ordinal)) found = true;
@@ -1031,12 +1059,14 @@ static class Smoke
             if (pair != null && pair.StartsWith("LyricSingleGap=8", StringComparison.Ordinal)) foundGap = true;
             if (pair != null && pair.StartsWith("LyricExtraScroll=True", StringComparison.Ordinal)) foundScroll = true;
             if (pair != null && pair.StartsWith("LyricExtraPlaceholderOriginal=True", StringComparison.Ordinal)) foundPlaceholder = true;
+            if (pair != null && pair.StartsWith("LyricExtraSameText=True", StringComparison.Ordinal)) foundSameText = true;
         }
         Expect(found, "LookPairs did not carry LyricExtraOrder");
         Expect(foundSingle, "LookPairs did not carry LyricSingleExtra");
         Expect(foundOpacity && foundScale && foundGap, "LookPairs did not carry single translation styles");
         Expect(foundScroll, "LookPairs did not carry LyricExtraScroll");
         Expect(foundPlaceholder, "LookPairs did not carry LyricExtraPlaceholderOriginal");
+        Expect(foundSameText, "LookPairs did not carry LyricExtraSameText");
         singleOpacity.SetValue(cfg, 0.0);
         singleScale.SetValue(cfg, 9.0);
         singleGap.SetValue(cfg, 99.0);
@@ -1052,6 +1082,8 @@ static class Smoke
         Expect(!(bool)extraScroll.GetValue(cfg), "ResetLookOff left LyricExtraScroll on");
         Expect(!(bool)placeholderOriginal.GetValue(cfg),
             "ResetLookOff left LyricExtraPlaceholderOriginal on");
+        Expect(!(bool)sameText.GetValue(cfg),
+            "ResetLookOff left LyricExtraSameText on");
 
         object parsed = Parse("#src=unit\n#extra=1\n[00:01.00]hello\n", "unit");
         Expect((bool)Field(parsed, "ExtraChecked"), "parse did not remember #extra=1");
@@ -1065,13 +1097,16 @@ static class Smoke
         Type svc = asm.GetType("Amc.LyricsService", true);
         FieldInfo wanted = svc.GetField("ExtraWanted", BindingFlags.Public | BindingFlags.Static);
         FieldInfo placeholderWanted = svc.GetField("PlaceholderWanted", BindingFlags.Public | BindingFlags.Static);
+        FieldInfo sameWanted = svc.GetField("SameTextWanted", BindingFlags.Public | BindingFlags.Static);
         Type ttml = asm.GetType("Amc.TtmlSource", true);
         FieldInfo enabled = ttml.GetField("Enabled", BindingFlags.Public | BindingFlags.Static);
-        Expect(wanted != null && placeholderWanted != null && enabled != null, "extra static flags missing");
-        if (wanted != null && placeholderWanted != null && enabled != null)
+        Expect(wanted != null && placeholderWanted != null && sameWanted != null && enabled != null,
+            "extra static flags missing");
+        if (wanted != null && placeholderWanted != null && sameWanted != null && enabled != null)
         {
             wanted.SetValue(null, true);
             placeholderWanted.SetValue(null, true);
+            sameWanted.SetValue(null, true);
             enabled.SetValue(null, false);
             apply.Invoke(cfg, new object[] { "LyricExtra", "False" });
             apply.Invoke(cfg, new object[] { "LyricSingleExtra", "True" });
@@ -1081,12 +1116,16 @@ static class Smoke
             Expect((bool)wanted.GetValue(null), "turning single-line extra off disabled multi-line extras");
             apply.Invoke(cfg, new object[] { "LyricExtraPlaceholderOriginal", "True" });
             Expect((bool)placeholderWanted.GetValue(null), "placeholder switch did not enable placeholder search");
+            apply.Invoke(cfg, new object[] { "LyricExtraSameText", "True" });
+            Expect((bool)sameWanted.GetValue(null), "same-text switch did not enable same-text search");
             t.GetMethod("SelfCheck", BindingFlags.Instance | BindingFlags.Public).Invoke(cfg, null);
             Expect((bool)wanted.GetValue(null), "SelfCheck reset ExtraWanted to the probe default");
             Expect((bool)placeholderWanted.GetValue(null), "SelfCheck reset PlaceholderWanted to the probe default");
+            Expect((bool)sameWanted.GetValue(null), "SelfCheck reset SameTextWanted to the probe default");
             Expect(!(bool)enabled.GetValue(null), "SelfCheck reset TtmlSource.Enabled to the probe default");
             wanted.SetValue(null, false);
             placeholderWanted.SetValue(null, false);
+            sameWanted.SetValue(null, false);
             enabled.SetValue(null, true);
         }
     }
@@ -1125,10 +1164,16 @@ static class Smoke
         object line = ExtraLine("hello", 1.0);
         AddExtra(line, "Translation", "zh-Hans", "你好");
         AddExtra(line, "Translation", "en", "hi");
-        Expect((string)tr.Invoke(null, new object[] { line, "zh-Hans", false }) == "你好", "Chinese translation was not picked");
-        Expect((string)tr.Invoke(null, new object[] { line, "en", false }) == "hi", "English translation was not picked");
+        Expect((string)tr.Invoke(null, new object[] { line, "zh-Hans", false, false }) == "你好", "Chinese translation was not picked");
+        Expect((string)tr.Invoke(null, new object[] { line, "en", false, false }) == "hi", "English translation was not picked");
         object plain = ExtraLine("hello", 2.0);
-        Expect((string)tr.Invoke(null, new object[] { plain, "", false }) == "", "a line without translation must return empty text");
+        Expect((string)tr.Invoke(null, new object[] { plain, "", false, false }) == "", "a line without translation must return empty text");
+        object same = ExtraLine("repeat", 3.0);
+        AddExtra(same, "Translation", "zh-Hans", "repeat");
+        Expect((string)tr.Invoke(null, new object[] { same, "zh-Hans", false, false }) == "",
+            "single-line same-text translation must stay hidden when off");
+        Expect((string)tr.Invoke(null, new object[] { same, "zh-Hans", false, true }) == "repeat",
+            "single-line same-text translation must show when on");
     }
 
     static void LyricPlaceholderOriginal()
@@ -1148,16 +1193,16 @@ static class Smoke
         AddExtra(line, "Translation", "", "//");
         object translation = Enum.Parse(kt, "Translation");
         object romanization = Enum.Parse(kt, "Romanization");
-        Expect(pick.Invoke(null, new object[] { line, translation, "", false }) == null,
+        Expect(pick.Invoke(null, new object[] { line, translation, "", false, false }) == null,
             "off must still hide a placeholder translation");
-        Expect((string)pick.Invoke(null, new object[] { line, translation, "", true }) == "oh oh",
+        Expect((string)pick.Invoke(null, new object[] { line, translation, "", true, false }) == "oh oh",
             "on must show the original line for a placeholder translation");
         AddExtra(line, "Translation", "en", "real");
-        Expect((string)pick.Invoke(null, new object[] { line, translation, "", true }) == "real",
+        Expect((string)pick.Invoke(null, new object[] { line, translation, "", true, false }) == "real",
             "a real translation must win over a placeholder");
         object romLine = ExtraLine("x", 2.0);
         AddExtra(romLine, "Romanization", "", "??");
-        Expect((string)pick.Invoke(null, new object[] { romLine, romanization, "", true }) == "??",
+        Expect((string)pick.Invoke(null, new object[] { romLine, romanization, "", true, false }) == "??",
             "romanization must not fall back to the original");
 
         string lrc = "[00:01.00]oh oh\r\n[00:01.00][>]//\r\n[00:01.00][<]??\r\n" +
@@ -1181,15 +1226,50 @@ static class Smoke
         AddExtra(lines[0], "Translation", "", "//");
         object pdoc = ExtraDoc(lines);
         Array offRows = (Array)build.Invoke(null, new object[]
-            { pdoc, 0, 3, 2, true, "translation,next,romanization", "", false });
+            { pdoc, 0, 3, 2, true, "translation,next,romanization", "", false, false });
         Array onRows = (Array)build.Invoke(null, new object[]
-            { pdoc, 0, 3, 2, true, "translation,next,romanization", "", true });
+            { pdoc, 0, 3, 2, true, "translation,next,romanization", "", true, false });
         object offSlot = offRows.GetValue(2);
         object onSlot = onRows.GetValue(2);
         Expect((string)Field(offSlot, "Text") == "next" && Field(offSlot, "Kind").ToString() == "Next",
             "off must fall through to the next line");
         Expect((string)Field(onSlot, "Text") == "oh oh" && Field(onSlot, "Kind").ToString() == "Translation",
             "on must put the original line in the translation slot");
+    }
+
+    static void LyricSameText()
+    {
+        Type util = asm.GetType("Amc.LyricExtraUtil", true);
+        Type kt = asm.GetType("Amc.LyricExtraKind", true);
+        MethodInfo pick = util.GetMethod("PickDisplay", BindingFlags.Public | BindingFlags.Static);
+        Expect(pick != null, "PickDisplay is missing");
+        if (pick == null) return;
+        object translation = Enum.Parse(kt, "Translation");
+        object romanization = Enum.Parse(kt, "Romanization");
+
+        object line = ExtraLine("repeat", 1.0);
+        AddExtra(line, "Translation", "zh-Hans", "repeat");
+        Expect(pick.Invoke(null, new object[] { line, translation, "zh-Hans", false, false }) == null,
+            "same-text translation must stay hidden when the switch is off");
+        Expect((string)pick.Invoke(null, new object[] { line, translation, "zh-Hans", false, true }) == "repeat",
+            "same-text translation must show when the switch is on");
+        AddExtra(line, "Translation", "zh-Hans", "译文");
+        Expect((string)pick.Invoke(null, new object[] { line, translation, "zh-Hans", false, false }) == "译文",
+            "a different translation must still win when same-text is hidden");
+        object romLine = ExtraLine("x", 2.0);
+        AddExtra(romLine, "Romanization", "", "x");
+        Expect((string)pick.Invoke(null, new object[] { romLine, romanization, "", false, true }) == "x",
+            "same-text filtering must not apply to romanization");
+
+        string lrc = "[00:01.00]repeat\r\n[00:01.00][>zh-Hans]repeat\r\n[00:01.00][<ja-Latn]repeat\r\n";
+        object doc = Parse(lrc, "unit", "repeat", "unit artist");
+        Type svc = asm.GetType("Amc.LyricsService");
+        MethodInfo sanitize = svc.GetMethod("Sanitize", BindingFlags.NonPublic | BindingFlags.Static);
+        object clean = sanitize.Invoke(null, new object[] { doc, "repeat", "unit artist", 5.0 });
+        IList e0 = ExtrasAt(clean, 0);
+        Expect(e0 != null && e0.Count == 1 && (string)Field(e0[0], "Text") == "repeat" &&
+            Field(e0[0], "Kind").ToString() == "Translation",
+            "sanitize must keep a same-text translation and drop a same-text romanization");
     }
 
     static void LyricExtraScrollMath()

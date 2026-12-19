@@ -231,7 +231,7 @@ namespace Amc
             {
                 LyricRow[] plan = LyricRowPlan.Build(_doc, idx, rows, activeRow,
                     _cfg.LyricExtra, _cfg.LyricExtraOrder, _cfg.LyricExtraLang,
-                    _cfg.LyricExtraPlaceholderOriginal);
+                    _cfg.LyricExtraPlaceholderOriginal, _cfg.LyricExtraSameText);
                 window = new string[rows];
                 for (int i = 0; i < rows; i++)
                 {

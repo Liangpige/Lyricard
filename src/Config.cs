@@ -293,6 +293,8 @@ namespace Amc
         /// <summary>When a translation is only a placeholder such as "//", show the original
         /// sung line in the translation row instead of hiding that translation.</summary>
         public bool LyricExtraPlaceholderOriginal = false;
+        /// <summary>Show a translation even when it is identical to the original line.</summary>
+        public bool LyricExtraSameText = false;
         /// <summary>Priority order of extra row kinds: translation, next, romanization.</summary>
         public string LyricExtraOrder = LyricExtraUtil.DefaultOrder;
         /// <summary>BCP-47 preference for translation/romanization; empty = auto.</summary>

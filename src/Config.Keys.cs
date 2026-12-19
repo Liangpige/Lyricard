@@ -280,6 +280,10 @@ namespace Amc
                             LyricExtraPlaceholderOriginal = v == "True" || v == "true" || v == "1";
                             LyricsService.PlaceholderWanted = LyricExtraPlaceholderOriginal;
                             break;
+                        case "LyricExtraSameText":
+                            LyricExtraSameText = v == "True" || v == "true" || v == "1";
+                            LyricsService.SameTextWanted = LyricExtraSameText;
+                            break;
                         case "LyricExtraOrder": LyricExtraOrder = LyricExtraUtil.NormalizeOrder(v); break;
                         case "LyricExtraLang": LyricExtraLang = v ?? ""; break;
                         case "TitleColor": TitleColor = v; break;

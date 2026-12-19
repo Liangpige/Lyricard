@@ -27,6 +27,10 @@ namespace Amc
             Both("lyricExtraPlaceholderOriginal.hint",
                 "译文只有 // 这类占位符时，在译文行显示该句原文；关闭时隐藏这条译文。",
                 "When a translation is only a placeholder such as //, show the original line in the translation row instead; when off, the placeholder stays hidden.");
+            Both("lbl.lyricExtraSameText", "相同译文也显示", "Show same-text translations");
+            Both("lyricExtraSameText.hint",
+                "译文与原文完全相同时是否显示译文行；关闭时隐藏与原文相同的译文。只影响译文，不影响音译。",
+                "Show the translation row even when its text is identical to the original line; when off, identical translations stay hidden. Affects translations only, not romanization.");
             Both("lyricExtra.hint",
                 "多行歌词开启时生效。开启后在唱歌词下方显示当前句翻译、下一句歌词或当前句音译；需要歌词数据里有对应内容。行数由「歌词显示行数」控制。",
                 "Multi-line lyrics only. Adds translation, next-line or romanization rows below the active line when the lyric data has them. Row count stays controlled by Lyric lines.");

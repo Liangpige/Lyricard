@@ -65,6 +65,10 @@ namespace Amc
         // Caches written before #extra=2 already dropped placeholder extras, so they get
         // one network re-search when this switch is on.
         public static bool PlaceholderWanted;
+        // Set by Config when translations identical to the original line should show.
+        // Caches written before #extra=3 already dropped those extras, so they get one
+        // network re-search when this switch is on.
+        public static bool SameTextWanted;
 
         // A transport failure is not the same answer as "the sources do not have this song":
         // the first is worth retrying, the second is worth remembering. Get() clears this flag,
@@ -151,6 +155,11 @@ namespace Amc
                                 doc.ExtraFormat < 2 && _extraRetried.Add(key))
                             {
                                 Log("  cache placeholder " + key + " -> searching again");
+                            }
+                            else if (!localFile && ExtraWanted && SameTextWanted &&
+                                doc.ExtraFormat < 3 && _sameRetried.Add(key))
+                            {
+                                Log("  cache same translation " + key + " -> searching again");
                             }
                             else if (localFile || doc.Score >= 0.80) { RememberDoc(title, artist, doc); return doc; }
                             else Log("  cache stale " + key + " score=" + doc.Score.ToString("0.###", CultureInfo.InvariantCulture) + " -> searching again");
@@ -255,6 +264,7 @@ namespace Amc
         /// <summary>Keys whose cached Traditional copy already got one re-search this run.</summary>
         static readonly HashSet<string> _tradRetried = new HashSet<string>();
         static readonly HashSet<string> _extraRetried = new HashSet<string>();
+        static readonly HashSet<string> _sameRetried = new HashSet<string>();
 
 
 

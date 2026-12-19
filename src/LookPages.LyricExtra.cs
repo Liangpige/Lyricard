@@ -79,6 +79,18 @@ namespace Amc
             placeholderRow.Tag = null;
             box.Children.Add(placeholderRow);
             box.Children.Add(Hint(Strings.T("lyricExtraPlaceholderOriginal.hint")));
+            FrameworkElement sameTextRow = Row(Strings.T("lbl.lyricExtraSameText"),
+                Toggle(_cfg.LyricExtraSameText, delegate(bool v)
+                {
+                    _cfg.LyricExtraSameText = v;
+                    LyricsService.SameTextWanted = v;
+                    _cfg.SaveDebounced();
+                    _card.ApplyLook();
+                    _card.RefreshLyricGeometry();
+                }));
+            sameTextRow.Tag = null;
+            box.Children.Add(sameTextRow);
+            box.Children.Add(Hint(Strings.T("lyricExtraSameText.hint")));
 
             var extraRows = new List<FrameworkElement>();
             FrameworkElement extraToggle = null;
