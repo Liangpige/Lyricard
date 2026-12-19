@@ -3,7 +3,7 @@
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](docs/compatibility.md)
-[![Version](https://img.shields.io/badge/version-v1.1.0-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
+[![Version](https://img.shields.io/badge/version-v1.1.1-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
 [![Runtime](https://img.shields.io/badge/runtime-.NET%20Framework%204.x-512bd4.svg)](docs/compatibility.md)
 
 **一张浮在桌面上的歌词卡片。**
@@ -113,6 +113,7 @@ Release 页面有三类文件：
 - **显示译文**（外观 → 歌词的独立卡片）：打开「多行歌词显示译文」后，在唱行下方按「附加行顺序」填入当前句翻译、下一句歌词或当前句音译。三项可分别启用/停用、上移下移；优先取排在前面的类型，该句没有内容就按顺序回退。翻译和音译作为原文的附属行，不参与演唱行计数、滚动和逐字高亮。需要歌词数据里带有翻译/音译（QQ、网易云部分歌曲、本地 LRC 的 `[>zh]` / `[<ja-Latn]` 扩展行与同时间戳译文、TTML 的 `x-translation` / `x-roman`）。
 - **单行歌词显示译文**：同在「显示译文」卡片里，只对单行歌词模式生效。开启后歌词模块固定为两行高度，第一行原文、第二行译文；没有译文时保持两行高度，原文垂直居中。原文长句横向滚动时译文保持不动。下方可调译文不透明度、字号倍率和行距。
 - 两个显示译文开关展开/收起设置时会像其他卡片一样平滑过渡，不整页重排。
+- 「显示译文」卡片最下方有三个可选开关（默认关闭）：**长译文滚动**让超出宽度的译文按自身长度横向滚动，与原文滚动互不影响；**占位译文显示原文**在译文只有 `//` 这类占位符时，于译文行显示该句原文；**相同译文也显示**允许显示与原文完全相同的译文（只影响译文，不影响音译）。对应配置键为 `LyricExtraScroll`、`LyricExtraPlaceholderOriginal`、`LyricExtraSameText`，都会随外观预设保存；旧歌词缓存升级后会用 `#extra=3` 重新取一次。
 - **长歌词滚动**默认开启：单行歌词超出框宽时不用省略号截断，而是随当前行的进度把整行从左侧平移到右侧，末尾正好露出最后一句。首句、末句都不会被甩出框外。
 - 连续两行文字相同也会正常滚动（按行号或文字变化判断），不会卡住。
 
