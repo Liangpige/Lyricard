@@ -25,6 +25,7 @@ namespace Amc
             // the live flags (e.g. ExtraWanted back to False) right after Load() set them.
             bool oldTtml = TtmlSource.Enabled;
             bool oldExtra = LyricsService.ExtraWanted;
+            bool oldPlaceholder = LyricsService.PlaceholderWanted;
             try
             {
                 var probe = new Config();
@@ -74,6 +75,7 @@ namespace Amc
             {
                 TtmlSource.Enabled = oldTtml;
                 LyricsService.ExtraWanted = oldExtra;
+                LyricsService.PlaceholderWanted = oldPlaceholder;
             }
         }
 

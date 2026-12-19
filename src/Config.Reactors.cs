@@ -245,6 +245,7 @@ namespace Amc
             if (LyricExtraLang == null) LyricExtraLang = "";
             if (LyricExtraLang.Length > 32) LyricExtraLang = LyricExtraLang.Substring(0, 32);
             LyricsService.ExtraWanted = LyricExtra || LyricSingleExtra;
+            LyricsService.PlaceholderWanted = LyricExtraPlaceholderOriginal;
             TitleWeight = ClampWeight(TitleWeight);
             ArtistWeight = ClampWeight(ArtistWeight);
             LyricWeight = ClampWeight(LyricWeight);

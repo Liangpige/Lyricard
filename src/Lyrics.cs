@@ -61,6 +61,10 @@ namespace Amc
         // Set by Config when the user turns on extra lyric rows. Old cache entries without
         // #extra=1 get one network re-search; fresh entries always carry the marker.
         public static bool ExtraWanted;
+        // Set by Config when placeholder translations should show the original line.
+        // Caches written before #extra=2 already dropped placeholder extras, so they get
+        // one network re-search when this switch is on.
+        public static bool PlaceholderWanted;
 
         // A transport failure is not the same answer as "the sources do not have this song":
         // the first is worth retrying, the second is worth remembering. Get() clears this flag,
@@ -142,6 +146,11 @@ namespace Amc
                             else if (!localFile && ExtraWanted && !doc.ExtraChecked && _extraRetried.Add(key))
                             {
                                 Log("  cache extra " + key + " -> searching again");
+                            }
+                            else if (!localFile && ExtraWanted && PlaceholderWanted &&
+                                doc.ExtraFormat < 2 && _extraRetried.Add(key))
+                            {
+                                Log("  cache placeholder " + key + " -> searching again");
                             }
                             else if (localFile || doc.Score >= 0.80) { RememberDoc(title, artist, doc); return doc; }
                             else Log("  cache stale " + key + " score=" + doc.Score.ToString("0.###", CultureInfo.InvariantCulture) + " -> searching again");

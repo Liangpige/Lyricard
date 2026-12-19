@@ -43,7 +43,8 @@ namespace Amc
         void DrawSingleExtra(int idx, string activeText)
         {
             string tr = (_doc != null && idx >= 0 && idx < _doc.Lines.Count)
-                ? LyricSingle.Translation(_doc.Lines[idx], _cfg.LyricExtraLang) : "";
+                ? LyricSingle.Translation(_doc.Lines[idx], _cfg.LyricExtraLang,
+                    _cfg.LyricExtraPlaceholderOriginal) : "";
             if (tr.Length > 0 && !_cfg.LyricExtraScroll) tr = CapChars(tr, ModuleKind.Lyrics);
             if (tr.Length > 0) tr = tr.TrimEnd();
             string origText = activeText == null ? "" : activeText;

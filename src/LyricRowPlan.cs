@@ -36,7 +36,7 @@ namespace Amc
     public static class LyricRowPlan
     {
         public static LyricRow[] Build(LyricDoc doc, int active, int rows, int activeRow,
-            bool extra, string order, string language)
+            bool extra, string order, string language, bool placeholderOriginal)
         {
             rows = LyricWindow.ClampRows(rows);
             activeRow = LyricWindow.ClampActive(activeRow, rows);
@@ -98,7 +98,8 @@ namespace Amc
                     if (token == LyricExtraUtil.TokenTranslation)
                     {
                         if (usedTranslation || !hasActive) continue;
-                        string text = LyricExtraUtil.PickText(lines[active], LyricExtraKind.Translation, language);
+                        string text = LyricExtraUtil.PickDisplay(lines[active], LyricExtraKind.Translation,
+                            language, placeholderOriginal);
                         if (string.IsNullOrEmpty(text)) continue;
                         row.Kind = LyricRowKind.Translation;
                         row.Text = text;

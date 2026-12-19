@@ -37,9 +37,10 @@ namespace Amc
             return scale;
         }
 
-        public static string Translation(LyricLine line, string language)
+        public static string Translation(LyricLine line, string language, bool placeholderOriginal)
         {
-            string text = LyricExtraUtil.PickText(line, LyricExtraKind.Translation, language);
+            string text = LyricExtraUtil.PickDisplay(line, LyricExtraKind.Translation, language,
+                placeholderOriginal);
             return text == null ? "" : text.TrimEnd();
         }
 

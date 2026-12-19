@@ -145,6 +145,42 @@ namespace Amc
             return null;
         }
 
+        /// <summary>A translation made only of punctuation/symbols (for example QQ's "//")
+        /// carries no actual translation. Real text in any script has letter/digit chars.</summary>
+        public static bool IsPlaceholderText(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            string s = text.Trim();
+            if (s.Length == 0) return false;
+            for (int i = 0; i < s.Length; i++)
+                if (char.IsLetterOrDigit(s[i])) return false;
+            return true;
+        }
+
+        /// <summary>Pick a translation/romanization for display. Real text wins over a
+        /// placeholder; when only a placeholder translation exists and the switch is on,
+        /// return the original sung line so the translation row can show it instead.</summary>
+        public static string PickDisplay(LyricLine line, LyricExtraKind kind, string language,
+            bool placeholderOriginal)
+        {
+            List<LyricExtra> hits = GetExtras(line, kind, language);
+            bool placeholderFound = false;
+            for (int i = 0; i < hits.Count; i++)
+            {
+                if (hits[i] == null || string.IsNullOrEmpty(hits[i].Text)) continue;
+                if (kind == LyricExtraKind.Translation && IsPlaceholderText(hits[i].Text))
+                {
+                    placeholderFound = true;
+                    continue;
+                }
+                return hits[i].Text;
+            }
+            if (kind == LyricExtraKind.Translation && placeholderFound && placeholderOriginal &&
+                line != null)
+                return line.Text ?? "";
+            return null;
+        }
+
         static int IndexOf(LyricLine line, LyricExtra e)
         {
             if (line == null || line.Extras == null) return 0;

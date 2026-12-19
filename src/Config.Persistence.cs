@@ -119,6 +119,7 @@ namespace Amc
             }
             TtmlSource.Enabled = c.TtmlLyrics || c.LyricScroll;
             LyricsService.ExtraWanted = c.LyricExtra || c.LyricSingleExtra;
+            LyricsService.PlaceholderWanted = c.LyricExtraPlaceholderOriginal;
             c.CdpProgress_Apply();
             // 0.4.8: builds before c1325dd cached "no lyrics" even when the fetch died on the
             // wire. Those markers survive the upgrade and keep locking songs for six hours,
@@ -314,6 +315,7 @@ namespace Amc
             sb.AppendLine("LyricSingleScale=" + LyricSingleScale.ToString("0.###", CultureInfo.InvariantCulture));
             sb.AppendLine("LyricSingleGap=" + LyricSingleGap.ToString("0.###", CultureInfo.InvariantCulture));
             sb.AppendLine("LyricExtraScroll=" + (LyricExtraScroll ? "True" : "False"));
+            sb.AppendLine("LyricExtraPlaceholderOriginal=" + (LyricExtraPlaceholderOriginal ? "True" : "False"));
             sb.AppendLine("LyricExtraOrder=" + LyricExtraOrder);
             sb.AppendLine("LyricExtraLang=" + LyricExtraLang);
             sb.AppendLine("TitleWeight=" + TitleWeight.ToString(CultureInfo.InvariantCulture));

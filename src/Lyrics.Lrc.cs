@@ -107,7 +107,16 @@ namespace Amc
                         if (double.TryParse(line.Substring(7), NumberStyles.Float, CultureInfo.InvariantCulture, out sc)) doc.Score = sc;
                     }
                     else if (line.StartsWith("#instr=1")) doc.Instrumental = true;
-                    else if (line.StartsWith("#extra=1")) doc.ExtraChecked = true;
+                    else if (line.StartsWith("#extra="))
+                    {
+                        int ev;
+                        if (int.TryParse(line.Substring(7).Trim(), NumberStyles.Integer,
+                            CultureInfo.InvariantCulture, out ev) && ev > 0)
+                        {
+                            doc.ExtraChecked = true;
+                            doc.ExtraFormat = ev;
+                        }
+                    }
                     continue;
                 }
                 var off = Regex.Match(line, @"^\[offset:\s*([+-]?\d+)\]\s*$", RegexOptions.IgnoreCase);
@@ -420,7 +429,12 @@ namespace Amc
                     {
                         if (x == null) { extraDropped++; continue; }
                         string xt = (x.Text ?? "").Trim();
-                        if (xt.Length == 0 || xt == t || !HasWordChar(xt) ||
+                        // Keep a punctuation-only translation (QQ uses "//" on interjections).
+                        // The display layer hides it when the placeholder switch is off and
+                        // can fall back to the sung text when the switch is on.
+                        bool placeholder = x.Kind == LyricExtraKind.Translation &&
+                            LyricExtraUtil.IsPlaceholderText(xt);
+                        if (xt.Length == 0 || xt == t || (!placeholder && !HasWordChar(xt)) ||
                             PlaceholderRx.IsMatch(xt) || TextUtil.LooksLikeInfoLine(xt))
                         {
                             extraDropped++;

@@ -34,7 +34,7 @@ namespace Amc
             if (doc.Instrumental) sb.AppendLine("#instr=1");
             // Every newly written cache is tagged as having checked extras, even when the
             // song has none; otherwise an old-cache upgrade would re-search this song forever.
-            sb.AppendLine("#extra=1");
+            sb.AppendLine("#extra=2");
             foreach (var l in doc.Lines)
             {
                 int min = (int)(l.Time / 60);
