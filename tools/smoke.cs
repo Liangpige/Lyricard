@@ -404,8 +404,18 @@ static class Smoke
         Expect((string)fold.Invoke(null, new object[] { "周杰伦" }) == "周杰伦", "simplified input must stay put");
         Expect((string)fold.Invoke(null, new object[] { "Shape of You" }) == "Shape of You", "ASCII must survive untouched");
         Expect((string)fold.Invoke(null, new object[] { "" }) == "", "empty stays empty");
+        Expect((string)fold.Invoke(null, new object[] { "쏘리 쏘리" }) == "쏘리 쏘리",
+            "Hangul must survive folding (VB StrConv turns it into '?')");
+        Expect((string)fold.Invoke(null, new object[] { "Γειά" }) == "Γειά",
+            "accented Greek must survive folding");
 
         Type tu = asm.GetType("Amc.TextUtil");
+        MethodInfo clean = tu.GetMethod("Clean", BindingFlags.Public | BindingFlags.Static);
+        Expect(clean != null, "TextUtil.Clean is missing");
+        Expect((string)clean.Invoke(null, new object[] { "쏘리 쏘리" }) == "쏘리 쏘리",
+            "a Korean-only title must not clean to an empty string");
+        Expect((string)clean.Invoke(null, new object[] { "봄 (feat. 박고운) (Ballad ver.)" }) == "봄 feat 박고운 ballad ver",
+            "a Korean title with Latin decoration should keep both parts");
         MethodInfo queries = tu.GetMethod("SearchQueries", BindingFlags.Public | BindingFlags.Static);
         Expect(queries != null, "TextUtil.SearchQueries is missing");
 
@@ -1934,6 +1944,10 @@ static class Smoke
             Expect(File.Exists(dest), "imported file missing: " + dest);
             object doc = local.Invoke(null, new object[] { "Flying Waters - Rain from the Ground", "Lorien Testard", 300.0 });
             Expect(doc != null, "a dashed title did not match its own local file");
+            File.WriteAllText(Path.Combine(root, "lrc", "쏘리 쏘리 - SUPER JUNIOR.lrc"),
+                "[00:01.00]alpha\n[00:02.00]beta\n[00:03.00]gamma\n", new UTF8Encoding(true));
+            object kor = local.Invoke(null, new object[] { "쏘리 쏘리", "SUPER JUNIOR", 300.0 });
+            Expect(kor != null, "a Korean-only title did not match its own local file");
         }
         finally
         {

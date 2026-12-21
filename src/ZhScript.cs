@@ -106,8 +106,25 @@ namespace Amc
 
             string r;
             string viaConv = Conv(s);
-            r = (viaConv != null && viaConv.Length == s.Length) ? viaConv : ByTable(s);
-            if (viaConv != null) r = ByTable(r);   // 补 StrConv 的漏字
+            if (viaConv != null && viaConv.Length == s.Length)
+            {
+                // StrConv(SimplifiedChinese) 会把非汉字脚本变成 '?'（实测韩文音节、
+                // 带重音的希腊字母、代理对都中招；拉丁、假名不受影响）。只接受它在
+                // 汉字位置上的结果，其余字符原样保留，最后再用内置表补漏字。
+                // 韩文歌名以前就是这样被换成 "?? ??"、再被 Clean 剥成空串的。
+                var arr = s.ToCharArray();
+                for (int i = 0; i < arr.Length; i++)
+                {
+                    if (!IsHan(arr[i])) continue;
+                    char c = viaConv[i];
+                    if (c != '?') arr[i] = c;
+                }
+                r = ByTable(new string(arr));
+            }
+            else
+            {
+                r = ByTable(s);
+            }
 
             lock (_cacheLock)
             {
@@ -115,6 +132,15 @@ namespace Amc
                 _foldCache[s] = r;
             }
             return r;
+        }
+
+        // CJK 统一表意文字（含扩展 A 与兼容表意）。代理对不是 char，保持原样，
+        // 由 ByTable 原样返回即可（我们没有扩展 B 的转换需求）。
+        static bool IsHan(char c)
+        {
+            return (c >= 0x4E00 && c <= 0x9FFF) ||
+                   (c >= 0x3400 && c <= 0x4DBF) ||
+                   (c >= 0xF900 && c <= 0xFAFF);
         }
 
         static string ByTable(string s)
