@@ -3,7 +3,7 @@
 [![Build](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml/badge.svg)](https://github.com/Liangpige/Lyricard/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3da639.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d6.svg)](docs/compatibility.md)
-[![Version](https://img.shields.io/badge/version-v1.1.1-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
+[![Version](https://img.shields.io/badge/version-v1.1.2-blue.svg)](https://github.com/Liangpige/Lyricard/releases)
 [![Runtime](https://img.shields.io/badge/runtime-.NET%20Framework%204.x-512bd4.svg)](docs/compatibility.md)
 
 **一张浮在桌面上的歌词卡片。**
@@ -255,6 +255,7 @@ Release 页面有三类文件：
 - 接受门槛：歌名 ≥0.80 且（艺人 ≥0.45，或艺人 ≥0.30 且时长差 ≤8 秒）。另有一扇「专辑加成」门：标题 ≥0.95、专辑 ≥0.90 且时长不冲突时可放行同名翻唱；时长差 >3.5 倍直接判 0；不到 60 秒的试听版丢弃；版本标签（live / DJ / 伴奏等）不同打 0.92；拿不到时长封顶 0.78。
 - 分数映射成七档（完美 / 极高 / 很高 / 高 / 中 / 低 / 很低），日志记录 `mt=`，方便对账。歌词若把三行以上塞进三秒会被降权，避免「挤成一团」的假歌词胜出。
 - 搜索分三级：`歌名 + 艺人 + 专辑` → `歌名 + 艺人` → 只搜歌名；三级结果按「歌名 + 艺人 + 时长」去重后统一打分，末级兜底不会把翻唱当原唱。
+- 歌名和艺人的繁简归一化只作用于汉字；韩文、日文假名、拉丁、带重音的希腊字母等非汉字字符保持原样，因此韩语本地歌词和网络匹配不会被破坏。
 - **署名行与演唱标注行不是歌词**，解析阶段就丢掉：以作词/作曲/编曲/制作/监制/出品/混音/母带/和声/各类乐器/特别支持/鸣谢/感谢/Lyrics by 等开头且不超过 30 字的行；不超过 8 字且以冒号结尾的人名标注（例如「银：」）；整行在括号里且包含「未经许可 / 授权 / 版权 / 著作权 / 翻录 / ALL RIGHTS」等法定措辞。日志会记 `lyrics dropped N credit line(s)`。
 - 网络失败（连接重置、超时等）会立即重试一次；仍失败时不会写成「没有歌词」的 6 小时负缓存，取词后 4 秒和 12 秒各再试一次，换歌即放弃。切歌后网络失败清除旧的 `.miss`。
 - 本地歌词没有时间轴时不会平均铺开；2026-11-28 已确认不做静态铺满。
