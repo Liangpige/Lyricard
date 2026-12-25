@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // Program.cs
 //
 /// Entry point: single-instance mutex, command-line switches, and the tray/card/main
@@ -20,6 +20,31 @@ namespace Amc
         // Both the instance guard and the --ensure probe must use this name; they had drifted
         // apart, so --ensure always thought nothing was running and spawned a doomed copy.
         internal const string SingleInstanceMutex = "Local\\Lyricard-m7Q2";
+        // A second, development instance can be started with --instance <tag> (or
+        // AMC_DEV_INSTANCE=<tag>). It gets
+        // its own mutex/show-event pair so UI work never wakes or closes the installed copy;
+        // the normal app (tag empty) keeps the exact names above.
+        internal static readonly string InstanceMutex = InstanceName(SingleInstanceMutex);
+        internal static readonly string ShowEventName = InstanceName("Local\\Lyricard-show");
+
+        static string InstanceName(string name)
+        {
+            string tag = Environment.GetEnvironmentVariable("AMC_DEV_INSTANCE");
+            if (string.IsNullOrEmpty(tag))
+            {
+                string[] args = Environment.GetCommandLineArgs();
+                for (int i = 0; i + 1 < args.Length; i++)
+                    if (args[i] == "--instance") { tag = args[i + 1]; break; }
+            }
+            if (string.IsNullOrEmpty(tag)) return name;
+            for (int i = 0; i < tag.Length; i++)
+            {
+                char c = tag[i];
+                bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
+                if (!ok || tag.Length > 24) return name;
+            }
+            return name + "-dev-" + tag;
+        }
 
         [STAThread]
         static void Main(string[] args)
@@ -32,7 +57,7 @@ namespace Amc
             if (HasArg(args, "--resume-after-dpi")) Thread.Sleep(1800);
 
             bool createdNew;
-            using (var mutex = new Mutex(true, SingleInstanceMutex, out createdNew))
+            using (var mutex = new Mutex(true, InstanceMutex, out createdNew))
             {
                 if (!createdNew)
                 {
@@ -43,7 +68,7 @@ namespace Amc
                     {
                         try
                         {
-                            using (var ev = System.Threading.EventWaitHandle.OpenExisting("Local\\Lyricard-show"))
+                            using (var ev = System.Threading.EventWaitHandle.OpenExisting(ShowEventName))
                                 ev.Set();
                         }
                         catch { }
@@ -56,7 +81,7 @@ namespace Amc
                 try
                 {
                     showEvent = new System.Threading.EventWaitHandle(
-                        false, System.Threading.EventResetMode.AutoReset, "Local\\Lyricard-show");
+                        false, System.Threading.EventResetMode.AutoReset, ShowEventName);
                 }
                 catch { }
 
@@ -187,15 +212,69 @@ namespace Amc
                 string pageArg = ArgValue(args, "--page");
                 if (pageArg != null)
                 {
+                    // QA aid: open one motion channel without mutating config.ini. The
+                    // normal click path sets the same in-memory flag before rebuilding.
+                    string openArg = ArgValue(args, "--studio-open");
+                    int openIdx;
+                    if (pageArg == "motion" && openArg != null && int.TryParse(openArg, out openIdx)
+                        && openIdx >= 0 && openIdx < cfg.Reactors.Count)
+                    {
+                        for (int i = 0; i < cfg.Reactors.Count; i++) cfg.Reactors[i].Open = (i == openIdx);
+                    }
                     app.Dispatcher.BeginInvoke((Action)delegate
                     {
                         try
                         {
-                            MainWindow.Open(cfg, win).ShowPage(pageArg);
+                            var main = MainWindow.Open(cfg, win);
+                            string sub = ArgValue(args, "--sub") ?? "";
+                            string colorArg = ArgValue(args, "--studio-color");
+                            if (colorArg != null)
+                                main.ShowColorStudy("频谱颜色 · 取色", colorArg, HasArg(args, "--studio-alpha"));
+                            else if (sub.Length > 0) main.ShowStudioState(pageArg, sub);
+                            else main.ShowPage(pageArg);
+                            string dialogArg = ArgValue(args, "--studio-dialog");
+                            if (dialogArg == "songoff")
+                            {
+                                SongOffsetWindow.Show(cfg, delegate { });
+                            }
+                            else if (dialogArg == "targets" && cfg.Reactors.Count > 0)
+                            {
+                                ReactorTargetsWindow.Open(main, cfg, cfg.Reactors[0], delegate { });
+                            }
+                            else if (dialogArg == "fonts")
+                            {
+                                FontLibraryWindow.Open("", delegate(string fam) { });
+                            }
+                            else if (dialogArg == "candidate")
+                            {
+                                var candidates = new System.Collections.Generic.List<LyricChoice>();
+                                candidates.Add(new LyricChoice { Title = "Ticking Away", Artist = "VALORANT Music, Grabbitz & bbno$", Dur = 205, Source = "qq", Score = 0.94 });
+                                candidates.Add(new LyricChoice { Title = "Ticking Away", Artist = "Grabbitz", Dur = 198, Source = "netease", Score = 0.78 });
+                                candidates.Add(new LyricChoice { Title = "Ticking Away (Cover)", Artist = "Unknown", Dur = 0, Source = "lrclib", Score = 0.52 });
+                                var cw = new CandidateWindow("选择歌词", "Ticking Away  ·  3 candidates from local / online");
+                                cw.SetCandidates(candidates);
+                                cw.Show();
+                            }
                             LyricsService.Log("page -> " + pageArg);
                         }
                         catch (Exception ex) { LyricsService.Log("page startup failed: " + ex.Message); }
                     });
+                    // Screenshot/QA aid: settle the newly built visual tree, then scroll the
+                    // studio content to a chosen offset. Only active when explicitly passed.
+                    string scrollArg = ArgValue(args, "--studio-scroll");
+                    double scrollTo;
+                    if (scrollArg != null && double.TryParse(scrollArg, System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out scrollTo))
+                    {
+                        var settle = new System.Windows.Threading.DispatcherTimer();
+                        settle.Interval = TimeSpan.FromMilliseconds(420);
+                        settle.Tick += delegate
+                        {
+                            settle.Stop();
+                            try { MainWindow.Open(cfg, win).ScrollStudio(scrollTo); } catch { }
+                        };
+                        settle.Start();
+                    }
                 }
                 // --cover "title|artist|album": exercise the online cover fallback and log the result.
                 string coverArg = ArgValue(args, "--cover");

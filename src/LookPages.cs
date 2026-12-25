@@ -1,20 +1,15 @@
 // ---------------------------------------------------------------------------
 // LookPages.cs
 //
-// The appearance tab is eleven stops, one page each:
-//   画板 / 卡片 / 歌名 / 艺人 / 歌词 / 进度条 / 按钮 / 频谱 / 封面 / 律动 / 预设
-// Every builder here fills the right-hand column for exactly one stop; LookPage()
-// in MainWindow.cs only picks which one runs. A new stop is therefore a builder
-// plus one entry in RailOrder -- never a slice of an already finished page, which
-// is what broke the card grouping when it was tried.
+// The studio index strip. Appearance is ten stops and Settings is two; each stop
+// is still its own page, built by the LookPages.* and SettingsPage partials.
+// This file only owns the editorial tab strip that sits above the paper sheet.
 // ---------------------------------------------------------------------------
 using System;
-using System.Globalization;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Threading;
-using System.Collections.Generic;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 
@@ -40,107 +35,133 @@ namespace Amc
         string RailStop { get { return _page == "look" ? _lookPage : _settingsPage; } }
 
         static readonly int[] WeightSteps = { 300, 400, 500, 600, 700 };
-        // ------------------------------------------------------------------
-        // The stop rail: ten fixed rows on the left of the appearance page.
-        // It is rebuilt with the page, so every animation here is written to
-        // survive being started on a brand-new element.
-        // ------------------------------------------------------------------
 
-        /// <summary>One rail row: the clickable pill, its label, and the brushes we animate.</summary>
+        /// <summary>One stop in the index: a numbered paper chip with its own animated ink.</summary>
         sealed class RailRow
         {
             public Border Item;
             public TextBlock Text;
+            public TextBlock Number;
             public SolidColorBrush Bg;
             public SolidColorBrush Fg;
+            public SolidColorBrush Num;
             public TranslateTransform Nudge;
         }
 
-        static readonly Color RailTint = Color.FromArgb(18, 255, 255, 255);
-        static readonly Color RailHover = Color.FromArgb(14, 255, 255, 255);
-        static readonly Color RailTextOn = Color.FromArgb(255, 255, 255, 255);
-        static readonly Color RailTextHover = Color.FromArgb(255, 206, 206, 206);
-        static readonly Color RailClear = Color.FromArgb(0, 255, 255, 255);
+        static readonly Color RailClear = Color.FromArgb(0, StudioPalette.Paper.R, StudioPalette.Paper.G, StudioPalette.Paper.B);
 
-        /// <summary>Left-side stops for the appearance page; each stop opens its own page.</summary>
+        static string RailIndexLabel(int index)
+        {
+            return (index + 1).ToString("00", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// Builds the studio's horizontal index. Five chips per row make a calm, book-like
+        /// two-line contents strip on Appearance; Settings has only two chips. It replaces the
+        /// old 106-DIP dark side list. The strip now sits on the ink-green gallery wall.
+        /// </summary>
         void BuildRail()
         {
             _railItems.Clear();
-            // Fresh items start unpainted: force UpdateRailSelection to paint them even when the
-            // selected stop did not move (coming back from another page keeps the same stop).
             _railSelected = -1;
-            // Only the first rail of a visit staggers in. A stop switch swaps the page, and
-            // replaying ten staggered rows on every click would read as a twitch.
+            // Only the first index of a visit is laid down. Switching stops keeps the strip
+            // still and only moves the ink, avoiding a twitch on every click.
             bool fresh = _railFresh;
             _railFresh = false;
 
-            var rail = new StackPanel { Width = 106 };
-            int at = 0;
-            // Fixed order, independent of where the blocks sit in the document: the rail is the
-            // table of contents, so it reads the way the user listed the pages.
+            var rail = new WrapPanel { Orientation = Orientation.Horizontal, Width = 500 };
             string[] stops = RailStops;
-            foreach (string key in stops)
+            for (int index = 0; index < stops.Length; index++)
             {
+                string key = stops[index];
                 var row = new RailRow();
                 row.Bg = new SolidColorBrush(RailClear);
-                row.Fg = new SolidColorBrush(TextDim);
+                row.Fg = new SolidColorBrush(StudioPalette.Muted);
+                row.Num = new SolidColorBrush(StudioPalette.Faint);
                 row.Nudge = new TranslateTransform(0, 0);
+
                 var item = new Border
                 {
-                    Height = 32,
-                    Margin = new Thickness(0, 0, 0, 8),
-                    CornerRadius = new CornerRadius(7),
-                    Padding = new Thickness(10, 0, 8, 0),
+                    Width = 94,
+                    Height = 30,
+                    Margin = new Thickness(0, 0, 6, 6),
+                    CornerRadius = new CornerRadius(9),
+                    BorderThickness = new Thickness(1),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(0, StudioPalette.Line.R, StudioPalette.Line.G, StudioPalette.Line.B)),
                     Background = row.Bg,
-                    Cursor = Cursors.Hand
+                    Cursor = Cursors.Hand,
+                    Focusable = false
                 };
-                row.Item = item;
-                row.Text = Label(Strings.T(key), 12.5, TextDim, FontWeights.Normal);
-                row.Text.Foreground = row.Fg;
-                row.Text.VerticalAlignment = VerticalAlignment.Center;
-                row.Text.RenderTransform = row.Nudge;
-                item.Child = row.Text;
 
-                int index = at;
+                // A tiny serif index gives the strip the same editorial cadence as the
+                // page overlines, without competing with the selected stop's name.
+                var text = StudioKit.Label(Strings.T(key), 11.4, StudioPalette.Muted, FontWeights.SemiBold);
+                text.Foreground = row.Fg;
+                text.VerticalAlignment = VerticalAlignment.Center;
+                text.Margin = new Thickness(0, 0, 0, 0);
+                text.RenderTransform = row.Nudge;
+
+                var number = StudioKit.Label(RailIndexLabel(index), 8.5, StudioPalette.Faint, FontWeights.Bold, "Georgia");
+                number.FontStyle = FontStyles.Italic;
+                number.VerticalAlignment = VerticalAlignment.Center;
+                number.Margin = new Thickness(0, 0, 7, 0);
+                number.RenderTransform = row.Nudge;
+                number.Foreground = row.Num;
+                number.Opacity = 0.75;
+
+                var line = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(11, 0, 7, 0)
+                };
+                line.Children.Add(number);
+                line.Children.Add(text);
+                item.Child = line;
+                row.Item = item;
+                row.Text = text;
+                row.Number = number;
+
+                int at = index;
                 item.MouseEnter += delegate
                 {
-                    if (index == _railSelected) return;
-                    UiMotion.Color(row.Bg, RailHover, _kit.MotionFast);
-                    UiMotion.Color(row.Fg, RailTextHover, _kit.MotionFast);
+                    if (at == _railSelected) return;
+                    UiMotion.Color(row.Bg, StudioPalette.SurfaceAlt, _kit.MotionFast);
+                    UiMotion.Color(row.Fg, StudioPalette.Ink, _kit.MotionFast);
+                    UiMotion.Color(row.Num, StudioPalette.Muted, _kit.MotionFast);
+                    UiMotion.Opacity(number, 1.0, _kit.MotionFast);
                 };
                 item.MouseLeave += delegate
                 {
-                    if (index == _railSelected) return;
+                    if (at == _railSelected) return;
                     UiMotion.Color(row.Bg, RailClear, _kit.MotionBase);
-                    UiMotion.Color(row.Fg, TextDim, _kit.MotionBase);
+                    UiMotion.Color(row.Fg, StudioPalette.Muted, _kit.MotionBase);
+                    UiMotion.Color(row.Num, StudioPalette.Faint, _kit.MotionBase);
+                    UiMotion.Opacity(number, 0.75, _kit.MotionBase);
                 };
+                item.PreviewMouseLeftButtonDown += delegate { if (at != _railSelected) UiMotion.Opacity(item, 0.76, 70); };
+                item.PreviewMouseLeftButtonUp += delegate { UiMotion.Opacity(item, 1.0, 150); };
                 item.MouseLeftButtonUp += delegate
                 {
-                    // Each stop is its own page, not a place to scroll to.
                     if (RailStop == key) return;
                     if (_page == "look") _lookPage = key;
                     else _settingsPage = key;
                     _railSelected = -1;
-                    // Open the new stop at its top: SetPage would otherwise keep the offset the
-                    // previous stop was scrolled to.
                     _scrollTopOnce = true;
-                    // Content fades in while the rail stays put and only recolours its pill.
                     _pageSwitch = true;
                     RebuildAll();
                 };
+
                 _railItems.Add(row);
                 rail.Children.Add(item);
 
                 if (fresh)
                 {
-                    // Rows assemble themselves from the left, one after the other, so opening
-                    // the appearance page reads as the list being laid down.
                     item.Opacity = 0;
                     row.Nudge.X = -6;
-                    UiMotion.Enter(item, _kit.MotionBase + 80, 0, index * 20);
-                    UiMotion.Slide(row.Nudge, 0, 0, _kit.MotionBase + 80, UiMotion.Out, index * 20);
+                    UiMotion.Enter(item, _kit.MotionBase + 80, 0, at * 20);
+                    UiMotion.Slide(row.Nudge, 0, 0, _kit.MotionBase + 80, UiMotion.Out, at * 20);
                 }
-                at++;
             }
             _railHost.Content = rail;
             UpdateRailSelection(fresh);
@@ -152,13 +173,11 @@ namespace Amc
             UpdateRailSelection(false);
         }
 
-        /// <summary>
-        /// Paints the current stop. <paramref name="instant"/> is used while the rail is being
-        /// laid down: the stagger owns those rows, and a second fade on top of it would fight.
-        /// </summary>
+        /// <summary>Paints the selected chip. <paramref name="instant"/> is used while the index
+        /// is first laid down, so the stagger owns the entrance without a second fade fighting it.</summary>
         void UpdateRailSelection(bool instant)
         {
-            if (_lookBox == null || _railItems.Count == 0) return;
+            if (_railHost == null || _railItems.Count == 0) return;
             if (_lookPage == "color") return;
             string[] stops = RailStops;
             string active = RailStop;
@@ -171,21 +190,29 @@ namespace Amc
             {
                 bool on = i == best;
                 RailRow row = _railItems[i];
-                Color bg = on ? RailTint : RailClear;
-                Color fg = on ? RailTextOn : TextDim;
+                Color bg = on ? StudioPalette.TealFill : RailClear;
+                Color fg = on ? StudioPalette.OnAccent : StudioPalette.Muted;
+                Color num = on ? StudioPalette.Gold : StudioPalette.Faint;
                 if (instant)
                 {
+                    row.Bg.BeginAnimation(SolidColorBrush.ColorProperty, null);
+                    row.Fg.BeginAnimation(SolidColorBrush.ColorProperty, null);
+                    row.Num.BeginAnimation(SolidColorBrush.ColorProperty, null);
                     row.Bg.Color = bg;
                     row.Fg.Color = fg;
-                    row.Nudge.X = on ? 2.0 : 0.0;
+                    row.Num.Color = num;
+                    row.Number.Opacity = on ? 1.0 : 0.75;
+                    row.Nudge.X = on ? 1.5 : 0.0;
                 }
                 else
                 {
-                    // The pill breathes in and the label nudges right: the highlight follows the
-                    // click instead of teleporting across the rail.
+                    // Ink washes across the selected chip and its name settles a hair to the
+                    // right: the highlight follows the click instead of teleporting.
                     UiMotion.Color(row.Bg, bg, _kit.MotionBase);
                     UiMotion.Color(row.Fg, fg, _kit.MotionBase);
-                    UiMotion.Slide(row.Nudge, on ? 2.0 : 0.0, 0, _kit.MotionBase);
+                    UiMotion.Opacity(row.Number, on ? 1.0 : 0.75, _kit.MotionBase);
+                    UiMotion.Color(row.Num, num, _kit.MotionBase);
+                    UiMotion.Slide(row.Nudge, on ? 1.5 : 0.0, 0, _kit.MotionBase);
                 }
             }
         }

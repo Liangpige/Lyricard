@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // FontLibraryWindow.cs
 //
 // The font picker: every installed family, each row drawn in its own face, plus a
@@ -40,14 +40,16 @@ namespace Amc
             _pick = pick;
             _current = current ?? "";
             Title = Strings.T("font.title");
-            Width = 460;
-            Height = 560;
+            Width = 500;
+            Height = 620;
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
             ShowInTaskbar = false;
             Topmost = true;
+            AllowsTransparency = true;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
-            Background = new SolidColorBrush(Color.FromRgb(19, 19, 22));
+            Background = Brushes.Transparent;
+            UseLayoutRounding = true;
             Content = Build();
             KeyDown += delegate(object s, KeyEventArgs e) { if (e.Key == Key.Escape) Close(); };
         }
@@ -103,76 +105,73 @@ namespace Amc
 
         UIElement Build()
         {
-            var root = new Grid { Margin = new Thickness(18, 14, 18, 16) };
+            var shell = new Grid { Margin = new Thickness(14) };
+            var frame = new Border
+            {
+                Background = StudioKit.B(StudioPalette.Surface),
+                BorderBrush = StudioKit.B(StudioPalette.LineStrong),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(18),
+                Padding = new Thickness(24, 19, 24, 22)
+            };
+            shell.Children.Add(frame);
+            var root = new Grid();
+            frame.Child = root;
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            var head = new DockPanel();
-            head.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
-            {
-                if (e.ButtonState == MouseButtonState.Pressed) { try { DragMove(); } catch { } }
-            };
-            var title = new TextBlock
-            {
-                Text = Strings.T("font.title"),
-                FontSize = 15,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Color.FromRgb(242, 243, 245)),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            var close = new Border
-            {
-                Width = 26, Height = 26,
-                CornerRadius = new CornerRadius(7),
-                Background = new SolidColorBrush(Color.FromArgb(20, 255, 255, 255)),
-                Child = new TextBlock
-                {
-                    Text = "\u00d7", FontSize = 15, Foreground = new SolidColorBrush(Color.FromRgb(210, 213, 218)),
-                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
-                }
-            };
-            // The header's DragMove captures the mouse on press, so a close that waits for the
-            // Up event never fires; take the press in the tunnel phase like ColorLibraryWindow.
-            close.PreviewMouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
-            {
-                e.Handled = true;
-                Close();
-            };
-            DockPanel.SetDock(close, Dock.Right);
-            head.Children.Add(close);
-            head.Children.Add(title);
+            DockPanel head = StudioKit.DialogHeader(this, "TYPE LIBRARY", Strings.T("font.title"), delegate { Close(); });
+            head.Margin = new Thickness(0, 0, 0, 14);
             Grid.SetRow(head, 0);
             root.Children.Add(head);
 
             _search.Text = "";
-            _search.Height = 32;
-            _search.Margin = new Thickness(0, 12, 0, 12);
-            _search.Padding = new Thickness(10, 0, 10, 0);
+            _search.Height = 36;
+            _search.Padding = new Thickness(0, 0, 0, 0);
             _search.FontSize = 12.5;
-            _search.Foreground = new SolidColorBrush(Color.FromRgb(232, 234, 238));
-            _search.Background = new SolidColorBrush(Color.FromArgb(18, 255, 255, 255));
-            _search.BorderBrush = new SolidColorBrush(Color.FromArgb(34, 255, 255, 255));
-            _search.BorderThickness = new Thickness(1);
-            _search.CaretBrush = Brushes.White;
+            _search.Foreground = StudioKit.B(StudioPalette.Ink);
+            _search.Background = Brushes.Transparent;
+            _search.BorderBrush = Brushes.Transparent;
+            _search.BorderThickness = new Thickness(0);
+            _search.CaretBrush = StudioKit.B(StudioPalette.Teal);
             _search.ToolTip = Strings.T("font.search");
-            _search.TextChanged += delegate { Fill(); };
-            Grid.SetRow(_search, 1);
-            root.Children.Add(_search);
-
-            var scroll = new ScrollViewer
+            var placeholder = StudioKit.Label(Strings.T("font.search"), 12.5, StudioPalette.Faint, FontWeights.Normal);
+            placeholder.Margin = new Thickness(12, 0, 0, 0);
+            placeholder.IsHitTestVisible = false;
+            var searchWrap = new Border
             {
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                Content = _list
+                Height = 38, CornerRadius = new CornerRadius(11),
+                Background = StudioKit.B(StudioPalette.SurfaceAlt),
+                BorderBrush = StudioKit.B(StudioPalette.Line),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(11, 0, 11, 0),
+                Margin = new Thickness(0, 0, 0, 14)
             };
+            var searchLayer = new Grid();
+            searchLayer.Children.Add(_search);
+            searchLayer.Children.Add(placeholder);
+            searchWrap.Child = searchLayer;
+            _search.GotFocus += delegate { searchWrap.BorderBrush = StudioKit.B(StudioPalette.Teal); };
+            _search.LostFocus += delegate { searchWrap.BorderBrush = StudioKit.B(StudioPalette.Line); };
+            _search.TextChanged += delegate
+            {
+                placeholder.Visibility = string.IsNullOrEmpty(_search.Text) ? Visibility.Visible : Visibility.Collapsed;
+                Fill();
+            };
+            Grid.SetRow(searchWrap, 1);
+            root.Children.Add(searchWrap);
+
+            FrameworkElement scrollHost;
+            _list.Margin = new Thickness(0, 0, 10, 0);
+            UiKit.Scroll(UiTheme.Light(), _list, StudioPalette.Surface, out scrollHost);
             var host = new Grid();
-            host.Children.Add(scroll);
+            host.Children.Add(scrollHost);
             _empty.Text = Strings.T("font.empty");
             _empty.FontSize = 12;
-            _empty.Foreground = new SolidColorBrush(Color.FromArgb(150, 255, 255, 255));
-            _empty.Margin = new Thickness(2, 8, 0, 0);
+            _empty.Foreground = StudioKit.B(StudioPalette.Faint);
+            _empty.Margin = new Thickness(2, 12, 0, 0);
             _empty.Visibility = Visibility.Collapsed;
             host.Children.Add(_empty);
             Grid.SetRow(host, 2);
@@ -183,14 +182,16 @@ namespace Amc
                 Text = Strings.T("font.hint"),
                 FontSize = 11,
                 TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 10, 0, 0),
-                Foreground = new SolidColorBrush(Color.FromArgb(135, 255, 255, 255))
+                LineHeight = 17,
+                LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+                Margin = new Thickness(0, 12, 0, 0),
+                Foreground = StudioKit.B(StudioPalette.Faint)
             };
             Grid.SetRow(hint, 3);
             root.Children.Add(hint);
 
             Fill();
-            return root;
+            return shell;
         }
 
         void Fill()
@@ -225,14 +226,22 @@ namespace Amc
             bool selected = def ? _current.Length == 0 : string.Equals(_current, it.Canonical, StringComparison.OrdinalIgnoreCase);
             var border = new Border
             {
-                Height = 42,
-                Margin = new Thickness(0, 0, 0, 4),
-                CornerRadius = new CornerRadius(7),
-                Background = new SolidColorBrush(selected ? Color.FromArgb(32, 255, 255, 255) : Color.FromArgb(10, 255, 255, 255)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(selected ? (byte)90 : (byte)16, 255, 255, 255)),
+                Height = 44,
+                Margin = new Thickness(0, 0, 2, 6),
+                CornerRadius = new CornerRadius(11),
+                Background = StudioKit.B(selected ? StudioPalette.TealSoft : StudioPalette.SurfaceAlt),
+                BorderBrush = StudioKit.B(selected ? StudioPalette.Teal : StudioPalette.Line),
                 BorderThickness = new Thickness(1),
-                Padding = new Thickness(10, 0, 10, 0)
+                Padding = new Thickness(12, 0, 12, 0),
+                Cursor = Cursors.Hand
             };
+            if (!selected)
+            {
+                var bg = new SolidColorBrush(StudioPalette.SurfaceAlt);
+                border.Background = bg;
+                border.MouseEnter += delegate { UiMotion.Color(bg, StudioPalette.PaperDeep, 140); border.BorderBrush = StudioKit.B(StudioPalette.LineStrong); };
+                border.MouseLeave += delegate { UiMotion.Color(bg, StudioPalette.SurfaceAlt, 180); border.BorderBrush = StudioKit.B(StudioPalette.Line); };
+            }
             var line = new DockPanel { LastChildFill = true };
             var name = new TextBlock
             {
@@ -240,7 +249,7 @@ namespace Amc
                 FontSize = 15,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                Foreground = new SolidColorBrush(Color.FromRgb(235, 237, 240))
+                Foreground = StudioKit.B(StudioPalette.Ink)
             };
             name.FontFamily = def ? new FontFamily("Microsoft YaHei UI") : it.Family;
             var sample = new TextBlock
@@ -250,7 +259,7 @@ namespace Amc
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 Margin = new Thickness(12, 0, 0, 0),
-                Foreground = new SolidColorBrush(Color.FromArgb(140, 255, 255, 255))
+                Foreground = StudioKit.B(selected ? StudioPalette.Teal : StudioPalette.Faint)
             };
             sample.FontFamily = def ? new FontFamily("Microsoft YaHei UI") : it.Family;
             DockPanel.SetDock(sample, Dock.Right);

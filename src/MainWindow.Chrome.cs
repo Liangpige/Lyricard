@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // MainWindow.cs
 //
 /// The control panel (640x480, four pages: home / look / lyrics / about) plus the
@@ -50,31 +50,36 @@ namespace Amc
         {
             var host = new Border
             {
-                Width = 30,
-                Height = 30,
-                CornerRadius = new CornerRadius(6),
+                Width = 31,
+                Height = 31,
+                CornerRadius = new CornerRadius(10),
                 Background = Brushes.Transparent,
-                Margin = new Thickness(2, 0, 0, 0)
+                Margin = new Thickness(3, 0, 0, 0),
+                Cursor = Cursors.Hand
             };
-            var canvas = new Canvas { Width = 30, Height = 30 };
+            var canvas = new Canvas { Width = 31, Height = 31 };
 
             if (kind == "min")
             {
-                var l = new Line { X1 = 10, Y1 = 15, X2 = 20, Y2 = 15, Stroke = new SolidColorBrush(TextDim), StrokeThickness = 1.3 };
+                var l = new Line { X1 = 11, Y1 = 16, X2 = 20, Y2 = 16, Stroke = new SolidColorBrush(TextDim), StrokeThickness = 1.45 };
                 l.StrokeStartLineCap = PenLineCap.Round;
                 l.StrokeEndLineCap = PenLineCap.Round;
                 canvas.Children.Add(l);
             }
             else
             {
-                canvas.Children.Add(new Line { X1 = 11, Y1 = 11, X2 = 19, Y2 = 19, Stroke = new SolidColorBrush(TextDim), StrokeThickness = 1.3 });
-                canvas.Children.Add(new Line { X1 = 19, Y1 = 11, X2 = 11, Y2 = 19, Stroke = new SolidColorBrush(TextDim), StrokeThickness = 1.3 });
+                var x1 = new Line { X1 = 12, Y1 = 12, X2 = 19, Y2 = 19, Stroke = new SolidColorBrush(TextDim), StrokeThickness = 1.45 };
+                var x2 = new Line { X1 = 19, Y1 = 12, X2 = 12, Y2 = 19, Stroke = new SolidColorBrush(TextDim), StrokeThickness = 1.45 };
+                x1.StrokeStartLineCap = PenLineCap.Round; x1.StrokeEndLineCap = PenLineCap.Round;
+                x2.StrokeStartLineCap = PenLineCap.Round; x2.StrokeEndLineCap = PenLineCap.Round;
+                canvas.Children.Add(x1);
+                canvas.Children.Add(x2);
             }
 
             host.Child = canvas;
             // Kit motion: a fast wash on the way in, a slower one going out, and the glyph
             // brightens with it so the button reads as one surface.
-            var chromeBg = new SolidColorBrush(Color.FromArgb(0, 255, 255, 255));
+            var chromeBg = new SolidColorBrush(Color.FromArgb(0, 24, 40, 34));
             host.Background = chromeBg;
             var glyphInk = new SolidColorBrush(TextDim);
             foreach (var child in canvas.Children)
@@ -84,12 +89,12 @@ namespace Amc
             }
             host.MouseEnter += delegate
             {
-                UiMotion.Color(chromeBg, Color.FromArgb(26, 255, 255, 255), _kit.MotionFast);
-                UiMotion.Color(glyphInk, TextMain, _kit.MotionFast);
+                UiMotion.Color(chromeBg, StudioPalette.PaperDeep, _kit.MotionFast);
+                UiMotion.Color(glyphInk, kind == "close" ? StudioPalette.Danger : StudioPalette.Ink, _kit.MotionFast);
             };
             host.MouseLeave += delegate
             {
-                UiMotion.Color(chromeBg, Color.FromArgb(0, 255, 255, 255), _kit.MotionBase);
+                UiMotion.Color(chromeBg, Color.FromArgb(0, 24, 40, 34), _kit.MotionBase);
                 UiMotion.Color(glyphInk, TextDim, _kit.MotionBase);
             };
             // Minimise/close glyphs are text too -- dip the opacity instead of scaling it.

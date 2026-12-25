@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // MotionPage.Slider.cs  ·  anchor row, target defaults and the generic slider row.
 // ---------------------------------------------------------------------------
 using System;
@@ -34,8 +34,8 @@ namespace Amc
                         Height = 10.0,
                         Margin = new Thickness(3),
                         CornerRadius = new CornerRadius(5),
-                        Background = new SolidColorBrush(on ? Color.FromRgb(246, 247, 249) : Color.FromArgb(60, 255, 255, 255)),
-                        BorderBrush = new SolidColorBrush(Color.FromArgb((byte)(on ? 220 : 30), 255, 255, 255)),
+            Background = StudioKit.B(on ? StudioPalette.Teal : StudioPalette.PaperDeep),
+            BorderBrush = StudioKit.B(on ? StudioPalette.Teal : StudioPalette.LineStrong),
                         BorderThickness = new Thickness(1),
                         Cursor = Cursors.Hand
                     };
@@ -50,8 +50,8 @@ namespace Amc
                         for (int k = 0; k < marks.Count; k++)
                         {
                             bool sel = k == marks.IndexOf(dot);
-                            marks[k].Background = new SolidColorBrush(sel ? Color.FromRgb(246, 247, 249) : Color.FromArgb(60, 255, 255, 255));
-                            marks[k].BorderBrush = new SolidColorBrush(Color.FromArgb((byte)(sel ? 220 : 30), 255, 255, 255));
+                marks[k].Background = StudioKit.B(sel ? StudioPalette.Teal : StudioPalette.PaperDeep);
+                marks[k].BorderBrush = StudioKit.B(sel ? StudioPalette.Teal : StudioPalette.LineStrong);
                         }
                         _cfg.SaveDebounced();
                     };

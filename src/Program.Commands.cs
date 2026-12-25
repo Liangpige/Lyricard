@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // Program.Commands.cs
 //
 /// The one-shot command line modes (--lyrtest, --apply-update, --ensure, --updcheck,
@@ -279,7 +279,7 @@ namespace Amc
             }
             if (!am) return;
             bool createdNew;
-            using (var mutex = new Mutex(true, SingleInstanceMutex, out createdNew))
+            using (var mutex = new Mutex(true, InstanceMutex, out createdNew))
             {
                 if (!createdNew) return;
                 try { mutex.ReleaseMutex(); } catch { }

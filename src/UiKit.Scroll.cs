@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -25,6 +25,15 @@ namespace Amc
         /// </remarks>
         public static ScrollViewer Scroll(UiTheme t, UIElement child, Color background, out FrameworkElement hostView)
         {
+            return Scroll(t, child, background, out hostView,
+                Color.FromArgb(105, 181, 164, 139), Color.FromArgb(205, 207, 184, 141));
+        }
+
+        /// <summary>Same thin indicator, with the ink colours chosen by the caller. The default
+        /// is aged brass on the studio's ink-green charcoal; documents keep their own shade.</summary>
+        public static ScrollViewer Scroll(UiTheme t, UIElement child, Color background, out FrameworkElement hostView,
+            Color thumbColor, Color thumbHover)
+        {
             var sv = new ScrollViewer();
             sv.Background = t.Brush(background);
             sv.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
@@ -38,7 +47,7 @@ namespace Amc
             thumb.CornerRadius = new CornerRadius(2);
             thumb.HorizontalAlignment = HorizontalAlignment.Right;
             thumb.VerticalAlignment = VerticalAlignment.Top;
-            thumb.Background = t.Brush(Color.FromArgb(92, 255, 255, 255));
+            thumb.Background = t.Brush(thumbColor);
             thumb.Visibility = Visibility.Collapsed;
             thumb.Cursor = Cursors.Hand;
             // A little air from the frame, so the handle reads as an object rather than an edge.
@@ -47,7 +56,7 @@ namespace Amc
             var host = new Grid();
             host.Children.Add(sv);
             host.Children.Add(thumb);
-            WireThumb(t, sv, thumb);
+            WireThumb(t, sv, thumb, thumbColor, thumbHover);
             SmoothWheel(sv);
             // Callers add hostView (the shell places a Border and a ContentControl around it) while
             // keeping the ScrollViewer itself, which is what the page asks for offsets.
@@ -163,7 +172,7 @@ namespace Amc
             };
         }
 
-        static void WireThumb(UiTheme t, ScrollViewer sv, Border thumb)
+        static void WireThumb(UiTheme t, ScrollViewer sv, Border thumb, Color thumbColor, Color thumbHover)
         {
             Action place = delegate
             {
@@ -211,8 +220,8 @@ namespace Amc
                 dragging = false;
                 thumb.ReleaseMouseCapture();
             };
-            thumb.MouseEnter += delegate { UiMotion.Color((SolidColorBrush)thumb.Background, Color.FromArgb(150, 255, 255, 255), t.MotionFast); };
-            thumb.MouseLeave += delegate { UiMotion.Color((SolidColorBrush)thumb.Background, Color.FromArgb(92, 255, 255, 255), t.MotionBase); };
+            thumb.MouseEnter += delegate { UiMotion.Color((SolidColorBrush)thumb.Background, thumbHover, t.MotionFast); };
+            thumb.MouseLeave += delegate { UiMotion.Color((SolidColorBrush)thumb.Background, thumbColor, t.MotionBase); };
             place();
         }
 

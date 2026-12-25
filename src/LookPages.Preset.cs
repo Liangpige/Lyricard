@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // LookPages.cs
 //
 // The appearance tab is eleven stops, one page each:
@@ -38,10 +38,12 @@ namespace Amc
                 FontSize = 12,
                 Padding = new Thickness(8, 3, 8, 3),
                 Foreground = new SolidColorBrush(TextMain),
-                Background = new SolidColorBrush(Color.FromArgb(255, 28, 28, 32)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)),
+                Background = new SolidColorBrush(StudioPalette.SurfaceAlt),
+                BorderBrush = new SolidColorBrush(StudioPalette.LineStrong),
                 BorderThickness = new Thickness(1),
                 CaretBrush = new SolidColorBrush(TextMain),
+                SelectionBrush = new SolidColorBrush(StudioPalette.Accent),
+                VerticalContentAlignment = VerticalAlignment.Center,
                 ToolTip = Strings.T("preset.prompt")
             };
             saveRow.Children.Add(nameBox);
@@ -110,10 +112,12 @@ namespace Amc
         {
             var row = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(18, 255, 255, 255)),
-                CornerRadius = new CornerRadius(7),
-                Padding = new Thickness(10, 6, 8, 6),
-                Margin = new Thickness(0, 0, 0, 5)
+                Background = new SolidColorBrush(StudioPalette.SurfaceAlt),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(130, StudioPalette.Line.R, StudioPalette.Line.G, StudioPalette.Line.B)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(11),
+                Padding = new Thickness(11, 6, 8, 6),
+                Margin = new Thickness(0, 0, 0, 6)
             };
             var g = new Grid();
             g.ColumnDefinitions.Add(new ColumnDefinition());
@@ -128,6 +132,8 @@ namespace Amc
                 Foreground = new SolidColorBrush(TextMain),
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
+                CaretBrush = new SolidColorBrush(StudioPalette.Accent),
+                SelectionBrush = new SolidColorBrush(StudioPalette.Accent),
                 Padding = new Thickness(0),
                 VerticalContentAlignment = VerticalAlignment.Center,
                 ToolTip = Strings.T("preset.renameHint")

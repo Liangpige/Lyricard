@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // ColorPage.cs  ·  the full-page colour picker (replaces ColorLibraryWindow).
 //
 // A colour row's "..." chip opens this as a temporary appearance stop
@@ -36,6 +36,8 @@ namespace Amc
         int _cpA = 255;
         WriteableBitmap _cpBmp;
         Border _cpCursor, _cpHueMark, _cpAlphaMark;
+        TextBlock _cpReadout;
+        LinearGradientBrush _cpAlphaBrush;
         Border _cpPreviewNew;
         TextBox _cpHex, _cpRBox, _cpGBox, _cpBBox, _cpABox;
         Action<double> _cpSetR, _cpSetG, _cpSetB, _cpSetA;
@@ -61,6 +63,13 @@ namespace Amc
             _pageSwitch = true;
             _scrollTopOnce = true;
             SetPage("look");
+        }
+
+        /// <summary>QA-only entry used by --studio-color: show the picker with any sample
+        /// colour, optionally with alpha, without touching the saved configuration.</summary>
+        public void ShowColorStudy(string title, string current, bool allowAlpha)
+        {
+            OpenColorPage(title, current, null, allowAlpha);
         }
 
         Color CpColor()
@@ -102,8 +111,8 @@ namespace Amc
         static Brush CpChecker()
         {
             var group = new DrawingGroup();
-            var dark = new SolidColorBrush(Color.FromRgb(0x2E, 0x31, 0x35));
-            var light = new SolidColorBrush(Color.FromRgb(0x3A, 0x3D, 0x42));
+            var dark = new SolidColorBrush(Color.FromRgb(0x1C, 0x28, 0x24));
+            var light = new SolidColorBrush(Color.FromRgb(0x2C, 0x3D, 0x35));
             group.Children.Add(new GeometryDrawing(light, null, new RectangleGeometry(new Rect(0, 0, 8, 8))));
             group.Children.Add(new GeometryDrawing(dark, null, new RectangleGeometry(new Rect(0, 0, 4, 4))));
             group.Children.Add(new GeometryDrawing(dark, null, new RectangleGeometry(new Rect(4, 4, 4, 4))));
@@ -120,16 +129,16 @@ namespace Amc
         {
             var b = new Border
             {
-                Width = 120.0,
-                Height = 46.0,
-                CornerRadius = new CornerRadius(6),
+                Width = 132.0,
+                Height = 50.0,
+                CornerRadius = new CornerRadius(10),
                 BorderThickness = new Thickness(1),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)),
+                BorderBrush = StudioKit.B(StudioPalette.LineStrong),
                 Background = CpChecker()
             };
             b.Child = new Border
             {
-                CornerRadius = new CornerRadius(5),
+                CornerRadius = new CornerRadius(8),
                 Background = new SolidColorBrush(c)
             };
             return b;
@@ -137,19 +146,26 @@ namespace Amc
 
         TextBox CpBox(string text, double width)
         {
-            return new TextBox
+            var tb = new TextBox
             {
                 Text = text,
                 Width = width,
-                Background = new SolidColorBrush(Color.FromArgb(18, 255, 255, 255)),
-                Foreground = new SolidColorBrush(TextMain),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(34, 255, 255, 255)),
+                Height = 28.0,
+                Background = StudioKit.B(StudioPalette.SurfaceAlt),
+                Foreground = StudioKit.B(StudioPalette.Ink),
+                BorderBrush = StudioKit.B(StudioPalette.LineStrong),
                 BorderThickness = new Thickness(1),
-                CaretBrush = new SolidColorBrush(TextMain),
-                Padding = new Thickness(5, 2, 5, 2),
+                CaretBrush = StudioKit.B(StudioPalette.Ink),
+                SelectionBrush = StudioKit.B(StudioPalette.Accent),
+                Padding = new Thickness(5, 3, 5, 2),
+                FontSize = 11.2,
                 FontFamily = new FontFamily("Consolas, Segoe UI"),
+                TextAlignment = width <= 60 ? TextAlignment.Center : TextAlignment.Left,
                 VerticalContentAlignment = VerticalAlignment.Center
             };
+            tb.GotFocus += delegate { tb.BorderBrush = StudioKit.B(StudioPalette.Teal); };
+            tb.LostFocus += delegate { tb.BorderBrush = StudioKit.B(StudioPalette.LineStrong); };
+            return tb;
         }
 
         Grid CpBar(double max, double value, Action<double> changed, out Action<double> setter)
@@ -161,7 +177,7 @@ namespace Amc
                 Height = 4,
                 CornerRadius = new CornerRadius(2),
                 VerticalAlignment = VerticalAlignment.Center,
-                Background = new SolidColorBrush(Color.FromArgb(44, 255, 255, 255))
+                Background = StudioKit.B(StudioPalette.PaperDeep)
             };
             g.Children.Add(track);
             var fill = new Border
@@ -170,7 +186,7 @@ namespace Amc
                 CornerRadius = new CornerRadius(2),
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Left,
-                Background = new SolidColorBrush(Color.FromArgb(200, 246, 247, 249))
+                Background = StudioKit.B(StudioPalette.Teal)
             };
             g.Children.Add(fill);
             var knob = new Border
@@ -180,7 +196,9 @@ namespace Amc
                 CornerRadius = new CornerRadius(KNOB / 2.0),
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Left,
-                Background = new SolidColorBrush(Color.FromRgb(246, 247, 249))
+                Background = StudioKit.B(StudioPalette.Surface),
+                BorderBrush = StudioKit.B(StudioPalette.Teal),
+                BorderThickness = new Thickness(2)
             };
             g.Children.Add(knob);
 
@@ -234,11 +252,27 @@ namespace Amc
             try
             {
                 Color c = CpColor();
-                if (_cpPreviewNew != null) _cpPreviewNew.Background = new SolidColorBrush(c);
+                // The outer swatch keeps its warm checker; only the inner layer takes the live colour.
+                if (_cpPreviewNew != null)
+                {
+                    Border inner = _cpPreviewNew.Child as Border;
+                    if (inner != null) inner.Background = new SolidColorBrush(c);
+                }
+                if (_cpAlphaBrush != null && _cpAlphaBrush.GradientStops.Count >= 2)
+                {
+                    _cpAlphaBrush.GradientStops[0].Color = Color.FromArgb(0, c.R, c.G, c.B);
+                    _cpAlphaBrush.GradientStops[1].Color = Color.FromArgb(255, c.R, c.G, c.B);
+                }
+                if (_cpReadout != null)
+                {
+                    _cpReadout.Text = "H " + Math.Round(_cpH).ToString("000", CultureInfo.InvariantCulture) + "\u00b0"
+                        + "   S " + Math.Round(_cpS * 100.0).ToString("000", CultureInfo.InvariantCulture) + "%"
+                        + "   V " + Math.Round(_cpV * 100.0).ToString("000", CultureInfo.InvariantCulture) + "%";
+                }
                 if (_cpCursor != null)
                 {
-                    Canvas.SetLeft(_cpCursor, _cpS * (CpW - 1.0) - 7.0);
-                    Canvas.SetTop(_cpCursor, (1.0 - _cpV) * (CpH - 1.0) - 7.0);
+                    Canvas.SetLeft(_cpCursor, _cpS * (CpW - 1.0) - 8.0);
+                    Canvas.SetTop(_cpCursor, (1.0 - _cpV) * (CpH - 1.0) - 8.0);
                 }
                 if (_cpHueMark != null) _cpHueMark.Margin = new Thickness(_cpH / 360.0 * (CpW - 10.0), 0, 0, 0);
                 if (_cpAlphaMark != null) _cpAlphaMark.Margin = new Thickness(_cpA / 255.0 * (CpW - 10.0), 0, 0, 0);
@@ -297,12 +331,22 @@ namespace Amc
                 if (e.Key == Key.Enter) { CpCommitBox(tb, which); e.Handled = true; }
             };
             tb.LostFocus += delegate { CpCommitBox(tb, which); };
-            var wrap = new StackPanel { Orientation = Orientation.Horizontal };
+            var wrap = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             wrap.Children.Add(bar);
             TextBlock sp = new TextBlock { Width = 8.0 };
             wrap.Children.Add(sp);
             wrap.Children.Add(tb);
-            return Row(label, wrap);
+            // Two channel cells share a row; a fixed 44 DIP label column keeps all
+            // four bars aligned without relying on the wider generic Row helper.
+            var row = new Grid { VerticalAlignment = VerticalAlignment.Center };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44.0) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            TextBlock cap = StudioKit.Label(label, 10.8, StudioPalette.Muted, FontWeights.Normal);
+            cap.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(cap);
+            Grid.SetColumn(wrap, 1);
+            row.Children.Add(wrap);
+            return row;
         }
 
         void CpCommitBox(TextBox tb, int which)
@@ -318,31 +362,55 @@ namespace Amc
             CpFlushLive();
         }
 
+        /// <summary>The colour study: an ink-green atelier with two swatches, an HSV
+        /// plate, compact channel controls and one quiet footer. Everything previews live;
+        /// only Confirm writes the colour and records it in recents.</summary>
         UIElement ColorStop(StackPanel box)
         {
-            box.Children.Add(Section(_cpTitle));
+            var main = new StackPanel();
+            main.Children.Add(StudioKit.Overline("COLOR STUDY", StudioPalette.Brass));
+            string title = string.IsNullOrEmpty(_cpTitle) ? Strings.T("color.studio.fallback") : _cpTitle;
+            TextBlock heading = StudioKit.Label(title, 18.5, StudioPalette.Ink, FontWeights.SemiBold);
+            heading.Margin = new Thickness(0, 3, 0, 9);
+            main.Children.Add(heading);
 
-            // preview: current | new | hex
-            var prev = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
-            Border cur = CpSwatch(CpColorOf(_cpOriginal));
-            prev.Children.Add(cur);
-            var sp1 = new TextBlock { Width = 10.0 };
-            prev.Children.Add(sp1);
+            // original | live preview | hex
+            var preview = new Grid();
+            preview.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            preview.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            preview.ColumnDefinitions.Add(new ColumnDefinition());
+            StackPanel original = CpPreviewGroup(Strings.T("color.studio.original"), CpSwatch(CpColorOf(_cpOriginal)));
+            original.Margin = new Thickness(0, 0, 14, 0);
+            preview.Children.Add(original);
             _cpPreviewNew = CpSwatch(CpColor());
-            prev.Children.Add(_cpPreviewNew);
-            var sp2 = new TextBlock { Width = 12.0 };
-            prev.Children.Add(sp2);
+            StackPanel live = CpPreviewGroup(Strings.T("color.studio.live"), _cpPreviewNew);
+            Grid.SetColumn(live, 1);
+            preview.Children.Add(live);
+            var hexGroup = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            TextBlock hexCap = StudioKit.Overline(Strings.T("color.studio.hex"), StudioPalette.Faint);
+            hexCap.Margin = new Thickness(0, 0, 0, 5);
+            hexGroup.Children.Add(hexCap);
             _cpHex = CpBox(ColorPicker.FormatHex(CpColor(), _cpAlphaOk), 112.0);
-            _cpHex.VerticalAlignment = VerticalAlignment.Center;
             _cpHex.KeyDown += delegate(object s, KeyEventArgs e)
             {
                 if (e.Key == Key.Enter) { CpCommitHex(); e.Handled = true; }
             };
             _cpHex.LostFocus += delegate { CpCommitHex(); };
-            prev.Children.Add(_cpHex);
-            box.Children.Add(prev);
+            hexGroup.Children.Add(_cpHex);
+            Grid.SetColumn(hexGroup, 2);
+            preview.Children.Add(hexGroup);
+            main.Children.Add(preview);
+            main.Children.Add(new Border { Height = 1, Background = StudioKit.B(StudioPalette.Line), Margin = new Thickness(0, 12, 0, 11) });
 
-            // the HSV square + hue/alpha bars
+            // The HSV plate sits in a shallow warm well, like a colour chart on a workbench.
+            var well = new Border
+            {
+                Background = StudioKit.B(StudioPalette.SurfaceAlt),
+                BorderBrush = StudioKit.B(StudioPalette.Line),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(14),
+                Padding = new Thickness(10)
+            };
             _cpBmp = new WriteableBitmap((int)CpW, (int)CpH, 96, 96, PixelFormats.Bgra32, null);
             ColorPicker.FillSquare(_cpBmp, _cpH);
             var img = new Image { Width = CpW, Height = CpH, Stretch = Stretch.Fill, Source = _cpBmp };
@@ -350,13 +418,20 @@ namespace Amc
             var layer = new Canvas { Width = CpW, Height = CpH, Background = Brushes.Transparent, Cursor = Cursors.Cross };
             _cpCursor = new Border
             {
-                Width = 14.0, Height = 14.0, CornerRadius = new CornerRadius(7),
-                BorderThickness = new Thickness(2),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(255, 255, 255)),
-                IsHitTestVisible = false
+                Width = 16.0, Height = 16.0, CornerRadius = new CornerRadius(8),
+                BorderThickness = new Thickness(1),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(170, 5, 10, 9)),
+                IsHitTestVisible = false,
+                Child = new Border
+                {
+                    Margin = new Thickness(1), CornerRadius = new CornerRadius(7),
+                    BorderThickness = new Thickness(2),
+                    BorderBrush = new SolidColorBrush(Color.FromRgb(255, 250, 240))
+                }
             };
             layer.Children.Add(_cpCursor);
             var square = new Grid { Width = CpW, Height = CpH, HorizontalAlignment = HorizontalAlignment.Left };
+            square.Clip = new RectangleGeometry(new Rect(0, 0, CpW, CpH), 10, 10);
             square.Children.Add(img);
             square.Children.Add(layer);
 
@@ -376,7 +451,6 @@ namespace Amc
                 CpFlushLive();
             };
 
-            // hue gradient bar
             var hueBrush = new LinearGradientBrush();
             hueBrush.StartPoint = new Point(0, 0.5);
             hueBrush.EndPoint = new Point(1, 0.5);
@@ -385,7 +459,7 @@ namespace Amc
             hueBrush.Freeze();
             Border hueTrack = CpGradientBar(hueBrush);
             _cpHueMark = CpBarMark(hueTrack);
-            var hueHost = new Grid { Width = CpW, Height = 16, HorizontalAlignment = HorizontalAlignment.Left, Cursor = Cursors.Hand, Margin = new Thickness(0, 10, 0, 0) };
+            var hueHost = new Grid { Width = CpW, Height = 18, HorizontalAlignment = HorizontalAlignment.Left, Cursor = Cursors.Hand };
             hueHost.Children.Add(hueTrack);
             hueHost.Children.Add(_cpHueMark);
             bool hueDown = false;
@@ -393,52 +467,105 @@ namespace Amc
             hueHost.MouseMove += delegate(object s, MouseEventArgs e) { if (hueDown) CpHueFromPoint(hueHost, e); };
             hueHost.MouseLeftButtonUp += delegate { if (hueDown) { hueDown = false; hueHost.ReleaseMouseCapture(); CpFlushLive(); } };
 
-            var bars = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(12, 0, 0, 0) };
+            var bars = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            TextBlock hueCap = StudioKit.Overline(Strings.T("color.studio.hue"), StudioPalette.Faint);
+            hueCap.Margin = new Thickness(0, 0, 0, 5);
+            bars.Children.Add(hueCap);
             bars.Children.Add(hueHost);
 
             if (_cpAlphaOk)
             {
                 Color c = CpColor();
-                var ab = new LinearGradientBrush();
-                ab.StartPoint = new Point(0, 0.5);
-                ab.EndPoint = new Point(1, 0.5);
-                ab.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 0.0));
-                ab.GradientStops.Add(new GradientStop(Color.FromArgb(255, c.R, c.G, c.B), 1.0));
-                ab.Freeze();
-                Border alphaTrack = CpGradientBar(ab);
+                _cpAlphaBrush = new LinearGradientBrush();
+                _cpAlphaBrush.StartPoint = new Point(0, 0.5);
+                _cpAlphaBrush.EndPoint = new Point(1, 0.5);
+                _cpAlphaBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 0.0));
+                _cpAlphaBrush.GradientStops.Add(new GradientStop(Color.FromArgb(255, c.R, c.G, c.B), 1.0));
+                // Alpha fades over the checker, so transparency is visible before it is applied.
+                var alphaTrack = new Grid { Width = CpW, Height = 14.0, HorizontalAlignment = HorizontalAlignment.Left };
+                alphaTrack.Children.Add(new Border { CornerRadius = new CornerRadius(4), Background = CpChecker() });
+                alphaTrack.Children.Add(new Border { CornerRadius = new CornerRadius(4), Background = _cpAlphaBrush });
                 _cpAlphaMark = CpBarMark(alphaTrack);
-                var alphaHost = new Grid { Width = CpW, Height = 16, HorizontalAlignment = HorizontalAlignment.Left, Cursor = Cursors.Hand, Margin = new Thickness(0, 8, 0, 0) };
+                var alphaHost = new Grid { Width = CpW, Height = 18, HorizontalAlignment = HorizontalAlignment.Left, Cursor = Cursors.Hand };
                 alphaHost.Children.Add(alphaTrack);
                 alphaHost.Children.Add(_cpAlphaMark);
                 bool alDown = false;
                 alphaHost.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { alDown = true; alphaHost.CaptureMouse(); CpAlphaFromPoint(alphaHost, e); };
                 alphaHost.MouseMove += delegate(object s, MouseEventArgs e) { if (alDown) CpAlphaFromPoint(alphaHost, e); };
                 alphaHost.MouseLeftButtonUp += delegate { if (alDown) { alDown = false; alphaHost.ReleaseMouseCapture(); CpFlushLive(); } };
+                TextBlock alphaCap = StudioKit.Overline(Strings.T("color.studio.alpha"), StudioPalette.Faint);
+                alphaCap.Margin = new Thickness(0, 14, 0, 5);
+                bars.Children.Add(alphaCap);
                 bars.Children.Add(alphaHost);
             }
 
-            var pickRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+            _cpReadout = StudioKit.Label("", 9.5, StudioPalette.Faint, FontWeights.Normal, "Consolas, Segoe UI");
+            _cpReadout.Margin = new Thickness(0, 15, 0, 0);
+            bars.Children.Add(_cpReadout);
+
+            var pickRow = new StackPanel { Orientation = Orientation.Horizontal };
             pickRow.Children.Add(square);
             pickRow.Children.Add(bars);
-            box.Children.Add(pickRow);
+            well.Child = pickRow;
+            main.Children.Add(well);
 
             int r = CpColor().R, g = CpColor().G, b = CpColor().B;
-            box.Children.Add(CpChannelRow(Strings.T("lbl.pickR"), r, 0, out _cpRBox, out _cpSetR));
-            box.Children.Add(CpChannelRow(Strings.T("lbl.pickG"), g, 1, out _cpGBox, out _cpSetG));
-            box.Children.Add(CpChannelRow(Strings.T("lbl.pickB"), b, 2, out _cpBBox, out _cpSetB));
-            if (_cpAlphaOk) box.Children.Add(CpChannelRow(Strings.T("lbl.pickAlpha"), _cpA, 3, out _cpABox, out _cpSetA));
+            var channels = new Grid { Margin = new Thickness(0, 10, 0, 0) };
+            channels.ColumnDefinitions.Add(new ColumnDefinition());
+            channels.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
+            channels.ColumnDefinitions.Add(new ColumnDefinition());
+            channels.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            channels.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            FrameworkElement cr = CpChannelRow(Strings.T("lbl.pickR"), r, 0, out _cpRBox, out _cpSetR);
+            cr.Margin = new Thickness(0, 0, 0, 8);
+            Grid.SetColumn(cr, 0); Grid.SetRow(cr, 0); channels.Children.Add(cr);
+            FrameworkElement cg = CpChannelRow(Strings.T("lbl.pickG"), g, 1, out _cpGBox, out _cpSetG);
+            cg.Margin = new Thickness(0, 0, 0, 8);
+            Grid.SetColumn(cg, 2); Grid.SetRow(cg, 0); channels.Children.Add(cg);
+            FrameworkElement cb = CpChannelRow(Strings.T("lbl.pickB"), b, 2, out _cpBBox, out _cpSetB);
+            Grid.SetColumn(cb, 0); Grid.SetRow(cb, 1); channels.Children.Add(cb);
+            if (_cpAlphaOk)
+            {
+                FrameworkElement ca = CpChannelRow(Strings.T("lbl.pickAlpha"), _cpA, 3, out _cpABox, out _cpSetA);
+                Grid.SetColumn(ca, 2); Grid.SetRow(ca, 1); channels.Children.Add(ca);
+            }
+            main.Children.Add(channels);
 
-            // recent colours
-            box.Children.Add(Section(Strings.T("lbl.pickRecent")));
-            var recents = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
+            var foot = new Grid { Margin = new Thickness(0, 10, 0, 0) };
+            foot.ColumnDefinitions.Add(new ColumnDefinition());
+            foot.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            TextBlock note = StudioKit.Hint(Strings.T("color.studio.note"));
+            note.VerticalAlignment = VerticalAlignment.Center;
+            note.TextWrapping = TextWrapping.Wrap;
+            note.Margin = new Thickness(0, 0, 12, 0);
+            foot.Children.Add(note);
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            Border cancel = StudioKit.Button(Strings.T("common.cancel"), delegate { CloseColorPage(false); }, "soft");
+            cancel.Margin = new Thickness(0, 0, 8, 0);
+            buttons.Children.Add(cancel);
+            buttons.Children.Add(StudioKit.Button(Strings.T("common.ok"), delegate { CloseColorPage(true); }, "primary"));
+            Grid.SetColumn(buttons, 1);
+            foot.Children.Add(buttons);
+            main.Children.Add(foot);
+            box.Children.Add(StudioKit.Card(main, 20, 18));
+
+            var recentBox = new StackPanel();
+            recentBox.Children.Add(StudioKit.Heading(Strings.T("lbl.pickRecent")));
+            var recents = new WrapPanel { Margin = new Thickness(0, 9, 0, 0) };
             string[] rs = (_cfg.RecentColors ?? "").Split(';');
             for (int i = 0; i < rs.Length; i++)
             {
                 Color rc;
                 if (!ColorPicker.ParseHex(rs[i], out rc)) continue;
-                Border dot = CpDot(rc, 24.0);
-                dot.Margin = new Thickness(0, 0, 6, 6);
+                Border dot = CpDot(rc, 26.0);
+                dot.Margin = new Thickness(0, 0, 7, 7);
                 dot.Cursor = Cursors.Hand;
+                dot.ToolTip = rs[i].Trim();
+                var st = new ScaleTransform(1.0, 1.0);
+                dot.RenderTransformOrigin = new Point(0.5, 0.5);
+                dot.RenderTransform = st;
+                dot.MouseEnter += delegate { UiMotion.Scale(st, 1.08, 110); };
+                dot.MouseLeave += delegate { UiMotion.Scale(st, 1.0, 160); };
                 string pick = rs[i].Trim();
                 dot.MouseLeftButtonUp += delegate
                 {
@@ -452,114 +579,16 @@ namespace Amc
                 recents.Children.Add(dot);
             }
             if (recents.Children.Count == 0)
-                recents.Children.Add(Hint(Strings.T("lbl.pickNoRecent")));
-            box.Children.Add(recents);
-
-            var foot = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
-            foot.Children.Add(Pill(Strings.T("common.cancel"), delegate { CloseColorPage(false); }, false));
-            var spc = new TextBlock { Width = 10.0 };
-            foot.Children.Add(spc);
-            foot.Children.Add(Pill(Strings.T("common.ok"), delegate { CloseColorPage(true); }, true));
-            box.Children.Add(foot);
+            {
+                TextBlock none = StudioKit.Hint(Strings.T("lbl.pickNoRecent"));
+                none.Margin = new Thickness(0, 8, 0, 0);
+                recents.Children.Add(none);
+            }
+            recentBox.Children.Add(recents);
+            box.Children.Add(StudioKit.Card(recentBox, 20, 16));
 
             CpSyncUi();
             return box;
-        }
-
-        static Color CpColorOf(string hex)
-        {
-            Color c;
-            if (!ColorPicker.ParseHex(hex, out c)) return Color.FromRgb(0xF2, 0xF3, 0xF5);
-            return c;
-        }
-
-        Border CpGradientBar(Brush fill)
-        {
-            return new Border
-            {
-                Width = CpW,
-                Height = 14.0,
-                CornerRadius = new CornerRadius(4),
-                Background = fill,
-                BorderThickness = new Thickness(1),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)),
-                HorizontalAlignment = HorizontalAlignment.Left
-            };
-        }
-
-        Border CpBarMark(FrameworkElement host)
-        {
-            return new Border
-            {
-                Width = 10.0,
-                Height = 18.0,
-                CornerRadius = new CornerRadius(3),
-                BorderThickness = new Thickness(2),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(255, 255, 255)),
-                Background = new SolidColorBrush(Color.FromArgb(60, 255, 255, 255)),
-                HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-        }
-
-        Border CpDot(Color c, double size)
-        {
-            var outer = new Border
-            {
-                Width = size,
-                Height = size,
-                CornerRadius = new CornerRadius(4),
-                Background = CpChecker(),
-                BorderThickness = new Thickness(1),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255))
-            };
-            outer.Child = new Border { CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(c) };
-            return outer;
-        }
-
-        void CpSquareFromPoint(Canvas layer, MouseEventArgs e)
-        {
-            Point p = e.GetPosition(layer);
-            _cpS = ColorPicker.Clamp(p.X / (CpW - 1.0), 0.0, 1.0);
-            _cpV = 1.0 - ColorPicker.Clamp(p.Y / (CpH - 1.0), 0.0, 1.0);
-            CpLiveApply();
-        }
-
-        void CpHueFromPoint(Grid host, MouseEventArgs e)
-        {
-            Point p = e.GetPosition(host);
-            double t = ColorPicker.Clamp((p.X - 5.0) / (CpW - 10.0), 0.0, 1.0);
-            _cpH = t * 360.0;
-            ColorPicker.FillSquare(_cpBmp, _cpH);
-            CpLiveApply();
-        }
-
-        void CpAlphaFromPoint(Grid host, MouseEventArgs e)
-        {
-            Point p = e.GetPosition(host);
-            double t = ColorPicker.Clamp((p.X - 5.0) / (CpW - 10.0), 0.0, 1.0);
-            _cpA = (int)Math.Round(t * 255.0);
-            CpLiveApply();
-        }
-
-        void CpCommitHex()
-        {
-            if (_cpSync || _cpHex == null) return;
-            Color c;
-            if (!ColorPicker.ParseHex(_cpHex.Text, out c))
-            {
-                CpSyncUi();
-                _cpHex.Text = ColorPicker.FormatHex(CpColor(), _cpAlphaOk);
-                return;
-            }
-            _cpA = _cpAlphaOk ? (int)c.A : 255;
-            ColorPicker.RgbToHsv(c.R / 255.0, c.G / 255.0, c.B / 255.0, out _cpH, out _cpS, out _cpV);
-            CpFlushLive();
-        }
-
-        void RefreshAlphaPreview()
-        {
-            CpSyncUi();
         }
     }
 }

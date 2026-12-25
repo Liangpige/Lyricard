@@ -30,15 +30,16 @@ namespace Amc
         const double NavH = 58;
         // Small and quiet, the way the harness window rounds itself; big enough to read at
         // 125% scaling but nowhere near the card's 18.
-        const double CornerR = 10;
+        const double CornerR = 14;
 
-        // Monochrome ramp: window, nav strip, hairline, then three text steps.
-        static readonly Color Bg = Color.FromRgb(14, 14, 16);
-        static readonly Color NavBg = Color.FromRgb(20, 20, 23);
-        static readonly Color Hair = Color.FromArgb(30, 255, 255, 255);
-        static readonly Color TextMain = Color.FromArgb(246, 246, 247, 249);
-        static readonly Color TextDim = Color.FromArgb(150, 224, 226, 230);
-        static readonly Color TextFaint = Color.FromArgb(96, 224, 226, 230);
+        // Studio palette: the same semantic slots the legacy look/motion pages still ask for,
+        // now with ink on warm paper instead of white on black.
+        static readonly Color Bg = StudioPalette.Paper;
+        static readonly Color NavBg = StudioPalette.Surface;
+        static readonly Color Hair = StudioPalette.Line;
+        static readonly Color TextMain = StudioPalette.Ink;
+        static readonly Color TextDim = StudioPalette.Muted;
+        static readonly Color TextFaint = StudioPalette.Faint;
 
         static MainWindow _open;
 
@@ -54,8 +55,17 @@ namespace Amc
         readonly Dictionary<string, Rectangle> _tabLine = new Dictionary<string, Rectangle>();
         readonly List<FrameworkElement> _tabBoxes = new List<FrameworkElement>();
         readonly List<FrameworkElement> _noDragZones = new List<FrameworkElement>();
+        // Sidebar tab parts and the mutable brushes they share with the icon canvas.
+        readonly Dictionary<string, SolidColorBrush> _studioNavBg = new Dictionary<string, SolidColorBrush>();
+        readonly Dictionary<string, SolidColorBrush> _studioNavFg = new Dictionary<string, SolidColorBrush>();
+        readonly Dictionary<string, SolidColorBrush> _studioNavIco = new Dictionary<string, SolidColorBrush>();
+        readonly Dictionary<string, TextBlock> _studioNavText = new Dictionary<string, TextBlock>();
+        readonly Dictionary<string, Canvas> _studioNavIcon = new Dictionary<string, Canvas>();
         System.Windows.Interop.HwndSourceHook _dpiHook;
         string _page = "home";
+        // Dynamic heading in the top-right header, rewritten whenever the page changes.
+        TextBlock _studioTitleText;
+        TextBlock _studioKickerText;
 
         public MainWindow(Config cfg, CardWindow card)
         {

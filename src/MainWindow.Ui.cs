@@ -1,114 +1,75 @@
 // ---------------------------------------------------------------------------
-// MainWindow.cs
+// MainWindow.Ui.cs
 //
-/// The control panel (640x480, four pages: home / look / lyrics / about) plus the
-/// hand-rolled WPF widgets and motion primitives the rest of the UI shares. No XAML,
-/// no third-party toolkit -- every control here is built in code.
+// Compatibility layer for the page builders that still speak the old form-helper
+// vocabulary (Section / Row / Stepper / Pill / Cards). Those helpers now delegate
+// to the studio kit and the warm-paper design, so the older appearance builders
+// inherit the new look without rewriting their entire configuration code.
 // ---------------------------------------------------------------------------
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.IO;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
-using System.Windows.Media.Imaging;
-using System.Windows.Markup;
 using System.Windows.Shapes;
-using System.Threading;
-using System.Windows.Threading;
 
 namespace Amc
 {
     public partial class MainWindow
     {
-
         static TextBlock Label(string text, double size, Color color, FontWeight weight)
         {
-            return new TextBlock
-            {
-                Text = text,
-                FontSize = size,
-                Foreground = new SolidColorBrush(color),
-                FontWeight = weight,
-                VerticalAlignment = VerticalAlignment.Center,
-                FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI")
-            };
+            return StudioKit.Label(text, size, color, weight);
         }
 
         TextBlock Body(string text, double size)
         {
             var t = Label(text, size, TextDim, FontWeights.Normal);
             t.TextWrapping = TextWrapping.Wrap;
-            t.Margin = new Thickness(0, 0, 0, 14);
+            t.LineHeight = Math.Max(16, size + 6);
+            t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            t.Margin = new Thickness(0, 0, 0, 10);
             return t;
         }
 
-        /// <summary>
-        /// Group heading. Every heading but the first on a page is preceded by a hairline, which is
-        /// what actually separates "groups" visually on a dark surface -- spacing alone was mushy.
-        /// </summary>
-        /// <summary>Bare 1px divider, same weight as the one <see cref="Section"/> draws, for
-        /// cases where two unrelated controls sit close together without a group heading.</summary>
         UIElement Rule()
         {
             var r = new Rectangle
             {
                 Height = 1,
-                Fill = new SolidColorBrush(Color.FromArgb(16, 255, 255, 255)),
-                Margin = new Thickness(0, 16, 0, 12)
+                Fill = StudioKit.B(StudioPalette.Line),
+                Margin = new Thickness(0, 10, 0, 10)
             };
             r.Tag = "rule";
             return r;
         }
 
+        /// <summary>Group heading; Cards() turns it into the title of the next paper card.</summary>
         UIElement Section(string text)
         {
-            var t = Label(text, 11, TextFaint, FontWeights.Normal);
-            t.Margin = new Thickness(0, 12, 0, 6);
-            // Tagged so PageFrame can regroup the page into cards without every call site
-            // knowing about it.
+            var t = Label(text, 13, StudioPalette.Ink, FontWeights.SemiBold);
             t.Tag = "section";
-            if (_sectionCount++ == 0) return t;
-            var box = new StackPanel();
-            var rule = new Rectangle
-            {
-                Height = 1,
-                Fill = new SolidColorBrush(Color.FromArgb(16, 255, 255, 255)),
-                Margin = new Thickness(0, 14, 0, 0)
-            };
-            rule.Tag = "rule";
-            box.Children.Add(rule);
-            box.Children.Add(t);
-            // Tag the wrapper too: the heading is what the card grouper keys on, and for every
-            // heading but the first that wrapper is the element the page actually receives.
-            box.Tag = "section";
-            return box;
+            _sectionCount++;
+            return t;
         }
 
-        /// <summary>Page shell: big title, then the content. Gives every page a top edge.</summary>
-        /// <summary>
-        /// Re-groups a page into the kit's big frames: everything from one section heading up to
-        /// the next becomes a rounded panel, so the page is a stack of cards instead of a run of
-        /// hairlines. Preamble items (the board, its button row) stay outside, and pairing inside
-        /// a card is still handled by <see cref="TwoColumn"/>.
-        /// </summary>
+        /// <summary>Wraps each group of old form rows in the studio's paper card and gives
+        /// every group a small editorial index (01, 02, ...). Preamble items before the first
+        /// heading (the board preview, for example) stay outside and span the sheet.</summary>
         UIElement Cards(UIElement body)
         {
             StackPanel src = body as StackPanel;
             if (src == null) return body;
-
-            var items = new System.Collections.Generic.List<UIElement>();
+            var items = new List<UIElement>();
             foreach (UIElement child in src.Children) items.Add(child);
             src.Children.Clear();
 
             var dst = new StackPanel();
-            var loose = new System.Collections.Generic.List<UIElement>();
+            var loose = new List<UIElement>();
+            var rows = new List<UIElement>();
             string title = null;
-            var rows = new System.Collections.Generic.List<UIElement>();
+            int cardNo = 0;
 
             Action flush = delegate
             {
@@ -119,27 +80,35 @@ namespace Amc
                     rows.Clear();
                     return;
                 }
-
-                if (rows.Count == 0) { title = null; return; }   // a heading with nothing under it
-                var card = new Border();
-                card.CornerRadius = new CornerRadius(10);
-                card.Background = new SolidColorBrush(Color.FromArgb(255, 23, 23, 27));
-                card.BorderBrush = new SolidColorBrush(Color.FromArgb(18, 255, 255, 255));
-                card.BorderThickness = new Thickness(1);
-                card.Padding = new Thickness(14, 12, 14, 8);
-                card.Margin = new Thickness(0, 0, 0, 12);
-
+                if (rows.Count == 0) { title = null; rows.Clear(); return; }
+                cardNo++;
                 var inner = new StackPanel();
-                var cap = Label(title, 11.5, TextDim, FontWeights.Normal);
-                cap.Margin = new Thickness(0, 0, 0, 10);
-                inner.Children.Add(cap);
+                var head = new Grid { Margin = new Thickness(0, 0, 0, 11) };
+                head.ColumnDefinitions.Add(new ColumnDefinition());
+                head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                titleRow.Children.Add(StudioKit.Mark(StudioPalette.Accent));
+                titleRow.Children.Add(StudioKit.Label(title, 13, StudioPalette.Ink, FontWeights.SemiBold));
+                Grid.SetColumn(titleRow, 0);
+                head.Children.Add(titleRow);
+                var index = StudioKit.Label(cardNo.ToString("00", CultureInfo.InvariantCulture), 11.5,
+                    StudioPalette.Faint, FontWeights.Bold, "Georgia");
+                index.FontStyle = FontStyles.Italic;
+                index.Opacity = 0.78;
+                Grid.SetColumn(index, 1);
+                head.Children.Add(index);
+                inner.Children.Add(head);
 
                 var box = new StackPanel();
-                for (int i = 0; i < rows.Count; i++) box.Children.Add(rows[i]);
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    FrameworkElement rfe = rows[i] as FrameworkElement;
+                    if (rfe != null && (rfe.Tag as string) == "rule") continue;
+                    box.Children.Add(rows[i]);
+                }
                 rows.Clear();
                 inner.Children.Add(TwoColumn(box));
-
-                card.Child = inner;
+                var card = StudioKit.Card(inner, 17, 15);
                 dst.Children.Add(card);
                 title = null;
             };
@@ -152,20 +121,10 @@ namespace Amc
                 {
                     flush();
                     TextBlock head = child as TextBlock;
-                    if (head == null)
-                    {
-                        StackPanel sp = child as StackPanel;
-                        if (sp != null)
-                            foreach (UIElement ic in sp.Children)
-                            {
-                                TextBlock tb = ic as TextBlock;
-                                if (tb != null) { head = tb; break; }
-                            }
-                    }
                     title = head == null ? "" : head.Text;
                     continue;
                 }
-                if (tag == "rule") continue;        // the card edge does that job now
+                if (tag == "rule") continue;
                 if (title == null) loose.Add(child);
                 else rows.Add(child);
             }
@@ -175,39 +134,24 @@ namespace Amc
 
         UIElement PageFrame(string key, UIElement body)
         {
-            var box = new StackPanel();
-            // The appearance tab is a shell around ten pages: its heading names the stop on
-            // screen as well as the tab, so the stop's own caption underneath is not the only
-            // thing telling you where you are.
-            string heading = key == "look" && _lookPage == "color"
-                ? _cpTitle
-                : key == "look"
-                ? Strings.T("nav.appearance") + " \u00b7 " + Strings.T(_lookPage)
-                : key == "settings"
-                    ? Strings.T("nav.settings") + " \u00b7 " + Strings.T(_settingsPage)
-                    : Strings.T("nav." + key);
-            var title = Label(heading, 17, TextMain, FontWeights.SemiBold);
-            title.Margin = new Thickness(0, 0, 0, 12);
-            box.Children.Add(title);
-            box.Children.Add(Cards(body));
-            return box;
+            // The bespoke home / lyrics / about builders compose their own editorial layout.
+            // Appearance, motion and settings still emit form groups, so those get the shared
+            // paper-card grouping. ColorStop also emits groups and travels through this branch.
+            if (key == "look" || key == "motion" || key == "settings") return Cards(body);
+            return body;
         }
 
-        /// <summary>
-        /// Two controls per line wherever the section has room for it. Rows are tagged at creation and
-        /// paired here in one pass, so every page gets the same rhythm without touching each call site.
-        /// Wide rows (colour palettes) and anything that is not a row -- headings, hairlines, buttons,
-        /// prose -- stay alone, which also means a pair never straddles a divider.
-        /// </summary>
+        /// <summary>Pairs tagged form rows into two columns. Wide things (colour palettes,
+        /// hints, button bars, board previews) stay full-width so nothing gets cramped.</summary>
         UIElement TwoColumn(UIElement body)
         {
             StackPanel src = body as StackPanel;
             if (src == null) return body;
-            var items = new System.Collections.Generic.List<UIElement>();
+            var items = new List<UIElement>();
             foreach (UIElement child in src.Children) items.Add(child);
-            src.Children.Clear();          // detach first: a child cannot have two logical parents
+            src.Children.Clear();
             var dst = new StackPanel();
-            var pending = new System.Collections.Generic.List<FrameworkElement>();
+            var pending = new List<FrameworkElement>();
             foreach (UIElement child in items)
             {
                 FrameworkElement fe = child as FrameworkElement;
@@ -230,12 +174,17 @@ namespace Amc
             return dst;
         }
 
-        static void FlushPairs(StackPanel target, System.Collections.Generic.List<FrameworkElement> pending)
+        static void FlushPairs(StackPanel target, List<FrameworkElement> pending)
         {
             for (int i = 0; i < pending.Count; i += 2)
             {
-                if (i + 1 >= pending.Count) { target.Children.Add(pending[i]); break; }
-                var g = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+                if (i + 1 >= pending.Count)
+                {
+                    pending[i].Margin = new Thickness(0, 0, 0, 6);
+                    target.Children.Add(pending[i]);
+                    break;
+                }
+                var g = new Grid { Margin = new Thickness(0, 0, 0, 6) };
                 g.ColumnDefinitions.Add(new ColumnDefinition());
                 g.ColumnDefinitions.Add(new ColumnDefinition());
                 FrameworkElement a = pending[i], b = pending[i + 1];
@@ -250,54 +199,66 @@ namespace Amc
             pending.Clear();
         }
 
-        /// <summary>Label above its control, matching the settings panel's stacked layout.</summary>
         FrameworkElement Row(string label, UIElement control)
         {
             return Row(label, control, false);
         }
 
-        /// <summary>A row whose label is dimmer -- used for players that are merely placeholders.</summary>
+        /// <summary>A horizontal form row: label left, compact control right. The studio
+        /// layout stays dense enough to pair two rows under one card.</summary>
         FrameworkElement Row(string label, UIElement control, bool muted)
         {
-            var box = new StackPanel { Margin = new Thickness(0, 0, 0, 10), Tag = "row" };
-            var l = Label(label, 11.5, muted ? TextFaint : TextDim, FontWeights.Normal);
-            l.Margin = new Thickness(0, 0, 0, 3);
-            box.Children.Add(l);
-            if (control is FrameworkElement) ((FrameworkElement)control).HorizontalAlignment = HorizontalAlignment.Left;
-            box.Children.Add(control);
-            return box;
+            var g = new Grid { Margin = new Thickness(0, 0, 0, 6), Tag = "row", MinHeight = 34 };
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var l = Label(label, 11.8, muted ? StudioPalette.Faint : StudioPalette.Ink, FontWeights.Normal);
+            l.TextWrapping = TextWrapping.Wrap;
+            l.Margin = new Thickness(0, 0, 10, 0);
+            l.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(l, 0);
+            g.Children.Add(l);
+            FrameworkElement cf = control as FrameworkElement;
+            if (cf != null)
+            {
+                cf.HorizontalAlignment = HorizontalAlignment.Right;
+                cf.VerticalAlignment = VerticalAlignment.Center;
+            }
+            Grid.SetColumn(control, 1);
+            g.Children.Add(control);
+            return g;
         }
 
-        /// <summary>
-        /// The kit ships its own palette; the look page has to keep this window's ramp, so the
-        /// semantic tokens are re-pointed at the same colours the rest of the UI uses. Nothing but
-        /// the control shapes should change when a page moves onto the kit.
-        /// </summary>
+        /// <summary>Repoints the legacy theme's semantic tokens at the studio palette. It is
+        /// still used by swatch wells, color picker wells and the custom scroll viewer.</summary>
         static UiTheme KitTheme()
         {
             UiTheme t = UiTheme.Dark();
-            t.Window = Bg;
-            t.Surface = NavBg;
-            t.SurfaceAlt = Color.FromArgb(255, 28, 28, 32);
-            t.Hover = Color.FromArgb(255, 36, 36, 41);
-            t.Pressed = Color.FromArgb(255, 46, 46, 52);
-            t.Border = Hair;
-            t.BorderStrong = Color.FromArgb(52, 255, 255, 255);
-            t.Text = TextMain;
-            t.TextSecondary = Color.FromArgb(210, 224, 226, 230);
-            t.TextTertiary = TextDim;
-            t.Solid = Color.FromArgb(255, 236, 238, 242);
-            t.SolidHover = Color.FromArgb(255, 255, 255, 255);
-            t.SolidPressed = Color.FromArgb(255, 214, 217, 223);
-            t.OnSolid = Color.FromRgb(20, 20, 22);
-            t.Accent = t.Solid;
-            t.AccentHover = t.SolidHover;
-            t.OnAccent = t.OnSolid;
-            t.AccentSoft = Color.FromArgb(26, 255, 255, 255);
-            t.Danger = Color.FromArgb(255, 229, 72, 77);
-            t.DangerInk = t.Danger;
-            t.Track = Color.FromArgb(255, 62, 62, 70);
-            t.TrackOn = t.Solid;
+            t.Window = StudioPalette.Paper;
+            t.Surface = StudioPalette.Surface;
+            t.SurfaceAlt = StudioPalette.SurfaceAlt;
+            t.Hover = StudioPalette.SurfaceHover;
+            t.Pressed = Color.FromRgb(53, 73, 63);
+            t.Border = StudioPalette.Line;
+            t.BorderStrong = StudioPalette.LineStrong;
+            t.Text = StudioPalette.Ink;
+            t.TextSecondary = StudioPalette.Muted;
+            t.TextTertiary = StudioPalette.Faint;
+            t.Accent = StudioPalette.Teal;
+            t.AccentHover = Color.FromRgb(150, 194, 180);
+            t.AccentSoft = StudioPalette.TealSoft;
+            t.OnAccent = StudioPalette.OnAccent;
+            t.Solid = StudioPalette.TealFill;
+            t.SolidHover = StudioPalette.TealHover;
+            t.SolidPressed = StudioPalette.TealPress;
+            t.OnSolid = StudioPalette.OnAccent;
+            t.Danger = StudioPalette.Danger;
+            t.DangerInk = StudioPalette.Danger;
+            t.Success = StudioPalette.Success;
+            t.Warning = StudioPalette.Brass;
+            t.Track = StudioPalette.TrackOff;
+            t.TrackOn = StudioPalette.TealFill;
+            t.RadiusCard = 15;
+            t.RadiusControl = 10;
             return t;
         }
 
@@ -320,8 +281,6 @@ namespace Amc
             catch { return false; }
         }
 
-        /// <summary>One row of colour dots; the first dot means "use the built-in colour".</summary>
-        /// <summary>Repaints the selection ring on a swatch row without rebuilding the page.</summary>
         static void RepaintDots(WrapPanel dots, string current)
         {
             foreach (UIElement child in dots.Children)
@@ -331,29 +290,25 @@ namespace Amc
                 string v = d.Tag as string;
                 bool on = string.Equals(v ?? "", current ?? "", StringComparison.OrdinalIgnoreCase);
                 d.BorderThickness = new Thickness(on ? 2 : 1);
-                d.BorderBrush = new SolidColorBrush(on
-                    ? Color.FromArgb(255, 236, 238, 242)
-                    : Color.FromArgb(40, 255, 255, 255));
+                d.BorderBrush = new SolidColorBrush(on ? StudioPalette.Ink : StudioPalette.Line);
             }
         }
 
-        /// <summary>Nine quick swatches plus a "…" that opens the full-page colour picker
-        /// (ColorPage) for anything the quick row does not cover. Alpha is offered only when
-        /// <paramref name="alpha"/> is set, i.e. for fill-type colours (bar / bars / radial /
-        /// panel / outline); the text colours stay opaque.</summary>
         FrameworkElement ColorRow(string label, string current, Action<string> apply)
         {
             return ColorRow(label, current, false, apply);
         }
 
+        /// <summary>A full-width colour line: small label above a row of breathing dots.
+        /// The custom swatches still come from the shared UiKit picker so the inline and
+        /// full-page colour experiences stay identical.</summary>
         FrameworkElement ColorRow(string label, string current, bool alpha, Action<string> apply)
         {
             string sel0 = current ?? "";
             Color here;
-            // The quick dots are always opaque, so the selected ring compares RGB only.
             Color? picked = (sel0.Length > 0 && TryHex(sel0, out here)) ? (Color?)Color.FromRgb(here.R, here.G, here.B) : null;
             var palette = new List<Color>();
-            for (int i = 1; i < Swatches.Length; i++)   // [0] is the reset slot, the kit draws it
+            for (int i = 1; i < Swatches.Length; i++)
             {
                 Color one;
                 if (TryHex(Swatches[i], out one)) palette.Add(one);
@@ -363,14 +318,15 @@ namespace Amc
                 delegate(Color c) { string hex = "#" + c.ToString().Substring(3); apply(hex); PaintSwatches(dots, hex); },
                 delegate { apply(""); PaintSwatches(dots, ""); },
                 delegate { OpenColorPage(label, sel0, delegate(string v) { apply(v ?? ""); PaintSwatches(dots, v ?? ""); }, alpha); });
-            return Row(label, dots);
+            var box = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+            var cap = Label(label, 11.2, StudioPalette.Muted, FontWeights.Normal);
+            cap.Margin = new Thickness(0, 0, 0, 5);
+            box.Children.Add(cap);
+            dots.HorizontalAlignment = HorizontalAlignment.Left;
+            box.Children.Add(dots);
+            return box;
         }
 
-        /// <summary>
-        /// Moves the selected ring without rebuilding the page: the row is built once per render, so
-        /// a pick that only writes the config would leave the ring on the old dot until the next
-        /// rebuild (切页 / 改语言 / 其它触发 RebuildAll 的操作)。
-        /// </summary>
         void PaintSwatches(WrapPanel row, string value)
         {
             if (row == null) return;
@@ -382,25 +338,22 @@ namespace Amc
                 if (dot == null || !(dot.Tag is Color)) continue;
                 bool on = has && ((Color)dot.Tag) == want;
                 dot.BorderThickness = new Thickness(on ? 2 : 0);
-                dot.BorderBrush = on ? _kit.Brush(TextMain) : null;
+                dot.BorderBrush = on ? _kit.Brush(StudioPalette.Ink) : null;
             }
         }
 
-        /// <summary>− value + stepper; every look value in this app uses the same one.</summary>
         UIElement Stepper(double value, double min, double max, double step, string fmt, Action<double> apply)
         {
-            return UiKit.Stepper(_kit, value, min, max, step, fmt, apply);
+            return StudioKit.Stepper(value, min, max, step, fmt, apply);
         }
 
         Border Pill(string text, Action act, bool primary)
         {
-            var kb = UiKit.Button(_kit, text, primary ? UiButtonKind.Primary : UiButtonKind.Ghost,
-                                  delegate { try { act(); } catch { } });
+            var kb = StudioKit.Button(text, act, primary ? "primary" : "soft");
             kb.Margin = new Thickness(0, 0, 8, 0);
             return kb;
         }
 
-        /// <summary>A 42x22 switch, same shape as the settings panel uses.</summary>
         UIElement Toggle(bool on, Action<bool> apply)
         {
             return Toggle(on, apply, true);
@@ -408,46 +361,19 @@ namespace Amc
 
         UIElement Toggle(bool on, Action<bool> apply, bool enabled)
         {
-            return UiKit.Switch(_kit, on, enabled, apply);
+            return StudioKit.Toggle(on, apply, enabled);
         }
 
         TextBlock Hint(string text)
         {
-            var t = Label(text, 11, TextFaint, FontWeights.Normal);
-            t.TextWrapping = TextWrapping.Wrap;
-            t.Margin = new Thickness(0, 0, 0, 12);
+            var t = StudioKit.Hint(text);
+            t.Margin = new Thickness(0, 0, 0, 8);
             return t;
         }
 
         UIElement Segmented(string[] labels, int selected, Action<int> pick)
         {
-            return UiKit.Segmented(_kit, labels, selected, pick);
+            return StudioKit.Segmented(labels, selected, pick);
         }
-
-        /// <summary>Repaint a segmented row so the chosen pill is the lit one.</summary>
-        static void SelectInRow(Panel row, int selected)
-        {
-            if (row == null) return;
-            for (int i = 0; i < row.Children.Count; i++)
-            {
-                Border b = row.Children[i] as Border;
-                if (b == null) continue;
-                bool on = (i == selected);
-                SolidColorBrush sb = b.Background as SolidColorBrush;
-                if (sb != null)
-                {
-                    sb.Color = on ? Color.FromArgb(255, 236, 238, 242)
-                                  : Color.FromArgb(20, 255, 255, 255);
-                }
-                TextBlock tb = b.Child as TextBlock;
-                if (tb != null)
-                {
-                    tb.Foreground = on ? (Brush)new SolidColorBrush(Color.FromRgb(20, 20, 22))
-                                       : new SolidColorBrush(TextDim);
-                    tb.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal;
-                }
-            }
-        }
-
     }
 }

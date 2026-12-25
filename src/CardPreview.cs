@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // CardPreview.cs
 //
 /// The layout board shown at the top of the Look page. It is a *sketch pad*, not a
@@ -31,9 +31,8 @@ namespace Amc
 
         readonly Canvas _canvas = new Canvas();
         readonly Dictionary<ModuleKind, FrameworkElement> _boxes = new Dictionary<ModuleKind, FrameworkElement>();
-        readonly Line _guideV = new Line { Stroke = new SolidColorBrush(Color.FromArgb(90, 120, 190, 255)), StrokeThickness = 1, Visibility = Visibility.Collapsed };
-        readonly Line _guideH = new Line { Stroke = new SolidColorBrush(Color.FromArgb(90, 120, 190, 255)), StrokeThickness = 1, Visibility = Visibility.Collapsed };
-
+        readonly Line _guideV = new Line { Stroke = new SolidColorBrush(Color.FromArgb(195, 205, 155, 128)), StrokeThickness = 1, Visibility = Visibility.Collapsed };
+        readonly Line _guideH = new Line { Stroke = new SolidColorBrush(Color.FromArgb(195, 205, 155, 128)), StrokeThickness = 1, Visibility = Visibility.Collapsed };
         CardWindow _card;
         CardConfig _draft;
         CardConfig _applied;   // what the card looked like before the last Apply (Cancel undoes it)
@@ -49,17 +48,35 @@ namespace Amc
         bool _started;
         Point _grab;
         double _seedX, _seedY, _startX, _startY;
-
-        static readonly Brush BoxStroke = new SolidColorBrush(Color.FromArgb(120, 255, 255, 255));
-        static readonly Brush BoxFill = new SolidColorBrush(Color.FromArgb(14, 255, 255, 255));
-        static readonly Brush LabelBrush = new SolidColorBrush(Color.FromArgb(170, 255, 255, 255));
+        // The sketch is drawn on the same ink-green stock as the studio: celadon drafting
+        // ink and a breath of wash replace the old white-on-black wireframe.
+        static readonly Brush BoxStroke = new SolidColorBrush(Color.FromArgb(198, 127, 176, 160));
+        static readonly Brush BoxFill = new SolidColorBrush(Color.FromArgb(36, 127, 176, 160));
+        static readonly Brush LabelBrush = new SolidColorBrush(StudioPalette.Ink);
+        static readonly Brush DraftInk = new SolidColorBrush(Color.FromArgb(96, 127, 151, 139));
+        /// <summary>A faint dotted grid, like an editor's layout sheet, printed under the boxes.</summary>
+        static Brush DraftPaper()
+        {
+            var sheet = new DrawingBrush();
+            sheet.TileMode = TileMode.Tile;
+            sheet.Viewport = new Rect(0, 0, 15, 15);
+            sheet.ViewportUnits = BrushMappingMode.Absolute;
+            sheet.Viewbox = new Rect(0, 0, 15, 15);
+            sheet.ViewboxUnits = BrushMappingMode.Absolute;
+            sheet.Stretch = Stretch.None;
+            var dots = new GeometryGroup();
+            dots.Children.Add(new EllipseGeometry(new Point(2, 2), 0.8, 0.8));
+            sheet.Drawing = new GeometryDrawing(DraftInk, null, dots);
+            sheet.Freeze();
+            return sheet;
+        }
 
         public CardPreview()
         {
             Children.Add(_canvas);
             HorizontalAlignment = HorizontalAlignment.Center;
             VerticalAlignment = VerticalAlignment.Top;
-            _canvas.Background = Brushes.Transparent;
+            _canvas.Background = DraftPaper();
             _canvas.MouseLeftButtonDown += OnDown;
             _canvas.MouseMove += OnMove;
             _canvas.MouseLeftButtonUp += OnUp;
@@ -205,6 +222,7 @@ namespace Amc
 
             _canvas.Width = lay.CardW * _s;
             _canvas.Height = lay.CardH * _s;
+            _canvas.Clip = new RectangleGeometry(new Rect(0, 0, _canvas.Width, _canvas.Height), 11, 11);
             Width = _canvas.Width;
             Height = _canvas.Height;
 
@@ -212,9 +230,9 @@ namespace Amc
             {
                 Width = _canvas.Width,
                 Height = _canvas.Height,
-                CornerRadius = new CornerRadius(10),
-                Background = new SolidColorBrush(Color.FromArgb(12, 255, 255, 255)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)),
+                CornerRadius = new CornerRadius(11),
+                Background = Brushes.Transparent,
+                BorderBrush = new SolidColorBrush(Color.FromArgb(150, 195, 183, 162)),
                 BorderThickness = new Thickness(1),
                 IsHitTestVisible = false
             };

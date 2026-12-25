@@ -1,9 +1,9 @@
 // ---------------------------------------------------------------------------
-// MainWindow.cs
+// MainWindow.Nav.cs
 //
-/// The control panel (640x480, four pages: home / look / lyrics / about) plus the
-/// hand-rolled WPF widgets and motion primitives the rest of the UI shares. No XAML,
-/// no third-party toolkit -- every control here is built in code.
+// The studio shell: a bottle-green binding with the six destinations, a pinned
+// editorial header, an optional horizontal stop rail, and a scrollable paper sheet.
+// Every page keeps its old public entry points; only the chrome and page bodies moved.
 // ---------------------------------------------------------------------------
 using System;
 using System.Collections.Generic;
@@ -25,7 +25,6 @@ namespace Amc
 {
     public partial class MainWindow
     {
-
         public static MainWindow Open(Config cfg, CardWindow card)
         {
             if (_open == null)
@@ -55,111 +54,169 @@ namespace Amc
             return _open;
         }
 
-        /// <summary>The tray's "settings" entry lands on the appearance page, which replaced
-        /// the old standalone panel.</summary>
-        /// <summary>
-        /// Opens the window straight on one page ("home" / "look" / "lyrics" / "settings" / "about").
-        /// Used by the card's "打开主页面" and by <c>--settings</c>, which has to land on
-        /// 「外观」 rather than on the home page -- otherwise the flag looks like it did nothing.
-        /// </summary>
+        /// <summary>Opens the window straight on one page. Used by the tray, the card's
+        /// command, and the --page / --settings diagnostics.</summary>
         public void ShowPage(string key)
         {
             SetPage(key);
         }
 
+        static string StudioKicker(string key)
+        {
+            if (key == "look") return "APPEARANCE";
+            if (key == "motion") return "MOTION LAB";
+            if (key == "lyrics") return "LYRIC ENGINE";
+            if (key == "settings") return "SETTINGS";
+            if (key == "about") return "COLOPHON";
+            return "CONTROL ROOM";
+        }
+
+        /// <summary>Small print-style record mark for the binding's masthead.</summary>
+        static FrameworkElement StudioBrandMark()
+        {
+            var c = new Canvas { Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Center };
+            var disc = new Ellipse { Width = 28, Height = 28, Fill = new SolidColorBrush(StudioPalette.VinylWax) };
+            Canvas.SetLeft(disc, 0); Canvas.SetTop(disc, 0); c.Children.Add(disc);
+            var ring = new Ellipse { Width = 20, Height = 20, Stroke = new SolidColorBrush(Color.FromArgb(115, 255, 249, 239)), StrokeThickness = 1 };
+            Canvas.SetLeft(ring, 4); Canvas.SetTop(ring, 4); c.Children.Add(ring);
+            var label = new Ellipse { Width = 10, Height = 10, Fill = new SolidColorBrush(StudioPalette.Gold) };
+            Canvas.SetLeft(label, 9); Canvas.SetTop(label, 9); c.Children.Add(label);
+            var hole = new Ellipse { Width = 3, Height = 3, Fill = new SolidColorBrush(StudioPalette.Sidebar) };
+            Canvas.SetLeft(hole, 12.5); Canvas.SetTop(hole, 12.5); c.Children.Add(hole);
+            return c;
+        }
+
         UIElement BuildUi()
         {
-            // RebuildAll() re-runs this method on every language/binding change, so the
-            // per-tab bookkeeping has to start empty -- otherwise the old (detached) tabs
-            // stay referenced and the drag hit-test keeps scanning them forever.
             _tabBoxes.Clear();
             _tabText.Clear();
             _tabLine.Clear();
             _noDragZones.Clear();
+            _studioNavBg.Clear();
+            _studioNavFg.Clear();
+            _studioNavIco.Clear();
+            _studioNavText.Clear();
+            _studioNavIcon.Clear();
 
-            var root = new Grid();
-            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(NavH) });
-            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            var root = new Grid { Background = StudioKit.B(StudioPalette.Paper) };
+            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(186) });
+            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            var nav = new Border
+            // ---- binding / sidebar ----------------------------------------------------------
+            var side = new Border
             {
-                Background = new SolidColorBrush(NavBg),
-                BorderBrush = new SolidColorBrush(Hair),
-                BorderThickness = new Thickness(0, 0, 0, 1),
-                Padding = new Thickness(20, 0, 12, 0)
+                Background = StudioKit.B(StudioPalette.Sidebar),
+                Child = null
             };
-            nav.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
-            {
-                // DragMove captures the mouse until the button goes up, which would swallow the
-                // MouseLeftButtonUp that our tabs rely on -- so ignore presses that start on a tab.
-                if (e.ButtonState != MouseButtonState.Pressed) return;
-                DependencyObject hit = e.OriginalSource as DependencyObject;
-                while (hit != null && hit != nav)
-                {
-                    // tabs and the window buttons both live in the strip; a drag started on them
-                    // would swallow their mouse-up and make them feel dead.
-                    if (_tabBoxes.Contains(hit as FrameworkElement)) return;
-                    if (_noDragZones.Contains(hit as FrameworkElement)) return;
-                    hit = VisualTreeHelper.GetParent(hit);
-                }
-                try { DragMove(); } catch { }
-            };
+            var sideGrid = new Grid { Margin = new Thickness(14, 23, 14, 16) };
+            sideGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            sideGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            sideGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            sideGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            sideGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            var navRow = new Grid();
-            navRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            navRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            navRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            navRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var brand = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(7, 0, 0, 0) };
+            brand.Children.Add(StudioBrandMark());
+            var wordmark = StudioKit.Label("Lyricard", 18.5, StudioPalette.SidebarText, FontWeights.Bold, StudioPalette.DisplayFont);
+            wordmark.FontStyle = FontStyles.Italic;
+            wordmark.Margin = new Thickness(9, 0, 0, 1);
+            brand.Children.Add(wordmark);
+            sideGrid.Children.Add(brand);
 
-            var brand = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            brand.Children.Add(Label("Lyricard", 15.5, TextMain, FontWeights.SemiBold));
-            var sub = Label(Strings.T("app.version"), 11, TextFaint, FontWeights.Normal);
-            sub.Margin = new Thickness(7, 1, 0, 0);
-            brand.Children.Add(sub);
-            Grid.SetColumn(brand, 0);
-            navRow.Children.Add(brand);
+            var subBrand = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(9, 7, 0, 0) };
+            subBrand.Children.Add(StudioKit.Label(Strings.T("app.version"), 9.4, StudioPalette.SidebarFaint, FontWeights.SemiBold, "Segoe UI"));
+            var dot = StudioKit.Label("\u00b7", 10, StudioPalette.SidebarFaint, FontWeights.Normal);
+            dot.Margin = new Thickness(5, 0, 5, 0);
+            subBrand.Children.Add(dot);
+            subBrand.Children.Add(StudioKit.Label("\u6d6e\u58f0  /  STUDIO", 9.0, StudioPalette.SidebarFaint, FontWeights.SemiBold, "Segoe UI, Microsoft YaHei UI"));
+            Grid.SetRow(subBrand, 1);
+            sideGrid.Children.Add(subBrand);
 
-            var tabs = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(38, 0, 0, 0)
-            };
+            var tabs = new StackPanel { Margin = new Thickness(0, 27, 0, 0) };
             tabs.Children.Add(Tab("home", Strings.T("nav.home")));
             tabs.Children.Add(Tab("look", Strings.T("nav.appearance")));
             tabs.Children.Add(Tab("motion", Strings.T("nav.motion")));
             tabs.Children.Add(Tab("lyrics", Strings.T("nav.lyrics")));
             tabs.Children.Add(Tab("settings", Strings.T("nav.settings")));
             tabs.Children.Add(Tab("about", Strings.T("nav.about")));
-            Grid.SetColumn(tabs, 1);
-            navRow.Children.Add(tabs);
+            Grid.SetRow(tabs, 2);
+            sideGrid.Children.Add(tabs);
 
-            var controls = new StackPanel
+            // A small sleeve note pinned near the bottom gives the binding its voice.
+            var note = new Border
             {
-                Orientation = Orientation.Horizontal,
-                VerticalAlignment = VerticalAlignment.Center,
-                HorizontalAlignment = HorizontalAlignment.Right
+                Background = StudioKit.B(StudioPalette.SidebarRaised),
+                CornerRadius = new CornerRadius(13),
+                Padding = new Thickness(13, 11, 12, 12),
+                Margin = new Thickness(3, 0, 3, 0)
             };
-            // Teaser for a release found by the silent probe: it only exists while an update is
-            // actually waiting, and disappears for a skipped version.
+            var noteStack = new StackPanel();
+            var noteTop = new StackPanel { Orientation = Orientation.Horizontal };
+            var noteDot = new Ellipse { Width = 5, Height = 5, Fill = StudioKit.B(StudioPalette.Gold), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+            noteTop.Children.Add(noteDot);
+            noteTop.Children.Add(StudioKit.Overline("SLEEVE NOTES", StudioPalette.Gold));
+            noteStack.Children.Add(noteTop);
+            // Break the sleeve note by breath, not by the width of the binding.
+            var noteLine = StudioKit.Label("\u628a\u6bcf\u4e00\u53e5\uff0c\n\u7559\u5728\u6070\u597d\u7684\u65f6\u523b\u3002", 10.4, StudioPalette.SidebarText, FontWeights.Normal);
+            noteLine.Margin = new Thickness(0, 8, 0, 0);
+            noteLine.LineHeight = 18;
+            noteLine.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            noteLine.TextWrapping = TextWrapping.Wrap;
+            noteStack.Children.Add(noteLine);
+            note.Child = noteStack;
+            Grid.SetRow(note, 4);
+            sideGrid.Children.Add(note);
+            side.Child = sideGrid;
+            side.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
+            {
+                if (e.ButtonState != MouseButtonState.Pressed) return;
+                DependencyObject hit = e.OriginalSource as DependencyObject;
+                while (hit != null && hit != side)
+                {
+                    if (_tabBoxes.Contains(hit as FrameworkElement)) return;
+                    hit = VisualTreeHelper.GetParent(hit);
+                }
+                try { DragMove(); } catch { }
+            };
+            Grid.SetColumn(side, 0);
+            root.Children.Add(side);
+
+            // ---- paper / header -------------------------------------------------------------
+            var right = new Grid { Background = StudioKit.B(StudioPalette.Paper) };
+            right.RowDefinitions.Add(new RowDefinition { Height = new GridLength(65) });
+            right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            right.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            var header = new Grid { Background = Brushes.Transparent, Margin = new Thickness(28, 12, 20, 0) };
+            header.ColumnDefinitions.Add(new ColumnDefinition());
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            _studioKickerText = StudioKit.Overline("CONTROL ROOM", StudioPalette.Brass);
+            _studioKickerText.Margin = new Thickness(1, 0, 0, 2);
+            titles.Children.Add(_studioKickerText);
+            _studioTitleText = StudioKit.Label(Strings.T("nav.home"), 20.5, StudioPalette.Ink, FontWeights.SemiBold);
+            _studioTitleText.FontFamily = new FontFamily("Noto Serif SC, SimSun");
+            titles.Children.Add(_studioTitleText);
+            Grid.SetColumn(titles, 0);
+            header.Children.Add(titles);
+
+            var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
             _navUpdate = new Border
             {
                 Height = 26,
                 CornerRadius = new CornerRadius(13),
-                Background = new SolidColorBrush(_kit.Accent),
+                Background = StudioKit.B(StudioPalette.Teal),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 8, 0),
                 Visibility = Visibility.Collapsed,
                 Cursor = Cursors.Hand
             };
-            var navUpdText = Label(Strings.T("nav.update"), 11.5, _kit.OnAccent, FontWeights.SemiBold);
+            var navUpdText = StudioKit.Label(Strings.T("nav.update"), 10.5, StudioPalette.OnAccent, FontWeights.SemiBold);
             navUpdText.Margin = new Thickness(11, 0, 11, 0);
             _navUpdate.Child = navUpdText;
             _navUpdate.MouseLeftButtonUp += delegate { UpdateButton(); };
             controls.Children.Add(_navUpdate);
             RefreshNavUpdate();
-            // The startup probe runs before this window may exist (and may finish later), so a
-            // cheap 2 s watch is what reliably turns the button on; it stops once it is visible.
             _updWatch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
             _updWatch.Tick += delegate
             {
@@ -168,47 +225,48 @@ namespace Amc
                     _updWatch.Stop();
             };
             _updWatch.Start();
-
             controls.Children.Add(Chrome("min", delegate { MinimizeAnimated(); }));
             controls.Children.Add(Chrome("close", delegate { Hide(); }));
-            Grid.SetColumn(controls, 3);
-            navRow.Children.Add(controls);
+            Grid.SetColumn(controls, 1);
+            header.Children.Add(controls);
             _noDragZones.Add(controls);
+            header.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
+            {
+                if (e.ButtonState != MouseButtonState.Pressed) return;
+                DependencyObject hit = e.OriginalSource as DependencyObject;
+                while (hit != null && hit != header)
+                {
+                    if (_noDragZones.Contains(hit as FrameworkElement)) return;
+                    hit = VisualTreeHelper.GetParent(hit);
+                }
+                try { DragMove(); } catch { }
+            };
+            Grid.SetRow(header, 0);
+            right.Children.Add(header);
 
-            nav.Child = navRow;
-            Grid.SetRow(nav, 0);
-            root.Children.Add(nav);
-
-            _host = new ContentControl();
-            // The kit draws the bar, so the page and the preview window cannot drift apart
-            // (the XAML style that used to live here silently never applied).
-            // The kit template does not forward Padding to its presenter, so the gutter is a
-            // wrapper instead of a ScrollViewer property.
-            var gutter = new Border { Padding = new Thickness(24, 20, 24, 20), Child = _host };
-
-            // The rail is auto-width, so every page but the appearance one leaves the column at
-            // zero and nothing shifts.
+            // Horizontal stop rail. It lives in its own auto row above the scrolling sheet, so
+            // Home/Lyrics/etc lose both the rail width and its gutter entirely when collapsed.
             _railHost = new ContentControl
             {
-                Margin = new Thickness(24, 24, 4, 20),
-                VerticalAlignment = VerticalAlignment.Top
+                Margin = new Thickness(28, 0, 28, 0),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Top,
+                Visibility = Visibility.Collapsed,
+                Focusable = false
             };
+            Grid.SetRow(_railHost, 1);
+            right.Children.Add(_railHost);
+
+            _host = new ContentControl { Focusable = false };
+            var gutter = new Border { Padding = new Thickness(28, 10, 28, 28), Child = _host };
             FrameworkElement scrollHost;
-            var body = UiKit.Scroll(_kit, gutter, Bg, out scrollHost);
-
-            var columns = new Grid();
-            columns.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            Grid.SetColumn(_railHost, 0);
-            columns.Children.Add(_railHost);
-            Grid.SetColumn(scrollHost, 1);
-            columns.Children.Add(scrollHost);
-            Grid.SetRow(columns, 1);
-            root.Children.Add(columns);
+            var body = UiKit.Scroll(_kit, gutter, StudioPalette.Paper, out scrollHost);
+            Grid.SetRow(scrollHost, 2);
+            right.Children.Add(scrollHost);
             _scroll = body;
+            Grid.SetColumn(right, 1);
+            root.Children.Add(right);
 
-            // Rounded chrome: the frame paints the panel and the hairline, the content is clipped
-            // to the same radius so the nav strip cannot square the corners off again.
             var clip = new RectangleGeometry();
             root.Clip = clip;
             root.SizeChanged += delegate
@@ -216,92 +274,102 @@ namespace Amc
                 clip.Rect = new Rect(0, 0, root.ActualWidth, root.ActualHeight);
                 clip.RadiusX = clip.RadiusY = CornerR - 1;
             };
-
             return new Border
             {
-                Background = new SolidColorBrush(Bg),
-                BorderBrush = new SolidColorBrush(Hair),
+                Background = StudioKit.B(StudioPalette.Paper),
+                BorderBrush = StudioKit.B(StudioPalette.LineStrong),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(CornerR),
                 Child = root
             };
         }
 
-        /// <summary>A nav tab: text plus a 2px underline when active.</summary>
+        /// <summary>A sidebar destination: line icon, label, and shared brushes. The whole
+        /// 42 px pill is hit-testable; the active state is a raised green slip with a brass icon.</summary>
         UIElement Tab(string key, string text)
         {
-            // padding + transparent background: without them the only clickable pixels are the
-            // glyphs themselves, which makes the strip feel dead between words.
-            // Grid, not StackPanel: the label is centred in the 34 px strip and the underline
-            // is pinned to the bottom edge. A vertical stack would have shifted the text up by
-            // half the underline's height, which made the tabs sit visibly higher than the
-            // "Lyricard v0.x" lockup on the left.
-            var inner = new Grid();
+            var bg = new SolidColorBrush(Color.FromArgb(0, StudioPalette.SidebarRaised.R, StudioPalette.SidebarRaised.G, StudioPalette.SidebarRaised.B));
+            var fg = new SolidColorBrush(StudioPalette.SidebarDim);
+            var ico = new SolidColorBrush(StudioPalette.SidebarDim);
+            var label = StudioKit.Label(text, 11.7, StudioPalette.SidebarDim, FontWeights.SemiBold);
+            label.Foreground = fg;
+            var icon = StudioIcons.Make(key, ico);
+            icon.Margin = new Thickness(0, 0, 11, 0);
+            var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
+            row.Children.Add(icon);
+            row.Children.Add(label);
             var box = new Border
             {
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 6, 0),
-                Padding = new Thickness(9, 0, 9, 0),
-                CornerRadius = new CornerRadius(7),
+                Height = 41,
+                CornerRadius = new CornerRadius(12),
+                Background = bg,
+                Child = row,
                 Cursor = Cursors.Hand,
-                Background = Brushes.Transparent,
-                Child = inner
+                Focusable = false,
+                Margin = new Thickness(0, 0, 0, 4)
             };
-            var t = Label(text, 12.5, TextDim, FontWeights.Normal);
-            t.VerticalAlignment = VerticalAlignment.Center;
-            // Optical alignment with the "Lyricard v0.x" lockup: the 12.5 px tab text sits
-            // ~1.5 px higher than the 15.5 px wordmark when both are mathematically centred,
-            // so nudge it down by 2 DIP (a centred element shifts by half the top margin).
-            t.Margin = new Thickness(0, 2, 0, 0);
-            inner.Children.Add(t);
-
-            var line = new Rectangle
-            {
-                Height = 2,
-                RadiusX = 1,
-                RadiusY = 1,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                Fill = Brushes.Transparent,
-                // Starts invisible: SetPage paints every line white before it fades the inactive
-                // ones out, and on a fresh tab that white used to be visible for a frame.
-                Opacity = 0
-            };
-            inner.Children.Add(line);
-            box.Height = 34;
-            // The active tab already carries the underline, so it does not light up on
-            // hover -- only the inactive ones do.
-            var hoverBrush = new SolidColorBrush(Color.FromArgb(0, 255, 255, 255));
-            box.Background = hoverBrush;
             box.MouseEnter += delegate
             {
-                UiMotion.Color(hoverBrush, Color.FromArgb((byte)(key == _page ? 0 : 18), 255, 255, 255), _kit.MotionFast);
-                // The word lifts towards full white too: a background wash alone reads as a
-                // tooltip, the text shift is what makes the strip feel alive.
-                UiMotion.Color((SolidColorBrush)t.Foreground, TextMain, _kit.MotionFast);
+                if (_page == key) return;
+                UiMotion.Color(bg, StudioPalette.SidebarRaised, 130);
+                UiMotion.Color(fg, StudioPalette.SidebarText, 130);
+                UiMotion.Color(ico, StudioPalette.SidebarText, 130);
             };
             box.MouseLeave += delegate
             {
-                UiMotion.Color(hoverBrush, Color.FromArgb(0, 255, 255, 255), _kit.MotionBase);
-                UiMotion.Color((SolidColorBrush)t.Foreground, key == _page ? TextMain : TextDim, _kit.MotionBase);
+                if (_page == key) return;
+                UiMotion.Color(bg, Color.FromArgb(0, StudioPalette.SidebarRaised.R, StudioPalette.SidebarRaised.G, StudioPalette.SidebarRaised.B), 190);
+                UiMotion.Color(fg, StudioPalette.SidebarDim, 190);
+                UiMotion.Color(ico, StudioPalette.SidebarDim, 190);
             };
-
-            // Press feedback is opacity only: scaling a tab also scales its label, and WPF
-            // stretches the rasterised glyphs, which is exactly the blur this tab used to show.
-            box.PreviewMouseLeftButtonDown += delegate { UiMotion.Opacity(box, 0.72, 90); };
-            box.PreviewMouseLeftButtonUp += delegate { UiMotion.Opacity(box, 1.0, 200); };
-
-            box.MouseLeftButtonUp += delegate { SetPage(key); };
+            box.PreviewMouseLeftButtonDown += delegate { UiMotion.Opacity(box, 0.72, 70); };
+            box.PreviewMouseLeftButtonUp += delegate { UiMotion.Opacity(box, 1.0, 170); };
+            box.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
+            {
+                e.Handled = true;
+                UiMotion.Opacity(box, 1.0, 170);
+                if (_page != key) SetPage(key);
+            };
             _tabBoxes.Add(box);
-            _tabText[key] = t;
-            _tabLine[key] = line;
+            _studioNavBg[key] = bg;
+            _studioNavFg[key] = fg;
+            _studioNavIco[key] = ico;
+            _studioNavText[key] = label;
+            _studioNavIcon[key] = icon;
             return box;
+        }
+
+        void PaintNav(string active, bool animate)
+        {
+            Color clear = Color.FromArgb(0, StudioPalette.SidebarRaised.R, StudioPalette.SidebarRaised.G, StudioPalette.SidebarRaised.B);
+            foreach (var kv in _studioNavBg)
+            {
+                bool on = kv.Key == active;
+                SolidColorBrush bg = kv.Value;
+                SolidColorBrush fg = _studioNavFg[kv.Key];
+                SolidColorBrush ico = _studioNavIco[kv.Key];
+                Color bgTo = on ? StudioPalette.SidebarRaised : clear;
+                Color fgTo = on ? StudioPalette.SidebarText : StudioPalette.SidebarDim;
+                Color icoTo = on ? StudioPalette.Gold : StudioPalette.SidebarDim;
+                if (animate)
+                {
+                    UiMotion.Color(bg, bgTo, 180);
+                    UiMotion.Color(fg, fgTo, 170);
+                    UiMotion.Color(ico, icoTo, 170);
+                }
+                else
+                {
+                    bg.BeginAnimation(SolidColorBrush.ColorProperty, null); bg.Color = bgTo;
+                    fg.BeginAnimation(SolidColorBrush.ColorProperty, null); fg.Color = fgTo;
+                    ico.BeginAnimation(SolidColorBrush.ColorProperty, null); ico.Color = icoTo;
+                }
+            }
         }
 
         void SetPage(string key)
         {
-            // A re-render of the page we are already on (toggling an option, applying a preset,
-            // clearing the cache) must not replay the page-in animation -- that read as a twitch.
+            // Re-rendering the page we are already on (toggling an option, applying a preset,
+            // clearing the cache) must not replay the page-in animation; that read as a twitch.
             bool samePage = (key == _page) && (_host != null);
             double keepScroll = _pendingScroll > 0.5
                 ? _pendingScroll
@@ -309,44 +377,17 @@ namespace Amc
             _pendingScroll = 0.0;
             LyricsService.Log("main page -> " + key + (samePage ? " (refresh)" : ""));
             _page = key;
-            // Opening the appearance tab from another page lays the rail down once; switching
-            // stops inside it must not replay that (the rail is rebuilt, the motion is not).
-            if (!samePage && (key == "look" || key == "settings")) _railFresh = true;
-            foreach (var kv in _tabText)
+            PaintNav(key, !samePage);
+            if (_studioTitleText != null) _studioTitleText.Text = Strings.T(key == "look" ? "nav.appearance" : "nav." + key);
+            if (_studioKickerText != null)
             {
-                bool on = (kv.Key == key);
-                kv.Value.Foreground = new SolidColorBrush(on ? TextMain : TextDim);
-                kv.Value.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal;
-                // The underline fades rather than pops: the bar stays white and only its opacity
-                // changes, so switching tabs reads as one continuous 140 ms move.
-                var line = _tabLine[kv.Key];
-                line.Fill = new SolidColorBrush(TextMain);
-                if (!(line.RenderTransform is ScaleTransform))
-                {
-                    // The underline grows out of its own centre as the tab takes focus and
-                    // shrinks back when it loses it. The bar keeps its full width, so only the
-                    // visible span changes and the row never looks like it jumped.
-                    line.RenderTransformOrigin = new Point(0.5, 1.0);
-                    line.RenderTransform = new ScaleTransform(1.0, 1.0);
-                }
-                var stx = (ScaleTransform)line.RenderTransform;
-                if (samePage)
-                {
-                    // Re-rendering the page we are already on must not touch the strip: snapping
-                    // here keeps the underline exactly where it was instead of re-fading it.
-                    line.BeginAnimation(UIElement.OpacityProperty, null);
-                    stx.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-                    line.Opacity = on ? 1.0 : 0.0;
-                    stx.ScaleX = on ? 1.0 : 0.55;
-                    continue;
-                }
-                var lo = new DoubleAnimation(on ? 1.0 : 0.0, TimeSpan.FromMilliseconds(on ? 150 : 90));
-                lo.EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut };
-                line.BeginAnimation(UIElement.OpacityProperty, lo);
-                var lx = new DoubleAnimation(on ? 1.0 : 0.55, TimeSpan.FromMilliseconds(on ? 200 : 90));
-                lx.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
-                stx.BeginAnimation(ScaleTransform.ScaleXProperty, lx);
+                _studioKickerText.Text = StudioKicker(key);
+                _studioKickerText.Foreground = StudioKit.B(StudioPalette.Brass);
             }
+
+            // Opening a railed tab from elsewhere lays its stops down once; switching stops in the
+            // same tab only recolours the active chip.
+            if (!samePage && (key == "look" || key == "settings")) _railFresh = true;
 
             UIElement body;
             if (key == "look") body = LookPage();
@@ -356,39 +397,30 @@ namespace Amc
             else if (key == "about") body = AboutPage();
             else body = HomePage();
             _sectionCount = 0;
-            // The rail belongs to the appearance page alone; the other pages leave the column empty.
             if (_railHost != null)
             {
-                // The rail's column is auto-width, so an empty host still costs its own margin
-                // and every other page would start 28 px further right than it ends. Collapsing
-                // the host takes the whole column away instead.
-                // Both the appearance tab and the settings tab are shells with a rail.
                 bool railed = (key == "look" && _lookPage != "color") || key == "settings";
                 if (!railed) _railHost.Content = null;
-                _railHost.Visibility = railed ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+                _railHost.Visibility = railed ? Visibility.Visible : Visibility.Collapsed;
+                if (railed) _railHost.Margin = new Thickness(28, 0, 28, 2);
             }
             _host.Content = PageFrame(key, body);
 
             if (samePage)
             {
-                // A rail stop switch is a real page change even though the tab stays: give the
-                // new stop the same fade-and-rise every other page entrance gets. Refreshes of
-                // the page we are already looking at stay still on purpose.
+                // A stop switch is a real page change even though the tab stays: give the new
+                // sheet the same fade-and-rise, staggered by its own short distance.
                 if (_pageSwitch)
                 {
                     _pageSwitch = false;
-                    UiMotion.Enter(_host, _kit.MotionSlow, 8);
+                    UiMotion.Enter(_host, _kit.MotionSlow, 9);
                 }
-                // Picking another rail stop opens that stop at its top: the offset on screen
-                // belonged to the page we just left and means nothing here.
                 if (_scrollTopOnce)
                 {
                     _scrollTopOnce = false;
                     if (_scroll != null) Dispatcher.BeginInvoke(new Action(delegate { _scroll.ScrollToVerticalOffset(0); }));
                     return;
                 }
-                // Content swapped in place: restore where the user was looking instead of jumping
-                // back to the top, and skip the fade/lift entirely.
                 if (_scroll != null && keepScroll > 0.5)
                 {
                     Dispatcher.BeginInvoke(new Action(delegate { _scroll.ScrollToVerticalOffset(keepScroll); }));
@@ -396,15 +428,12 @@ namespace Amc
                 return;
             }
 
-            // Page transition: the kit entrance, so a tab change moves like everything else.
-            UiMotion.Enter(_host, _kit.MotionSlow, 8);
+            UiMotion.Enter(_host, _kit.MotionSlow, 11);
         }
 
         /// <summary>Re-read every string (language switch) and rebuild the whole window.</summary>
         public void RebuildAll()
         {
-            // The ScrollViewer dies with the old Content, so capture the offset first and let
-            // SetPage put the freshly built page back at the same place (and skip the transition).
             _pendingScroll = _scroll == null ? 0.0 : _scroll.VerticalOffset;
             _songNowLabel = null;
             if (_railHost != null) _railHost.Content = null;
@@ -413,13 +442,23 @@ namespace Amc
             SetPage(_page);
         }
 
+        // Developer-only entry points used by the --settings-sub / --look-sub and
+        // --studio-scroll startup switches. They select a real UI state, so a screenshot
+        // exercises the same builders as a mouse click does.
+        public void ShowStudioState(string page, string sub)
+        {
+            if (page == "look" && !string.IsNullOrEmpty(sub)) _lookPage = sub;
+            if (page == "settings" && !string.IsNullOrEmpty(sub)) _settingsPage = sub;
+            ShowPage(page);
+        }
+
+        public void ScrollStudio(double offset)
+        {
+            if (_scroll != null) _scroll.ScrollToVerticalOffset(Math.Max(0, offset));
+        }
+
         UIElement LookPage()
         {
-            // The board is a draft, not a mirror, and every stop rebuilds this page: create it
-            // here, let BoardStop draw it only while 画板 is the current stop (预设 still touches
-            // it -- applying a preset refreshes the board through _preview), and carry the working
-            // draft across the rebuild so switching stops does not bin what was dragged.
-            // 应用 / 取消 / 刷新 / 模板尺寸 and presets clear it explicitly.
             if (_preview != null)
             {
                 _boardDraft = _preview.DraftSnapshot();
@@ -427,7 +466,7 @@ namespace Amc
                 _card.LookChanged -= OnCardLookChanged;
             }
             _preview = new CardPreview();
-            _preview.FitWidth = 430;
+            _preview.FitWidth = 482;
             _preview.ApplyRequested += delegate
             {
                 bool saved = _card.SaveModel();
@@ -437,9 +476,6 @@ namespace Amc
             };
             _preview.CancelRequested += delegate { _boardDraft = null; RebuildAll(); };
 
-            // AMC_APPLY_PRESET=<n> applies preset n once at start-up and logs what it did. Preset
-            // chips live at the bottom of a scrolled page, which makes them the one control that is
-            // awkward to drive from a script; this hook keeps them testable.
             string presetEnv = Environment.GetEnvironmentVariable("AMC_APPLY_PRESET");
             int presetIdx;
             if (presetEnv != null && int.TryParse(presetEnv, out presetIdx) && presetIdx >= 0 && presetIdx < _cfg.Presets.Count)
@@ -451,8 +487,6 @@ namespace Amc
             _card.LookChanged += OnCardLookChanged;
             _preview.BeginDraft(_card, _boardDraft);
 
-            // One stop at a time: only the current stop's rows are built into the page. Building
-            // all ten and slicing the finished panel is what broke the card grouping before.
             var box = new StackPanel();
             if (On("color"))
             {
@@ -475,6 +509,5 @@ namespace Amc
             BuildRail();
             return box;
         }
-
     }
 }

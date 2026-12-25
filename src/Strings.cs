@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // Strings.cs
 //
 /// Every user-visible string, in Chinese and English, behind one lookup. Language is
@@ -35,6 +35,7 @@ namespace Amc
 
         static Strings()
         {
+            AddStudioStrings();
             Both("app.title", "Lyricard", "Lyricard");
             // board + module editor
             Both("board.addModule", "添加模块…", "Add module...");

@@ -1,9 +1,9 @@
-﻿// ---------------------------------------------------------------------------
-// MainWindow.cs
+// ---------------------------------------------------------------------------
+// MainWindow.Lyrics.cs
 //
-/// The control panel (640x480, four pages: home / look / lyrics / about) plus the
-/// hand-rolled WPF widgets and motion primitives the rest of the UI shares. No XAML,
-/// no third-party toolkit -- every control here is built in code.
+// Preset application helpers plus the lyric engine page. The page is arranged as
+// a studio desk: sources on top, a large offset workbench, then library care.
+// Every handler is the same behaviour the old stacked-form version exposed.
 // ---------------------------------------------------------------------------
 using System;
 using System.Collections.Generic;
@@ -11,24 +11,12 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
-using System.Windows.Media.Imaging;
-using System.Windows.Markup;
-using System.Windows.Shapes;
-using System.Threading;
-using System.Windows.Threading;
 
 namespace Amc
 {
     public partial class MainWindow
     {
-
-        // A preset used to be "how the card looks": colours, sizes, cover treatment. Since the
-        // template became the only description of where things sit, it also has to carry the
-        // template, otherwise applying a preset leaves the layout behind and the chip looks broken.
         static string ReadTemplateText()
         {
             try
@@ -51,9 +39,6 @@ namespace Amc
             }
             _cfg.ApplyLookPreset(p);
             _cfg.Save();
-            // The template has to land before the look is re-applied: alignment, cover shape and
-            // module caps all read the model, so applying the look against the previous template
-            // made the first click look half-applied and the second click finish the job.
             if (template != null)
             {
                 try { System.IO.File.WriteAllText(CardConfig.DefaultPath, template, System.Text.Encoding.UTF8); }
@@ -63,33 +48,12 @@ namespace Amc
             _card.ApplyLook();
             _card.ApplyCurrentScale();
             _card.ApplyCurrentOpacity();
-            // A preset also carries the panel keys (ClearBg / BgSource / BgOpacity / BgBorder /
-            // BgRadius ...). ApplyLook does not paint the panel, so without this line a preset that
-            // turns the plate on left the card transparent until some *other* control happened to
-            // call ApplyBackdrop -- which is what made the background "appear by itself" after a
-            // later, unrelated tweak (2026-12-12).
             _card.ApplyBackdropNow();
             if (template != null) _preview.RefreshFromCard();
             LyricsService.Log("preset apply name=" + p.Name + " template=" + (template != null) + " clearBg=" + _cfg.ClearBg);
             SetPage("look");
         }
 
-        Border PresetChip(Config.LookPreset p)
-        {
-            var kc = UiKit.Chip(_kit, p.Name, delegate
-            {
-                _cfg.Presets.Remove(p);
-                _cfg.Save();
-                SetPage("look");
-            });
-            // Chip's delete callback fires on the cross only, so the chip body is free to apply.
-            kc.MouseLeftButtonUp += delegate { ApplyPreset(p); };
-            kc.Margin = new Thickness(0, 0, 6, 6);
-            return kc;
-        }
-
-        /// <summary>Current song's offset as a signed one-decimal string, or "-" when nothing is
-        /// playing / nothing was tuned for this song.</summary>
         string SongOffsetLabel()
         {
             double v = 0;
@@ -98,146 +62,232 @@ namespace Amc
             return (v > 0 ? "+" : "") + v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        UIElement LyricsPage()
+        // ---- small building blocks for this page -------------------------------------------
+        Border LyricsNote(string text)
         {
-            var box = new StackPanel();
-            box.Children.Add(Section(Strings.T("page.lyr.title")));
+            var t = StudioKit.Hint(text);
+            t.Margin = new Thickness(0);
+            return new Border
+            {
+                Background = StudioKit.B(StudioPalette.SurfaceAlt),
+                BorderBrush = StudioKit.B(StudioPalette.Line),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(11, 8, 11, 8),
+                Child = t,
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+        }
 
-            box.Children.Add(Body(Strings.T("page.lyr.order"), 12));
-            // Where a hand-made file goes, and that it must carry timestamps - the two things
-            // every "I dropped a lyric in and nothing happened" report comes down to.
-            box.Children.Add(Hint(Strings.T("page.lyr.local")));
+        Border LyricsButton(string text, Action act, string kind, bool small)
+        {
+            var b = StudioKit.Button(text, act, kind, small);
+            b.Margin = new Thickness(0, 0, 7, 0);
+            return b;
+        }
 
-            // Manual sync nudges. The card menu only offers 0.1 s steps and is easy to miss, so
-            // the same operation is exposed here with a coarser 0.5 s pair for badly timed files.
-            box.Children.Add(Section(Strings.T("page.lyr.timing")));
-            var offsetText = Body(Strings.F("lyr.offset", _cfg.LyricOffset.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)), 12);
-            // This card is deliberately "overall only": it must keep working the way it always
-            // did even when per-song offsets are on, otherwise a user tuning one song silently
-            // shifts the whole library (or wonders why the global buttons stopped working).
+        TextBlock LyricsHeading(string text, Color? mark)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            row.Children.Add(StudioKit.Mark(mark ?? StudioPalette.Brass));
+            row.Children.Add(StudioKit.Label(text, 13.2, StudioPalette.Ink, FontWeights.SemiBold));
+            return row.Children[1] as TextBlock;
+        }
+
+        UIElement LyricsSourcesCard()
+        {
+            var p = new StackPanel();
+            var head = new Grid();
+            head.ColumnDefinitions.Add(new ColumnDefinition());
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var title = new StackPanel { Orientation = Orientation.Horizontal };
+            title.Children.Add(StudioKit.Mark(StudioPalette.Brass));
+            title.Children.Add(StudioKit.Label(Strings.T("page.lyr.title"), 13.2, StudioPalette.Ink, FontWeights.SemiBold));
+            Grid.SetColumn(title, 0);
+            head.Children.Add(title);
+            var badge = StudioKit.Overline("SOURCE ROUTE", StudioPalette.Faint);
+            badge.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(badge, 1);
+            head.Children.Add(badge);
+            p.Children.Add(head);
+
+            var order = StudioKit.Label(Strings.T("page.lyr.order"), 11.9, StudioPalette.Ink, FontWeights.Normal);
+            order.TextWrapping = TextWrapping.Wrap;
+            order.LineHeight = 19;
+            order.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            order.Margin = new Thickness(0, 11, 0, 10);
+            p.Children.Add(order);
+            p.Children.Add(LyricsNote(Strings.T("page.lyr.local")));
+            return StudioKit.Card(p, 17, 15);
+        }
+
+        UIElement LyricsTimingCard()
+        {
+            var p = new StackPanel();
+            var head = new Grid();
+            head.ColumnDefinitions.Add(new ColumnDefinition());
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            titleRow.Children.Add(StudioKit.Mark(StudioPalette.Brass));
+            titleRow.Children.Add(StudioKit.Label(Strings.T("page.lyr.timing"), 13.2, StudioPalette.Ink, FontWeights.SemiBold));
+            Grid.SetColumn(titleRow, 0);
+            head.Children.Add(titleRow);
+
+            var offsetText = StudioKit.Label(Strings.F("lyr.offset", _cfg.LyricOffset.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)), 10.8, StudioPalette.Ink, FontWeights.SemiBold);
+            var pill = new Border
+            {
+                Background = StudioKit.B(StudioPalette.SurfaceAlt),
+                BorderBrush = StudioKit.B(StudioPalette.Line),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(9),
+                Padding = new Thickness(10, 5, 10, 5),
+                Child = offsetText,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetColumn(pill, 1);
+            head.Children.Add(pill);
+            p.Children.Add(head);
+
             Action<double> nudge = delegate(double d)
             {
                 try { _card.NudgeGlobalOffset(d); } catch { }
                 offsetText.Text = Strings.F("lyr.offset", _cfg.LyricOffset.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
             };
-            var timingRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
-            // The line is picked by `t = position + offset`, so a *larger* offset shows the text
-            // sooner. These two rows had the signs the wrong way round: pressing 提前 pushed the
-            // lyric later, which is exactly "the buttons do nothing" from the user's side.
-            timingRow.Children.Add(Pill(Strings.T("lyr.early05"), delegate { nudge(0.5); }, false));
-            timingRow.Children.Add(Pill(Strings.T("lyr.early01"), delegate { nudge(0.1); }, false));
-            timingRow.Children.Add(Pill(Strings.T("lyr.late01"), delegate { nudge(-0.1); }, false));
-            timingRow.Children.Add(Pill(Strings.T("lyr.late05"), delegate { nudge(-0.5); }, false));
-            box.Children.Add(timingRow);
-            box.Children.Add(offsetText);
+            var timingRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 13, 0, 0) };
+            // Four equal nudges: none is the "right" direction, so none wears primary ink.
+            timingRow.Children.Add(LyricsButton(Strings.T("lyr.early05"), delegate { nudge(0.5); }, "soft", false));
+            timingRow.Children.Add(LyricsButton(Strings.T("lyr.early01"), delegate { nudge(0.1); }, "soft", false));
+            timingRow.Children.Add(LyricsButton(Strings.T("lyr.late01"), delegate { nudge(-0.1); }, "soft", false));
+            timingRow.Children.Add(LyricsButton(Strings.T("lyr.late05"), delegate { nudge(-0.5); }, "soft", false));
+            p.Children.Add(timingRow);
+            return StudioKit.Card(p, 17, 15);
+        }
 
-            // ---- per-song offsets ----------------------------------------------------------
-            // A single global nudge cannot fix a library where the rips disagree (a kugou file
-            // and a qq file of the same song do not carry the same timestamps). This card is
-            // the switch for "the nudge buttons tune the current song", plus the window that
-            // lists and edits everything already tuned.
-            box.Children.Add(Section(Strings.T("page.look.songoff")));
-            // Forward slot: the toggle is built before the nudge row it has to grey out.
+        UIElement LyricsSongOffsetCard()
+        {
+            var p = new StackPanel();
             var songNudgeRef = new FrameworkElement[1];
-            box.Children.Add(Row(Strings.T("lbl.songOffOn"), Toggle(_cfg.SongOffsetOn, delegate(bool v)
+            var head = new Grid();
+            head.ColumnDefinitions.Add(new ColumnDefinition());
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            titleRow.Children.Add(StudioKit.Mark(StudioPalette.Brass));
+            titleRow.Children.Add(StudioKit.Label(Strings.T("page.look.songoff"), 13.2, StudioPalette.Ink, FontWeights.SemiBold));
+            Grid.SetColumn(titleRow, 0);
+            head.Children.Add(titleRow);
+            var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var swLabel = StudioKit.Label(Strings.T("lbl.songOffOn"), 10.6, StudioPalette.Muted, FontWeights.Normal);
+            swLabel.VerticalAlignment = VerticalAlignment.Center;
+            swLabel.Margin = new Thickness(0, 0, 8, 0);
+            right.Children.Add(swLabel);
+            UIElement sw = Toggle(_cfg.SongOffsetOn, delegate(bool v)
             {
                 _cfg.SongOffsetOn = v;
                 _cfg.SaveDebounced();
                 LyricsService.Log("song offset switch -> " + (v ? "on" : "off"));
-                // The nudge row only means something while the switch is on; grey it instead of
-                // silently writing the global value from a card labelled "per song".
                 DimRows(new FrameworkElement[] { songNudgeRef[0] }, !v);
-            })));
-            box.Children.Add(Hint(Strings.T("page.look.songoff.hint")));
+            });
+            right.Children.Add(sw);
+            Grid.SetColumn(right, 1);
+            head.Children.Add(right);
+            p.Children.Add(head);
 
-            // Per-song nudges. Same four steps as the card menu and the overall card, but they
-            // write the current song's value; when the switch is off they fall back to the
-            // overall value (NudgeOffset keeps that behaviour) and the row is dimmed so nobody
-            // expects it to remember anything.
-            var songNudge = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
-            var songNowText = Body(Strings.F("lbl.songOffNow", SongOffsetLabel()), 12);
-            // The once-a-second refresh keeps this line honest: deleting an entry in
-            // 查看已有... or letting the player move on changes the value with no click here.
+            var hint = StudioKit.Hint(Strings.T("page.look.songoff.hint"));
+            hint.Margin = new Thickness(0, 9, 0, 10);
+            p.Children.Add(hint);
+
+            var songNudge = new StackPanel { Margin = new Thickness(0, 0, 0, 0) };
+            var songNowText = StudioKit.Label(Strings.F("lbl.songOffNow", SongOffsetLabel()), 11.1, StudioPalette.Muted, FontWeights.Normal);
+            songNowText.VerticalAlignment = VerticalAlignment.Center;
+            songNowText.HorizontalAlignment = HorizontalAlignment.Right;
             _songNowLabel = songNowText;
             Action<double> songNudgeAction = delegate(double d)
             {
                 try { _card.NudgeOffset(d); } catch { }
                 RefreshSongNow();
             };
-            var songNudgeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
-            songNudgeRow.Children.Add(Pill(Strings.T("lyr.early05"), delegate { songNudgeAction(0.5); }, false));
-            songNudgeRow.Children.Add(Pill(Strings.T("lyr.early01"), delegate { songNudgeAction(0.1); }, false));
-            songNudgeRow.Children.Add(Pill(Strings.T("lyr.late01"), delegate { songNudgeAction(-0.1); }, false));
-            songNudgeRow.Children.Add(Pill(Strings.T("lyr.late05"), delegate { songNudgeAction(-0.5); }, false));
-            songNudge.Children.Add(songNudgeRow);
-            songNudge.Children.Add(songNowText);
-            box.Children.Add(songNudge);
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition());
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+            buttons.Children.Add(LyricsButton(Strings.T("lyr.early05"), delegate { songNudgeAction(0.5); }, "soft", true));
+            buttons.Children.Add(LyricsButton(Strings.T("lyr.early01"), delegate { songNudgeAction(0.1); }, "soft", true));
+            buttons.Children.Add(LyricsButton(Strings.T("lyr.late01"), delegate { songNudgeAction(-0.1); }, "soft", true));
+            buttons.Children.Add(LyricsButton(Strings.T("lyr.late05"), delegate { songNudgeAction(-0.5); }, "soft", true));
+            Grid.SetColumn(buttons, 0);
+            grid.Children.Add(buttons);
+            Grid.SetColumn(songNowText, 2);
+            grid.Children.Add(songNowText);
+            songNudge.Children.Add(grid);
+            p.Children.Add(songNudge);
             songNudgeRef[0] = songNudge;
             DimRows(new FrameworkElement[] { songNudge }, !_cfg.SongOffsetOn);
 
-            var songListBar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 2, 0, 2) };
-            songListBar.Children.Add(Pill(Strings.T("btn.songOffList"), delegate
+            var list = LyricsButton(Strings.T("btn.songOffList"), delegate
             {
                 SongOffsetWindow.Show(_cfg, delegate
                 {
                     _cfg.SaveDebounced();
                     try { _card.ApplyLook(); _card.RefreshLyricGeometry(); } catch { }
-                    // Deleting the current song's entry changes this line with no click here.
                     RefreshSongNow();
                 });
-            }, false));
-            box.Children.Add(songListBar);
+            }, "soft", true);
+            list.HorizontalAlignment = HorizontalAlignment.Left;
+            list.Margin = new Thickness(0, 10, 0, 0);
+            p.Children.Add(list);
+            return StudioKit.Card(p, 17, 15);
+        }
 
-            // cache stats: count the .lrc files and add up their bytes
-            int count = 0;
-            long bytes = 0;
-            try
+        UIElement LyricsLibraryCard(int count, long bytes)
+        {
+            var p = new StackPanel();
+            var head = new StackPanel { Orientation = Orientation.Horizontal };
+            head.Children.Add(StudioKit.Mark(StudioPalette.Brass));
+            head.Children.Add(StudioKit.Label(Strings.T("page.lyr.cache"), 13.2, StudioPalette.Ink, FontWeights.SemiBold));
+            p.Children.Add(head);
+
+            var statRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 10) };
+            statRow.Children.Add(StudioKit.Label(count.ToString(System.Globalization.CultureInfo.InvariantCulture), 29, StudioPalette.Ink, FontWeights.SemiBold, "Georgia"));
+            var stats = StudioKit.Label(Strings.T("page.lyr.cacheval") + "   " + (bytes / 1024.0).ToString("0") + " KB", 11.4, StudioPalette.Muted, FontWeights.Normal);
+            stats.VerticalAlignment = VerticalAlignment.Bottom;
+            stats.Margin = new Thickness(8, 0, 0, 5);
+            statRow.Children.Add(stats);
+            p.Children.Add(statRow);
+
+            var capRow = Row(Strings.T("page.lyr.cap"), Stepper(_cfg.CacheMaxMb, 10, 200, 10, "0", delegate(double v)
             {
-                string dir = LyricsService.CacheDir;
-                if (Directory.Exists(dir))
-                {
-                    foreach (string f in Directory.GetFiles(dir, "*.lrc"))
-                    {
-                        count++;
-                        try { bytes += new FileInfo(f).Length; } catch { }
-                    }
-                }
-            }
-            catch { }
+                _cfg.CacheMaxMb = (int)Math.Round(v);
+                _cfg.Save();
+                try { LyricsService.EnforceCacheCap(_cfg); } catch { }
+            }));
+            p.Children.Add(capRow);
+            var capHint = StudioKit.Hint(Strings.T("page.lyr.cap.hint"));
+            capHint.Margin = new Thickness(0, 0, 0, 11);
+            p.Children.Add(capHint);
 
-            box.Children.Add(Section(Strings.T("page.lyr.cache")));
-            var stats = Body(count + " " + Strings.T("page.lyr.cacheval") + " " + (bytes / 1024.0).ToString("0") + " KB", 12);
-            box.Children.Add(stats);
-            // Size cap for the network cache. Deliberately a row of its own: the scheduled cleanup
-            // above is about age, this one is about disk space, and they answer different questions.
-            box.Children.Add(Row(Strings.T("page.lyr.cap"),
-                Stepper(_cfg.CacheMaxMb, 10, 200, 10, "0", delegate(double v)
-                {
-                    _cfg.CacheMaxMb = (int)Math.Round(v);
-                    _cfg.Save();
-                    // Lowering the cap should take effect now, not on the next start.
-                    try { LyricsService.EnforceCacheCap(_cfg); } catch { }
-                })));
-            box.Children.Add(Hint(Strings.T("page.lyr.cap.hint")));
-
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
-            buttons.Children.Add(Pill(Strings.T("page.lyr.export"), delegate
+            var actions = new WrapPanel { Margin = new Thickness(0, 0, 0, 3) };
+            Border export = LyricsButton(Strings.T("page.lyr.export"), delegate
             {
                 int w, e, s;
                 LyricsService.ExportToLocal(out w, out e, out s);
-                SetPage("lyrics");        // refresh the counters
-            }, true));
-            buttons.Children.Add(Pill(Strings.T("page.lyr.opendir"), delegate
+                SetPage("lyrics");
+            }, "primary", false);
+            export.Margin = new Thickness(0, 0, 7, 7);
+            actions.Children.Add(export);
+            Border open = LyricsButton(Strings.T("page.lyr.opendir"), delegate
             {
                 try { Process.Start("explorer.exe", "\"" + Config.Dir + "\""); } catch { }
-            }, false));
-            // Same picker as the card's context menu, surfaced here because the menu is a
-            // right-click away and easy to miss when the lyrics are simply wrong.
-            buttons.Children.Add(Pill(Strings.T("page.lyr.pick"), delegate
+            }, "soft", false);
+            open.Margin = new Thickness(0, 0, 7, 7);
+            actions.Children.Add(open);
+            Border pick = LyricsButton(Strings.T("page.lyr.pick"), delegate
             {
                 try { _card.OpenCandidates(); } catch { }
-            }, false));
-            buttons.Children.Add(Pill(Strings.T("page.lyr.import"), delegate
+            }, "soft", false);
+            pick.Margin = new Thickness(0, 0, 7, 7);
+            actions.Children.Add(pick);
+            Border import = LyricsButton(Strings.T("page.lyr.import"), delegate
             {
                 var dlg = new Microsoft.Win32.OpenFileDialog();
                 dlg.Filter = Strings.T("page.lyr.import.filter");
@@ -257,20 +307,32 @@ namespace Amc
                 else
                     MessageBox.Show(this, Strings.F("page.lyr.import.fail", msg), "Lyricard",
                         MessageBoxButton.OK, MessageBoxImage.Warning);
-            }, false));
-            box.Children.Add(buttons);
-            box.Children.Add(Hint(Strings.T("page.lyr.export.hint")));
+            }, "dark", false);
+            import.Margin = new Thickness(0, 0, 7, 7);
+            actions.Children.Add(import);
+            p.Children.Add(actions);
+            var exportHint = StudioKit.Hint(Strings.T("page.lyr.export.hint"));
+            exportHint.Margin = new Thickness(0, 0, 0, 0);
+            p.Children.Add(exportHint);
+            return StudioKit.Card(p, 17, 15);
+        }
 
-            box.Children.Add(Section(Strings.T("page.lyr.autoclean")));
-            box.Children.Add(Row(Strings.T("page.lyr.autoclean.on"), Toggle(_cfg.AutoCleanCache, delegate(bool on)
+        UIElement LyricsCareCard()
+        {
+            var p = new StackPanel();
+            var head = new StackPanel { Orientation = Orientation.Horizontal };
+            head.Children.Add(StudioKit.Mark(StudioPalette.Brass));
+            head.Children.Add(StudioKit.Label(Strings.T("page.lyr.autoclean"), 13.2, StudioPalette.Ink, FontWeights.SemiBold));
+            p.Children.Add(head);
+            var inner = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+            inner.Children.Add(Row(Strings.T("page.lyr.autoclean.on"), Toggle(_cfg.AutoCleanCache, delegate(bool on)
             {
                 _cfg.AutoCleanCache = on;
                 _cfg.Save();
-                // Run immediately when the user flips it on, so the interval starts from today.
                 if (on) { try { LyricsService.AutoCleanIfDue(_cfg); } catch { } }
                 SetPage("lyrics");
             })));
-            box.Children.Add(Row(Strings.T("page.lyr.autoclean.days"), Stepper(_cfg.CacheCleanDays, 1, 90, 1, "0", delegate(double v)
+            inner.Children.Add(Row(Strings.T("page.lyr.autoclean.days"), Stepper(_cfg.CacheCleanDays, 1, 90, 1, "0", delegate(double v)
             {
                 _cfg.CacheCleanDays = (int)Math.Round(v);
                 _cfg.Save();
@@ -278,11 +340,13 @@ namespace Amc
             string lastText = string.IsNullOrEmpty(_cfg.LastCacheClean)
                 ? Strings.T("page.lyr.autoclean.never")
                 : _cfg.LastCacheClean;
-            box.Children.Add(Body(Strings.F("page.lyr.autoclean.last", lastText), 12));
-            box.Children.Add(Body(Strings.T("page.lyr.autoclean.hint"), 11));
-
-            var clear = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0) };
-            clear.Children.Add(Pill(Strings.T("page.lyr.clearcache"), delegate
+            var last = StudioKit.Label(Strings.F("page.lyr.autoclean.last", lastText), 11.0, StudioPalette.Muted, FontWeights.Normal);
+            last.Margin = new Thickness(0, 1, 0, 4);
+            inner.Children.Add(last);
+            var h = StudioKit.Hint(Strings.T("page.lyr.autoclean.hint"));
+            h.Margin = new Thickness(0, 0, 0, 11);
+            inner.Children.Add(h);
+            var clear = StudioKit.Button(Strings.T("page.lyr.clearcache"), delegate
             {
                 var r = MessageBox.Show(this, Strings.T("page.lyr.confirm"), "Lyricard",
                     MessageBoxButton.OKCancel, MessageBoxImage.Question);
@@ -292,24 +356,61 @@ namespace Amc
                 _cfg.LastCacheClean = DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
                 _cfg.Save();
                 SetPage("lyrics");
-            }, false));
-            box.Children.Add(clear);
+            }, "danger", true);
+            clear.HorizontalAlignment = HorizontalAlignment.Left;
+            inner.Children.Add(clear);
+            p.Children.Add(inner);
+            return StudioKit.Card(p, 17, 15);
+        }
 
-            // Frame budget. The card owns one tick that moves the lyric line, the karaoke run, the
-            // progress bar and the level bars, so this is the single knob for "how smooth vs how
-            // expensive". The card reads the value every frame, hence no rebuild of the card here.
-            box.Children.Add(Section(Strings.T("page.lyr.fps")));
-            box.Children.Add(Segmented(new string[] { "30", "60" }, _cfg.FrameCap >= 60 ? 1 : 0, delegate(int idx)
+        UIElement LyricsFrameCard()
+        {
+            var p = new StackPanel();
+            var head = new StackPanel { Orientation = Orientation.Horizontal };
+            head.Children.Add(StudioKit.Mark(StudioPalette.Brass));
+            head.Children.Add(StudioKit.Label(Strings.T("page.lyr.fps"), 13.2, StudioPalette.Ink, FontWeights.SemiBold));
+            p.Children.Add(head);
+            var hint = StudioKit.Hint(Strings.T("page.lyr.fps.hint"));
+            hint.Margin = new Thickness(0, 8, 0, 9);
+            p.Children.Add(hint);
+            UIElement seg = Segmented(new string[] { "30 FPS", "60 FPS" }, _cfg.FrameCap >= 60 ? 1 : 0, delegate(int idx)
             {
                 _cfg.FrameCap = idx == 1 ? 60 : 30;
                 _cfg.Save();
                 LyricsService.Log("frame cap " + _cfg.FrameCap);
                 SetPage("lyrics");
-            }));
-            box.Children.Add(Hint(Strings.T("page.lyr.fps.hint")));
-
-            return box;
+            });
+            if (seg is FrameworkElement) ((FrameworkElement)seg).HorizontalAlignment = HorizontalAlignment.Left;
+            p.Children.Add(seg);
+            return StudioKit.Card(p, 17, 15);
         }
 
+        UIElement LyricsPage()
+        {
+            int count = 0;
+            long bytes = 0;
+            try
+            {
+                string dir = LyricsService.CacheDir;
+                if (Directory.Exists(dir))
+                {
+                    foreach (string f in Directory.GetFiles(dir, "*.lrc"))
+                    {
+                        count++;
+                        try { bytes += new FileInfo(f).Length; } catch { }
+                    }
+                }
+            }
+            catch { }
+
+            var box = new StackPanel();
+            box.Children.Add(LyricsSourcesCard());
+            box.Children.Add(LyricsTimingCard());
+            box.Children.Add(LyricsSongOffsetCard());
+            box.Children.Add(LyricsLibraryCard(count, bytes));
+            box.Children.Add(LyricsCareCard());
+            box.Children.Add(LyricsFrameCard());
+            return box;
+        }
     }
 }

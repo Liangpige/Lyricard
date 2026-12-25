@@ -1,9 +1,9 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // ReactorTargetsWindow.cs
 //
-/// Lets one reactor row drive several properties at once. Opened from
-/// 【律动】 → a row → 触发规则 → 多目标…(the small button under the property pills).
-// ---------------------------------------------------------------------------
+// Lets one reactor row drive several properties at once. Opened from
+// 【律动】 → a row → 触发规则 → 多目标… (the small button under the property pills).
+//
 // Why this exists: the common wish is "the kick should move the card *and* flash it",
 // which used to mean two rows with the same band, feel and threshold — and then the
 // two rows drift apart the moment one of them is tuned. Here the row keeps one source
@@ -13,6 +13,10 @@
 //
 // The primary target (chosen by the pills behind this window) is listed, ticked and
 // disabled: turning it off would leave the row without a home.
+//
+// The sheet is drawn with StudioKit rather than native CheckBoxes: a printed
+// trigger-routing slip with small square ticks, so it belongs to the light studio.
+// ---------------------------------------------------------------------------
 
 using System;
 using System.Collections.Generic;
@@ -25,16 +29,19 @@ namespace Amc
 {
     public class ReactorTargetsWindow : Window
     {
-        static readonly Color Bg = Color.FromRgb(19, 19, 22);
-        static readonly Color Hair = Color.FromRgb(42, 42, 48);
-        static readonly Color Ink = Color.FromRgb(232, 232, 234);
-        static readonly Color Muted = Color.FromRgb(150, 150, 158);
+        sealed class TargetItem
+        {
+            public string Id = "";
+            public bool On;
+            public bool Primary;
+            public Border Tick;
+            public TextBlock Check;
+        }
 
         readonly Reactor _row;
         readonly Config _cfg;
         readonly Action _changed;
-        readonly List<string> _ids = new List<string>();
-        readonly List<CheckBox> _boxes = new List<CheckBox>();
+        readonly List<TargetItem> _items = new List<TargetItem>();
 
         ReactorTargetsWindow(Config cfg, Reactor row, Action changed)
         {
@@ -43,70 +50,45 @@ namespace Amc
             _changed = changed;
 
             Title = Strings.T("reactor.targets.title");
-            Width = 430;
-            Height = 520;
+            Width = 480;
+            Height = 620;
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
+            AllowsTransparency = true;
             ShowInTaskbar = false;
             Topmost = true;
-            Background = new SolidColorBrush(Bg);
+            Background = Brushes.Transparent;
+            UseLayoutRounding = true;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
+            var shell = new Grid { Margin = new Thickness(14) };
             var root = new Border
             {
-                BorderBrush = new SolidColorBrush(Hair),
+                Background = StudioKit.B(StudioPalette.Surface),
+                BorderBrush = StudioKit.B(StudioPalette.LineStrong),
                 BorderThickness = new Thickness(1),
-                Padding = new Thickness(18, 14, 18, 12)
+                CornerRadius = new CornerRadius(18),
+                Padding = new Thickness(24, 19, 24, 20)
             };
+            shell.Children.Add(root);
             var panel = new StackPanel();
 
-            var head = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 6) };
-            var title = new TextBlock
-            {
-                Text = Strings.T("reactor.targets.title"),
-                Foreground = new SolidColorBrush(Ink),
-                FontSize = 15,
-                FontWeight = FontWeights.SemiBold,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            var close = new TextBlock
-            {
-                Text = "\u00d7",
-                Foreground = new SolidColorBrush(Muted),
-                FontSize = 18,
-                Margin = new Thickness(10, -2, 0, 0),
-                Cursor = Cursors.Hand,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            // Close on the press: the header's DragMove swallows the mouse-up.
-            close.PreviewMouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; Close(); };
-            DockPanel.SetDock(close, Dock.Right);
-            head.Children.Add(close);
-            head.Children.Add(title);
-            head.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { try { DragMove(); } catch { } };
+            DockPanel head = StudioKit.DialogHeader(this, "TRIGGER ROUTING", Strings.T("reactor.targets.title"), delegate { Close(); });
+            head.Margin = new Thickness(0, 0, 0, 11);
             panel.Children.Add(head);
 
-            var hint = new TextBlock
-            {
-                Text = Strings.T("reactor.targets.hint"),
-                Foreground = new SolidColorBrush(Muted),
-                FontSize = 11,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, 8)
-            };
+            TextBlock hint = StudioKit.Hint(Strings.T("reactor.targets.hint"));
+            hint.Margin = new Thickness(0, 0, 6, 12);
             panel.Children.Add(hint);
+            panel.Children.Add(new Border { Height = 1, Background = StudioKit.B(StudioPalette.Line), Margin = new Thickness(0, 0, 0, 8) });
 
-            var list = new ScrollViewer
-            {
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                Height = 356
-            };
-            var box = new StackPanel();
-            list.Content = box;
-            panel.Children.Add(list);
+            FrameworkElement listHost;
+            var list = UiKit.Scroll(UiTheme.Light(), new StackPanel(), StudioPalette.Surface, out listHost);
+            listHost.Height = 384;
+            var box = (StackPanel)list.Content;
+            box.Margin = new Thickness(0, 0, 10, 0);
+            panel.Children.Add(listHost);
 
-            HashSet<string> extra = Split(_row.Targets);
             string lastModule = null;
             for (int i = 0; i < ReactorCatalog.All.Length; i++)
             {
@@ -114,45 +96,115 @@ namespace Amc
                 if (!string.Equals(t.Module, lastModule, StringComparison.Ordinal))
                 {
                     lastModule = t.Module;
-                    var cap = new TextBlock
-                    {
-                        Text = ModuleLabel(t.Module),
-                        Foreground = new SolidColorBrush(Muted),
-                        FontSize = 11,
-                        Margin = new Thickness(0, i == 0 ? 0 : 10, 0, 2)
-                    };
+                    TextBlock cap = StudioKit.Overline(ModuleLabel(t.Module), StudioPalette.Brass);
+                    cap.Margin = new Thickness(2, i == 0 ? 2 : 13, 0, 6);
                     box.Children.Add(cap);
                 }
+
                 bool primary = string.Equals(t.Id, _row.Target, StringComparison.OrdinalIgnoreCase);
-                var cb = new CheckBox
+                var item = new TargetItem { Id = t.Id, On = primary, Primary = primary };
+                var bg = new SolidColorBrush(primary ? StudioPalette.TealSoft : StudioPalette.SurfaceAlt);
+                var tickBg = new SolidColorBrush(StudioPalette.Teal);
+                item.Check = new TextBlock
                 {
-                    Content = Strings.T("reactor.prop." + t.Property) + "  " + t.Id,
-                    IsChecked = primary || extra.Contains(t.Id),
-                    IsEnabled = !primary,
-                    Foreground = new SolidColorBrush(primary ? Muted : Ink),
-                    Margin = new Thickness(4, 2, 0, 2)
+                    Text = "\u2713", FontSize = 10.5, FontWeight = FontWeights.Bold,
+                    Foreground = StudioKit.B(StudioPalette.OnAccent),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Visibility = primary ? Visibility.Visible : Visibility.Collapsed
                 };
-                _ids.Add(t.Id);
-                _boxes.Add(cb);
-                box.Children.Add(cb);
+                item.Tick = new Border
+                {
+                    Width = 17, Height = 17, CornerRadius = new CornerRadius(5),
+                    Background = tickBg, BorderBrush = StudioKit.B(StudioPalette.Teal),
+                    BorderThickness = new Thickness(1.2), Child = item.Check,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                if (!primary)
+                {
+                    item.Tick.Background = StudioKit.B(StudioPalette.Surface);
+                    item.Tick.BorderBrush = StudioKit.B(StudioPalette.LineStrong);
+                }
+
+                var optionRow = new Border
+                {
+                    CornerRadius = new CornerRadius(11),
+                    Background = bg,
+                    BorderBrush = StudioKit.B(primary ? StudioPalette.LineStrong : StudioPalette.Line),
+                    BorderThickness = new Thickness(1),
+                    Padding = new Thickness(11, 8, 12, 8),
+                    Margin = new Thickness(0, 0, 2, 6),
+                    Cursor = primary ? Cursors.Arrow : Cursors.Hand
+                };
+                var line = new Grid();
+                line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                line.ColumnDefinitions.Add(new ColumnDefinition());
+                line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                item.Tick.Margin = new Thickness(0, 0, 10, 0);
+                line.Children.Add(item.Tick);
+                TextBlock prop = StudioKit.Label(Strings.T("reactor.prop." + t.Property), 12.2,
+                    primary ? StudioPalette.Muted : StudioPalette.Ink, primary ? FontWeights.Normal : FontWeights.Medium);
+                prop.VerticalAlignment = VerticalAlignment.Center;
+                prop.TextTrimming = TextTrimming.CharacterEllipsis;
+                Grid.SetColumn(prop, 1);
+                line.Children.Add(prop);
+                TextBlock id = StudioKit.Label(t.Id, 10.2, StudioPalette.Faint, FontWeights.Normal, "Consolas, Segoe UI");
+                id.VerticalAlignment = VerticalAlignment.Center;
+                id.Margin = new Thickness(8, 0, 0, 0);
+                Grid.SetColumn(id, 2);
+                line.Children.Add(id);
+                optionRow.Child = line;
+
+                if (!primary)
+                {
+                    TargetItem captured = item;
+                    optionRow.MouseEnter += delegate { UiMotion.Color(bg, StudioPalette.PaperDeep, 130); };
+                    optionRow.MouseLeave += delegate { UiMotion.Color(bg, StudioPalette.SurfaceAlt, 170); };
+                    optionRow.MouseLeftButtonUp += delegate
+                    {
+                        captured.On = !captured.On;
+                        captured.Check.Visibility = captured.On ? Visibility.Visible : Visibility.Collapsed;
+                        if (captured.On)
+                        {
+                            captured.Tick.Background = tickBg;
+                            captured.Tick.BorderBrush = StudioKit.B(StudioPalette.Teal);
+                        }
+                        else
+                        {
+                            captured.Tick.Background = StudioKit.B(StudioPalette.Surface);
+                            captured.Tick.BorderBrush = StudioKit.B(StudioPalette.LineStrong);
+                        }
+                    };
+                }
+                else
+                {
+                    optionRow.Opacity = 0.82;
+                    optionRow.ToolTip = Strings.T("reactor.targets.primary");
+                }
+                _items.Add(item);
+                box.Children.Add(optionRow);
             }
 
-            var foot = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                Margin = new Thickness(0, 10, 0, 0)
-            };
-            foot.Children.Add(Small(Strings.T("common.cancel"), delegate { Close(); }));
-            foot.Children.Add(Small(Strings.T("common.ok"), delegate { Commit(); }));
+            var foot = new Grid { Margin = new Thickness(0, 13, 0, 0) };
+            foot.ColumnDefinitions.Add(new ColumnDefinition());
+            foot.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            TextBlock note = StudioKit.Hint("Esc \u00b7 " + Strings.T("common.cancel") + "    Enter \u00b7 " + Strings.T("common.ok"));
+            note.VerticalAlignment = VerticalAlignment.Center;
+            foot.Children.Add(note);
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            Border cancel = StudioKit.Button(Strings.T("common.cancel"), delegate { Close(); }, "soft");
+            cancel.Margin = new Thickness(0, 0, 8, 0);
+            actions.Children.Add(cancel);
+            actions.Children.Add(StudioKit.Button(Strings.T("common.ok"), delegate { Commit(); }, "primary"));
+            Grid.SetColumn(actions, 1);
+            foot.Children.Add(actions);
             panel.Children.Add(foot);
 
             root.Child = panel;
-            Content = root;
+            Content = shell;
 
-            // Enter accepts, Esc cancels. The pills are plain Borders, so without this the
-            // keyboard would have no way to finish the dialog (and a click that activates an
-            // inactive window is easy to lose).
+            // Enter accepts, Esc cancels. The rows are plain Borders, so without this the
+            // keyboard would have no way to finish the dialog.
             KeyDown += delegate(object s2, KeyEventArgs e)
             {
                 if (e.Key == Key.Enter) { e.Handled = true; Commit(); }
@@ -160,48 +212,19 @@ namespace Amc
             };
         }
 
-        static FrameworkElement Small(string text, Action click)
-        {
-            var b = new Border
-            {
-                Background = new SolidColorBrush(Color.FromArgb(20, 255, 255, 255)),
-                BorderBrush = new SolidColorBrush(Hair),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(16, 6, 16, 6),
-                Margin = new Thickness(8, 0, 0, 0),
-                Cursor = Cursors.Hand,
-                Child = new TextBlock { Text = text, Foreground = new SolidColorBrush(Ink), FontSize = 12 }
-            };
-            b.MouseLeftButtonUp += delegate { click(); };
-            return b;
-        }
-
         static string ModuleLabel(string module)
         {
             return Strings.T("reactor.mod." + module);
         }
 
-        static HashSet<string> Split(string list)
-        {
-            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if (string.IsNullOrEmpty(list)) return set;
-            string[] parts = list.Split(',');
-            for (int i = 0; i < parts.Length; i++)
-            {
-                string p = parts[i].Trim();
-                if (p.Length > 0) set.Add(p);
-            }
-            return set;
-        }
-
         void Commit()
         {
             var keep = new List<string>();
-            for (int i = 0; i < _boxes.Count; i++)
+            for (int i = 0; i < _items.Count; i++)
             {
-                if (_boxes[i].IsChecked == true && !string.Equals(_ids[i], _row.Target, StringComparison.OrdinalIgnoreCase))
-                    keep.Add(_ids[i]);
+                TargetItem it = _items[i];
+                if (it.On && !string.Equals(it.Id, _row.Target, StringComparison.OrdinalIgnoreCase))
+                    keep.Add(it.Id);
             }
             _row.Targets = string.Join(",", keep.ToArray());
             _cfg.SaveDebounced();

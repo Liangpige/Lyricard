@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // MotionPage.Feel.cs  ·  feel scale, range body and frequency math.
 // ---------------------------------------------------------------------------
 using System;
@@ -50,12 +50,12 @@ namespace Amc
             var meter = new Grid { Width = 180, Height = 4, HorizontalAlignment = HorizontalAlignment.Left };
             var track = new Border();
             track.CornerRadius = new CornerRadius(2);
-            track.Background = new SolidColorBrush(Color.FromArgb(30, 255, 255, 255));
+            track.Background = StudioKit.B(StudioPalette.PaperDeep);
             meter.Children.Add(track);
             var fill = new Border();
             fill.CornerRadius = new CornerRadius(2);
             fill.HorizontalAlignment = HorizontalAlignment.Left;
-            fill.Background = new SolidColorBrush(Color.FromArgb(200, 255, 255, 255));
+                fill.Background = StudioKit.B(StudioPalette.Teal);
             fill.Width = 2;
             meter.Children.Add(fill);
             var mr = new MotionMeter();

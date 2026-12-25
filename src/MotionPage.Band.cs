@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // MotionPage.Band.cs  ·  band strip, frequency row and live meter.
 // ---------------------------------------------------------------------------
 using System;
@@ -60,10 +60,13 @@ namespace Amc
                 _r = r;
                 Width = 264.0;
                 Height = 46.0;
-                ClipToBounds = true;
-                Background = new SolidColorBrush(Color.FromRgb(24, 24, 28));
+                // An oscilloscope window inside the paper card: deep bottle-glass green
+                // with a muted terracotta band and hairline log ticks.
+                Clip = new RectangleGeometry(new Rect(0, 0, 264.0, 46.0), 8.0, 8.0);
+                Background = StudioKit.B(StudioPalette.DeepCard);
                 _fill = new System.Windows.Shapes.Rectangle();
-                _fill.Fill = new SolidColorBrush(Color.FromArgb(92, 86, 146, 255));
+                _fill.Fill = new SolidColorBrush(Color.FromArgb(170, StudioPalette.Accent.R,
+                    StudioPalette.Accent.G, StudioPalette.Accent.B));
                 _fill.Height = 46.0;
                 Children.Add(_fill);
 
@@ -75,12 +78,13 @@ namespace Amc
                     var line = new System.Windows.Shapes.Rectangle();
                     line.Width = 1.0;
                     line.Height = 46.0;
-                    line.Fill = new SolidColorBrush(Color.FromArgb(26, 255, 255, 255));
+                    line.Fill = new SolidColorBrush(Color.FromArgb(30, StudioPalette.DeepText.R,
+                        StudioPalette.DeepText.G, StudioPalette.DeepText.B));
                     Canvas.SetLeft(line, x);
                     Children.Add(line);
                     if (i % 2 == 0)
                     {
-                        TextBlock lab = Label(labels[i], 8, Color.FromArgb(110, 255, 255, 255), FontWeights.Normal);
+                        TextBlock lab = Label(labels[i], 8, StudioPalette.DeepMuted, FontWeights.Normal);
                         Canvas.SetLeft(lab, Math.Min(236.0, x + 2.0));
                         Canvas.SetTop(lab, 30.0);
                         Children.Add(lab);
