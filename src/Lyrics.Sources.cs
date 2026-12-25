@@ -61,6 +61,11 @@ namespace Amc
 
             List<Cand> cands = Search(src, title, artist, duration, album);
             Cand fallback = null;
+            // A candidate that passed the full same-song gate is the strongest evidence
+            // we have about *this* recording. If it came back with no usable lyrics (or
+            // an explicit instrumental marker), its cover-song lookalikes below are not
+            // an acceptable substitute: another artist's words are worse than silence.
+            bool matchedNoLyric = false;
             int tried = 0;
             foreach (var c in cands)
             {
@@ -94,13 +99,26 @@ namespace Amc
                 Log("  pick " + c.Src + " " + c.Name + " - " + c.Artist
                     + " mt=" + c.Match + (albumBonus ? " (album bonus)" : "") + " score=" + F2(c.Score));
                 var doc = FetchLyric(c);
-                if (doc == null) { Log("  nolyr " + c.Src + " " + c.Name); continue; }
+                if (doc == null)
+                {
+                    Log("  nolyr " + c.Src + " " + c.Name);
+                    matchedNoLyric = true;
+                    continue;
+                }
                 doc = Sanitize(doc, title, artist, duration);
                 doc.Matched = c.Name + " - " + c.Artist;
                 if (c.InstrName && doc.Lines.Count < 3) doc.Instrumental = true;
                 if (doc.Lines.Count >= 3) { res.Doc = doc; res.Score = c.Score; return res; }
+                matchedNoLyric = true;
                 if (doc.Instrumental && res.Instr == null) res.Instr = doc;
                 Log("  reject " + c.Src + " " + c.Name + " lines=" + doc.Lines.Count + " instr=" + doc.Instrumental);
+            }
+
+            if (fallback != null && matchedNoLyric)
+            {
+                Log("  skip exact-title fallback " + fallback.Name + " - " + fallback.Artist
+                    + " (the matched recording has no lyrics)");
+                fallback = null;
             }
 
             // Nothing looked like the same recording. A cover or a niche upload still plays

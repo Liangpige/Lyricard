@@ -145,3 +145,20 @@ DocScore = min(行数, 200) × 0.01 + min(跨度, 600) / 600 × 0.50
 - 主歌词行仍然只表示演唱行；附加行由外观 → 歌词的「显示译文」卡片决定是否显示，
   不参与歌词匹配打分、演唱行计数和逐字高亮。旧缓存没有 `#extra=1` 标记时，开启译文后会自动重搜一次。
 - 已知边界：没有翻译数据时不会伪造翻译；歌词源字段变化或接口限流仍可能导致拿不到附加行。
+
+## 纯音乐不再套用同名异艺人的歌词（2026-12-25，Issue #4）
+
+- **已通过门槛的同曲候选没有词，就不再走同名兜底。** `TrySource` 里 `matchedNoLyric` 会由两种结果置真：
+  `FetchLyric` 返回空，或清洗后不足 3 行（包括明确标了 `Instrumental` 的答案）。循环结束发现这个标记时，
+  记 `skip exact-title fallback <候选> (the matched recording has no lyrics)` 并丢弃同名异艺人 `fallback`；
+  同一艺人或已通过专辑门的其他候选如果确实有词，照常会先赢。既有的 `fallback exact-title` 只保留给
+  **没有匹配到任何同曲候选** 的情形。
+- **标题本身就是纯音乐声明时无需查询。** `LyricsService.TitleIsInstrumental` 识别标题中的「纯音乐 / 纯音 / 伴奏」
+  （含繁体「純音樂 / 純音」），以及括号里的 `Instrumental`、`Off Vocal`、`Karaoke`、`Inst.`
+  （支持 `()` / `[]` / 全角括号，限定词后带 Version 等说明也识别；不把只是名字含 Instrumental 的正常歌名算进来）。
+  `Get` 在本地 `.lrc` 检查之后、缓存和网络之前直接返回 `Source=title, Instrumental=true, Lines=[]` 的文档，
+  所以旧版本已缓存的错词也不会再被取回；手工本地歌词仍然最优先。日志 `instrumental title -> no lookup: …`。
+- 回归：`tools/smoke.cs` 新增 `instrumental titles are recognised without swallowing namesakes` 和
+  `an instrumental title skips lyrics lookup before cache and network`；实测 `Letter / Yosi Horikawa / 263` 为
+  `lines=0 instr=True` 且日志出现 `skip exact-title fallback Letter - SHE'S`；
+  `December Will Shine (Instrumental)` 为 `src=title lines=0 instr=True`；`Hello / Adele / 295` 仍正常取到 45 行。

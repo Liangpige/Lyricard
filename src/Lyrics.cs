@@ -86,6 +86,26 @@ namespace Amc
         static readonly object _hostLock = new object();
         static readonly Random _hostJitter = new Random();
 
+        // Provider titles often label an instrumental release only in brackets, e.g.
+        // "December Will Shine (Instrumental)" or "晴天（伴奏）". Those tracks have no sung
+        // lyrics by definition; asking the text sources tends to return a namesake vocal
+        // version instead. Keep the Latin markers qualifier-shaped so a real song whose
+        // title merely contains "Instrumental" is not swallowed by this shortcut.
+        static readonly Regex InstrumentalTitleRx = new Regex(
+            @"[\(（\[【]\s*(?:instrumental|off[\s\-]?vocal|karaoke|inst\.?)\b[^）\)\]】]*[）\)\]】]",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        static bool TitleIsInstrumental(string title)
+        {
+            if (string.IsNullOrEmpty(title)) return false;
+            if (title.IndexOf("纯音乐", StringComparison.Ordinal) >= 0) return true;
+            if (title.IndexOf("純音樂", StringComparison.Ordinal) >= 0) return true;
+            if (title.IndexOf("纯音", StringComparison.Ordinal) >= 0) return true;
+            if (title.IndexOf("純音", StringComparison.Ordinal) >= 0) return true;
+            if (title.IndexOf("伴奏", StringComparison.Ordinal) >= 0) return true;
+            return InstrumentalTitleRx.IsMatch(title);
+        }
+
 
 
 
@@ -115,6 +135,19 @@ namespace Amc
                     RememberDoc(title, artist, own);
                     return own;
                 }
+            }
+
+            // Local files are authoritative and were already given the first chance above.
+            // A pure-instrumental title needs no lookup at all; doing one before the cache
+            // also hides a wrong same-title vocal that an older release may have cached.
+            if (TitleIsInstrumental(title))
+            {
+                var ins = new LyricDoc();
+                ins.Source = "title";
+                ins.Matched = title;
+                ins.Instrumental = true;
+                Log("  instrumental title -> no lookup: " + title);
+                return ins;
             }
 
             if (!force)

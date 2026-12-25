@@ -43,6 +43,8 @@ static class Smoke
         Run("parse keeps tagged and untagged extras and formats them", ParseLrcExtras);
         Run("sanitize cleans extras without changing the main lines", SanitizeLrcExtras);
         Run("placeholder lyrics become instrumental", PlaceholderIsInstrumental);
+        Run("instrumental titles are recognised without swallowing namesakes", InstrumentalTitles);
+        Run("an instrumental title skips lyrics lookup before cache and network", InstrumentalTitleSkipsLookup);
         Run("version parsing", VersionParsing);
         Run("multi-line window", MultiLineWindow);
         Run("traditional titles fold and get folded search keywords", ZhFoldAndQueries);
@@ -361,6 +363,61 @@ static class Smoke
         object clean = sanitize.Invoke(null, new object[] { doc, "x", "y", 100.0 });
         bool instr = (bool)Field(clean, "Instrumental");
         Expect(instr, "placeholder-only lyrics were not marked instrumental");
+    }
+
+    static void InstrumentalTitles()
+    {
+        Type svc = asm.GetType("Amc.LyricsService");
+        MethodInfo titleCheck = svc.GetMethod("TitleIsInstrumental",
+            BindingFlags.NonPublic | BindingFlags.Static);
+        Expect(titleCheck != null, "LyricsService.TitleIsInstrumental is missing");
+        string[] yes =
+        {
+            "December Will Shine (Instrumental)",
+            "Song [Instrumental Version]",
+            "Song (Off Vocal)",
+            "Song（Off-Vocal）",
+            "Song (Karaoke)",
+            "Song (Inst.)",
+            "Song【伴奏】",
+            "一首纯音乐",
+            "純音樂 · 請欣賞",
+            "Song (Instrumental Live)"
+        };
+        foreach (string title in yes)
+            Expect((bool)titleCheck.Invoke(null, new object[] { title }),
+                "instrumental title was not recognised: " + title);
+        string[] no =
+        {
+            null,
+            "",
+            "Hello",
+            "Adele",
+            "Instrumental",
+            "The Instrumentalist",
+            "Karaoke Night",
+            "Love (Live)",
+            "December Will Shine"
+        };
+        foreach (string title in no)
+            Expect(!(bool)titleCheck.Invoke(null, new object[] { title }),
+                "a normal song title was mistaken for an instrumental: " + title);
+    }
+
+    static void InstrumentalTitleSkipsLookup()
+    {
+        Type svc = asm.GetType("Amc.LyricsService");
+        MethodInfo get = svc.GetMethod("Get");
+        Expect(get != null, "LyricsService.Get is missing");
+        string title = "December Will Shine (Instrumental)";
+        object service = Activator.CreateInstance(svc);
+        // Deliberately ask for a forced lookup too: the title is a declaration, not a cache hint.
+        object doc = get.Invoke(service, new object[] { title, "塞壬唱片-MSR", 225.0, true, "" });
+        Expect(doc != null, "instrumental title returned no document");
+        Expect((bool)Field(doc, "Instrumental"), "instrumental title was not marked instrumental");
+        Expect(Lines(doc).Count == 0, "instrumental title must not invent lyric lines");
+        Expect((string)Field(doc, "Source") == "title", "instrumental title should be answered by its title");
+        Expect((string)Field(doc, "Matched") == title, "instrumental title did not keep the original title");
     }
 
     static void VersionParsing()
