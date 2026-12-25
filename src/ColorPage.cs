@@ -111,8 +111,8 @@ namespace Amc
         static Brush CpChecker()
         {
             var group = new DrawingGroup();
-            var dark = new SolidColorBrush(Color.FromRgb(0x1C, 0x28, 0x24));
-            var light = new SolidColorBrush(Color.FromRgb(0x2C, 0x3D, 0x35));
+            var dark = new SolidColorBrush(StudioPalette.Mix(StudioPalette.SurfaceAlt, StudioPalette.Paper, 0.35));
+            var light = new SolidColorBrush(StudioPalette.Mix(StudioPalette.SurfaceAlt, StudioPalette.Ink, 0.10));
             group.Children.Add(new GeometryDrawing(light, null, new RectangleGeometry(new Rect(0, 0, 8, 8))));
             group.Children.Add(new GeometryDrawing(dark, null, new RectangleGeometry(new Rect(0, 0, 4, 4))));
             group.Children.Add(new GeometryDrawing(dark, null, new RectangleGeometry(new Rect(4, 4, 4, 4))));
@@ -420,13 +420,13 @@ namespace Amc
             {
                 Width = 16.0, Height = 16.0, CornerRadius = new CornerRadius(8),
                 BorderThickness = new Thickness(1),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(170, 5, 10, 9)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(170, StudioPalette.Sidebar.R, StudioPalette.Sidebar.G, StudioPalette.Sidebar.B)),
                 IsHitTestVisible = false,
                 Child = new Border
                 {
                     Margin = new Thickness(1), CornerRadius = new CornerRadius(7),
                     BorderThickness = new Thickness(2),
-                    BorderBrush = new SolidColorBrush(Color.FromRgb(255, 250, 240))
+                    BorderBrush = new SolidColorBrush(StudioPalette.Ink)
                 }
             };
             layer.Children.Add(_cpCursor);

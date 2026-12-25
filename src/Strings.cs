@@ -117,7 +117,8 @@ namespace Amc
             Both("menu.settings", "个性化设置…", "Appearance…");
             Both("menu.main", "打开主页面", "Open main page");
             Both("nav.home", "主页", "Home");
-            Both("nav.appearance", "外观", "Look");
+        Both("nav.appearance", "卡片外观", "Card Look");
+        Both("nav.theme", "主题配色", "Theme");
             Both("nav.lyrics", "歌词", "Lyrics");
             Both("nav.settings", "设置", "Settings");
             Both("nav.about", "关于", "About");
@@ -617,6 +618,8 @@ namespace Amc
             Both("opt.bgFrost", "柔雾", "Frost");
             Both("lbl.bgFrostBlur", "柔雾模糊", "Frost blur");
             Both("lbl.bgFrostMix", "颜色混合", "Colour mix");
+            // Card colours. These belong to 卡片外观 and its presets; the control room has
+            // its own StudioTheme (the studio.theme.* keys below) and never touches these.
             Both("sec.theme", "主题配色", "Colour theme");
             Both("hint.theme", "一键把文字、按钮、进度条、频谱都换成同一套色；打开下面的开关后，每换一首歌都会按新封面重新取色。", "Re-colours the text, buttons, bar and spectrum in one go; switch the follow option on to re-sample the artwork on every track.");
             Both("theme.gold", "暗金", "Gold");
@@ -625,6 +628,24 @@ namespace Amc
             Both("theme.steel", "冷灰", "Steel");
             Both("theme.sky", "天青", "Sky");
             Both("theme.follow", "跟随封面取色（换歌自动变色）", "Follow cover colours (re-tints each track)");
+
+            // Control-room themes (StudioPalette). Desktop cards are deliberately absent:
+            // this is the lighting of the editor, not a look preset for the lyric card.
+            Both("studio.theme.hero.title", "给这间工作室，换一种光线。", "A new light for the studio.");
+            Both("studio.theme.hero.subtitle", "五套沉静的暗色，只属于中控。桌面卡片保持原样。", "Five muted palettes for the control room alone. Desktop cards stay as they are.");
+            Both("studio.theme.pick", "选择一种气质", "Choose a mood");
+            Both("studio.theme.current", "使用中 · {0}", "In use · {0}");
+            Both("studio.theme.lead", "点选即换。侧栏、标题、按钮与各个设置页一起换色；桌面卡片不受影响。", "Click to switch. The sidebar, headings, buttons and settings pages follow; desktop cards are untouched.");
+            Both("studio.theme.ink", "松墨", "Pine Ink");
+            Both("studio.theme.ink.note", "墨绿 · 陶土", "Bottle green · clay");
+            Both("studio.theme.indigo", "靛夜", "Indigo Night");
+            Both("studio.theme.indigo.note", "靛蓝 · 瓷光", "Indigo · porcelain");
+            Both("studio.theme.plum", "梅绛", "Plum Dusk");
+            Both("studio.theme.plum.note", "绛紫 · 杏色", "Aubergine · apricot");
+            Both("studio.theme.amber", "栗棕", "Chestnut");
+            Both("studio.theme.amber.note", "咖啡 · 旧铜", "Coffee · old brass");
+            Both("studio.theme.slate", "石墨", "Graphite");
+            Both("studio.theme.slate.note", "石墨 · 银灰", "Graphite · silver");
             Both("lbl.bgRadius", "圆角大小", "Corner radius");
             Both("lbl.bgFollow", "跟随程度", "Cover blend");
             Both("lbl.bgColor", "底色", "Base colour");

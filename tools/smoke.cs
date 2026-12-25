@@ -92,6 +92,7 @@ static class Smoke
         Run("long translations pan by their own width", LyricExtraScrollMath);
         Run("placeholder translations show the original when enabled", LyricPlaceholderOriginal);
         Run("same-text translations are kept and shown only when enabled", LyricSameText);
+        Run("studio themes stay editor-only and persist by id", StudioThemeSetting);
 
         Console.WriteLine("PASS=" + pass + " FAIL=" + fail);
         Environment.Exit(fail == 0 ? 0 : 1);
@@ -1392,6 +1393,42 @@ static class Smoke
         if (!found) throw new Exception("LookPairs did not carry LyricOutline=True");
         t.GetMethod("ResetLookOff").Invoke(cfg, null);
         if ((bool)field.GetValue(cfg)) throw new Exception("ResetLookOff left LyricOutline on");
+    }
+
+    // 主题配色 is the control room's lighting, not a card look. Five stable ids are stored
+    // in StudioTheme; unknown values fall back quietly, and look presets must never carry it.
+    static void StudioThemeSetting()
+    {
+        Type pal = asm.GetType("Amc.StudioPalette", true);
+        Array schemes = (Array)pal.GetField("Schemes", BindingFlags.Public | BindingFlags.Static).GetValue(null);
+        Expect(schemes.Length == 5, "StudioPalette should offer five control-room schemes");
+        Expect((string)pal.GetMethod("Normalize").Invoke(null, new object[] { " PLUM " }) == "plum", "theme ids should trim and fold case");
+        Expect((string)pal.GetMethod("Normalize").Invoke(null, new object[] { "retired" }) == "ink", "unknown themes should fall back to ink");
+        object plum = pal.GetMethod("Find").Invoke(null, new object[] { "plum" });
+        object plumId = plum.GetType().GetField("Id").GetValue(plum);
+        Expect((string)plumId == "plum", "Find should resolve the requested scheme");
+
+        Type ct = asm.GetType("Amc.Config", true);
+        object cfg = Activator.CreateInstance(ct);
+        FieldInfo theme = ct.GetField("StudioTheme", BindingFlags.Public | BindingFlags.Instance);
+        Expect(theme != null && (string)theme.GetValue(cfg) == "ink", "Config.StudioTheme should default to ink");
+        MethodInfo applyKey = ct.GetMethod("ApplyKeyCore", BindingFlags.Instance | BindingFlags.NonPublic);
+        Expect((bool)applyKey.Invoke(cfg, new object[] { "StudioTheme", "plum" }), "ApplyKeyCore rejected StudioTheme=plum");
+        Expect((string)theme.GetValue(cfg) == "plum", "StudioTheme=plum did not stick");
+        string dump = (string)ct.GetMethod("Dump", BindingFlags.Instance | BindingFlags.Public).Invoke(cfg, null);
+        Expect(dump != null && dump.IndexOf("StudioTheme=plum", StringComparison.Ordinal) >= 0, "Dump omitted StudioTheme");
+        foreach (string pair in (IEnumerable)ct.GetMethod("LookPairs").Invoke(cfg, null))
+            Expect(pair == null || !pair.StartsWith("StudioTheme=", StringComparison.Ordinal), "StudioTheme leaked into card looks");
+        ct.GetMethod("ResetLookOff").Invoke(cfg, null);
+        Expect((string)theme.GetValue(cfg) == "plum", "ResetLookOff should leave the editor theme alone");
+
+        pal.GetMethod("Apply").Invoke(null, new object[] { "slate" });
+        object slate = pal.GetMethod("Find").Invoke(null, new object[] { "slate" });
+        object live = pal.GetField("Paper").GetValue(null);
+        object want = slate.GetType().GetField("Paper").GetValue(slate);
+        Expect(live.ToString() == want.ToString(), "Apply did not repaint the live palette");
+        Expect((string)pal.GetField("CurrentId").GetValue(null) == "slate", "Apply did not remember the active id");
+        pal.GetMethod("Apply").Invoke(null, new object[] { "ink" });
     }
 
     static void SeekNeedsNewNumber()

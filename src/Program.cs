@@ -101,6 +101,10 @@ namespace Amc
                 LyricsService.Log("=== app start ===");
 
                 var cfg = Config.Load();
+                // The control panel's remembered colour room. Must be loaded before any
+                // studio widget (including the tray's ShowEvent window) is constructed; it
+                // only changes the editor chrome, never the desktop card's own look.
+                StudioPalette.Apply(cfg.StudioTheme);
                 if (cfg.Pruned)
                 {
                     // Rewrite once so the retired key stops travelling with the config file.
@@ -232,6 +236,8 @@ namespace Amc
                                 main.ShowColorStudy("频谱颜色 · 取色", colorArg, HasArg(args, "--studio-alpha"));
                             else if (sub.Length > 0) main.ShowStudioState(pageArg, sub);
                             else main.ShowPage(pageArg);
+                            string themeArg = ArgValue(args, "--studio-theme");
+                            if (themeArg != null) main.StudioThemePreset(themeArg);
                             string dialogArg = ArgValue(args, "--studio-dialog");
                             if (dialogArg == "songoff")
                             {

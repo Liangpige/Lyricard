@@ -25,8 +25,10 @@ namespace Amc
         /// </remarks>
         public static ScrollViewer Scroll(UiTheme t, UIElement child, Color background, out FrameworkElement hostView)
         {
+            Color brass = StudioPalette.Brass;
+            Color hover = StudioPalette.Mix(brass, StudioPalette.Ink, 0.28);
             return Scroll(t, child, background, out hostView,
-                Color.FromArgb(105, 181, 164, 139), Color.FromArgb(205, 207, 184, 141));
+                Color.FromArgb(105, brass.R, brass.G, brass.B), Color.FromArgb(205, hover.R, hover.G, hover.B));
         }
 
         /// <summary>Same thin indicator, with the ink colours chosen by the caller. The default

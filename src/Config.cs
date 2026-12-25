@@ -109,6 +109,13 @@ namespace Amc
         public string LastCacheClean = "";
         public bool ListenAll = false;
         public bool ClearBg = true;
+        /// <summary>
+        /// 【主题配色】is the colour scheme of the control panel itself (chrome, surfaces,
+        /// accents), never the desktop card. Values are ids in StudioPalette.Schemes.
+        /// Deliberately separate from LookPairs()/card presets: rebuilding a card look must
+        /// not recolour the studio, and switching rooms must not touch the card.
+        /// </summary>
+        public string StudioTheme = "ink";
 
         /// <summary>
         /// 【主题配色】跟随封面: when on, every new cover re-derives the whole palette instead of

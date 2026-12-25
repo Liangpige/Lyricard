@@ -26,7 +26,7 @@ namespace Amc
             const double travel = 20.0;
             const int settleMs = 230;
             Color knobOn = StudioPalette.OnAccent;
-            Color knobOff = Color.FromRgb(201, 196, 183);
+            Color knobOff = StudioPalette.Mix(StudioPalette.SidebarText, StudioPalette.TrackOff, 0.22);
             var trackBrush = new SolidColorBrush(on ? StudioPalette.TealFill : StudioPalette.TrackOff);
             var thumbBrush = new SolidColorBrush(on ? knobOn : knobOff);
             var slider = new TranslateTransform(on ? travel : 0, 0);

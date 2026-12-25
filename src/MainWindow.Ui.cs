@@ -237,14 +237,14 @@ namespace Amc
             t.Surface = StudioPalette.Surface;
             t.SurfaceAlt = StudioPalette.SurfaceAlt;
             t.Hover = StudioPalette.SurfaceHover;
-            t.Pressed = Color.FromRgb(53, 73, 63);
+            t.Pressed = StudioPalette.TealPress;
             t.Border = StudioPalette.Line;
             t.BorderStrong = StudioPalette.LineStrong;
             t.Text = StudioPalette.Ink;
             t.TextSecondary = StudioPalette.Muted;
             t.TextTertiary = StudioPalette.Faint;
             t.Accent = StudioPalette.Teal;
-            t.AccentHover = Color.FromRgb(150, 194, 180);
+            t.AccentHover = StudioPalette.Mix(StudioPalette.Teal, StudioPalette.OnAccent, 0.20);
             t.AccentSoft = StudioPalette.TealSoft;
             t.OnAccent = StudioPalette.OnAccent;
             t.Solid = StudioPalette.TealFill;

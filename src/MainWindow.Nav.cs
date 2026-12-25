@@ -64,6 +64,7 @@ namespace Amc
         static string StudioKicker(string key)
         {
             if (key == "look") return "APPEARANCE";
+            if (key == "theme") return "COLOUR STUDIO";
             if (key == "motion") return "MOTION LAB";
             if (key == "lyrics") return "LYRIC ENGINE";
             if (key == "settings") return "SETTINGS";
@@ -77,7 +78,8 @@ namespace Amc
             var c = new Canvas { Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Center };
             var disc = new Ellipse { Width = 28, Height = 28, Fill = new SolidColorBrush(StudioPalette.VinylWax) };
             Canvas.SetLeft(disc, 0); Canvas.SetTop(disc, 0); c.Children.Add(disc);
-            var ring = new Ellipse { Width = 20, Height = 20, Stroke = new SolidColorBrush(Color.FromArgb(115, 255, 249, 239)), StrokeThickness = 1 };
+            var sheen = StudioPalette.VinylSheen;
+            var ring = new Ellipse { Width = 20, Height = 20, Stroke = new SolidColorBrush(Color.FromArgb(115, sheen.R, sheen.G, sheen.B)), StrokeThickness = 1 };
             Canvas.SetLeft(ring, 4); Canvas.SetTop(ring, 4); c.Children.Add(ring);
             var label = new Ellipse { Width = 10, Height = 10, Fill = new SolidColorBrush(StudioPalette.Gold) };
             Canvas.SetLeft(label, 9); Canvas.SetTop(label, 9); c.Children.Add(label);
@@ -135,6 +137,7 @@ namespace Amc
             var tabs = new StackPanel { Margin = new Thickness(0, 27, 0, 0) };
             tabs.Children.Add(Tab("home", Strings.T("nav.home")));
             tabs.Children.Add(Tab("look", Strings.T("nav.appearance")));
+            tabs.Children.Add(Tab("theme", Strings.T("nav.theme")));
             tabs.Children.Add(Tab("motion", Strings.T("nav.motion")));
             tabs.Children.Add(Tab("lyrics", Strings.T("nav.lyrics")));
             tabs.Children.Add(Tab("settings", Strings.T("nav.settings")));
@@ -391,6 +394,7 @@ namespace Amc
 
             UIElement body;
             if (key == "look") body = LookPage();
+            else if (key == "theme") body = ThemePage();
             else if (key == "motion") body = MotionPage();
             else if (key == "lyrics") body = LyricsPage();
             else if (key == "settings") body = SettingsPage();

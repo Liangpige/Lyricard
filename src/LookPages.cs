@@ -48,7 +48,12 @@ namespace Amc
             public TranslateTransform Nudge;
         }
 
-        static readonly Color RailClear = Color.FromArgb(0, StudioPalette.Paper.R, StudioPalette.Paper.G, StudioPalette.Paper.B);
+        // Derived on every read: a static readonly snapshot would keep the first palette's
+        // transparent colour after the control room switches themes and rebuilds this rail.
+        static Color RailClear
+        {
+            get { return Color.FromArgb(0, StudioPalette.Paper.R, StudioPalette.Paper.G, StudioPalette.Paper.B); }
+        }
 
         static string RailIndexLabel(int index)
         {

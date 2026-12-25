@@ -157,6 +157,7 @@ namespace Amc
                             }
                             break;
                         case "ClearBg": if (bool.TryParse(v, out b)) ClearBg = b; break;
+                        case "StudioTheme": StudioTheme = StudioPalette.Normalize(v); break;
                         case "ThemeFromCover": if (bool.TryParse(v, out b)) ThemeFromCover = b; break;
                         case "BgMargin":
                             if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d))

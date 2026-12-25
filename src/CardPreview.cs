@@ -31,8 +31,8 @@ namespace Amc
 
         readonly Canvas _canvas = new Canvas();
         readonly Dictionary<ModuleKind, FrameworkElement> _boxes = new Dictionary<ModuleKind, FrameworkElement>();
-        readonly Line _guideV = new Line { Stroke = new SolidColorBrush(Color.FromArgb(195, 205, 155, 128)), StrokeThickness = 1, Visibility = Visibility.Collapsed };
-        readonly Line _guideH = new Line { Stroke = new SolidColorBrush(Color.FromArgb(195, 205, 155, 128)), StrokeThickness = 1, Visibility = Visibility.Collapsed };
+        readonly Line _guideV = new Line { Stroke = new SolidColorBrush(Fade(StudioPalette.Gold, 190)), StrokeThickness = 1, Visibility = Visibility.Collapsed };
+        readonly Line _guideH = new Line { Stroke = new SolidColorBrush(Fade(StudioPalette.Gold, 190)), StrokeThickness = 1, Visibility = Visibility.Collapsed };
         CardWindow _card;
         CardConfig _draft;
         CardConfig _applied;   // what the card looked like before the last Apply (Cancel undoes it)
@@ -50,12 +50,13 @@ namespace Amc
         double _seedX, _seedY, _startX, _startY;
         // The sketch is drawn on the same ink-green stock as the studio: celadon drafting
         // ink and a breath of wash replace the old white-on-black wireframe.
-        static readonly Brush BoxStroke = new SolidColorBrush(Color.FromArgb(198, 127, 176, 160));
-        static readonly Brush BoxFill = new SolidColorBrush(Color.FromArgb(36, 127, 176, 160));
-        static readonly Brush LabelBrush = new SolidColorBrush(StudioPalette.Ink);
-        static readonly Brush DraftInk = new SolidColorBrush(Color.FromArgb(96, 127, 151, 139));
+        readonly Brush _boxStroke = new SolidColorBrush(Fade(StudioPalette.Teal, 198));
+        readonly Brush _boxFill = new SolidColorBrush(Fade(StudioPalette.Teal, 36));
+        readonly Brush _labelBrush = new SolidColorBrush(StudioPalette.Ink);
+        readonly Brush _draftInk = new SolidColorBrush(Fade(StudioPalette.Mix(StudioPalette.Teal, StudioPalette.Muted, 0.45), 96));
+        static Color Fade(Color c, byte a) { return Color.FromArgb(a, c.R, c.G, c.B); }
         /// <summary>A faint dotted grid, like an editor's layout sheet, printed under the boxes.</summary>
-        static Brush DraftPaper()
+        Brush DraftPaper()
         {
             var sheet = new DrawingBrush();
             sheet.TileMode = TileMode.Tile;
@@ -66,7 +67,7 @@ namespace Amc
             sheet.Stretch = Stretch.None;
             var dots = new GeometryGroup();
             dots.Children.Add(new EllipseGeometry(new Point(2, 2), 0.8, 0.8));
-            sheet.Drawing = new GeometryDrawing(DraftInk, null, dots);
+            sheet.Drawing = new GeometryDrawing(_draftInk, null, dots);
             sheet.Freeze();
             return sheet;
         }
@@ -232,7 +233,7 @@ namespace Amc
                 Height = _canvas.Height,
                 CornerRadius = new CornerRadius(11),
                 Background = Brushes.Transparent,
-                BorderBrush = new SolidColorBrush(Color.FromArgb(150, 195, 183, 162)),
+                BorderBrush = new SolidColorBrush(Fade(StudioPalette.Brass, 150)),
                 BorderThickness = new Thickness(1),
                 IsHitTestVisible = false
             };
@@ -282,9 +283,9 @@ namespace Amc
                 {
                     Width = d,
                     Height = d,
-                    Stroke = BoxStroke,
+                    Stroke = _boxStroke,
                     StrokeThickness = 1,
-                    Fill = BoxFill
+                    Fill = _boxFill
                 });
             }
             else
@@ -294,9 +295,9 @@ namespace Amc
                     Width = w,
                     Height = h,
                     CornerRadius = new CornerRadius(3),
-                    BorderBrush = BoxStroke,
+                    BorderBrush = _boxStroke,
                     BorderThickness = new Thickness(1),
-                    Background = BoxFill
+                    Background = _boxFill
                 });
             }
             return wrap;
@@ -312,15 +313,15 @@ namespace Amc
                 Width = w,
                 Height = h,
                 CornerRadius = new CornerRadius(3),
-                BorderBrush = BoxStroke,
+                BorderBrush = _boxStroke,
                 BorderThickness = new Thickness(1),
-                Background = BoxFill
+                Background = _boxFill
             };
             border.Child = new TextBlock
             {
                 Text = label,
                 FontSize = Math.Max(7.0, Math.Min(h * 0.45, Math.Max(9.0, 11.0 * _s))),
-                Foreground = LabelBrush,
+                Foreground = _labelBrush,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
                 IsHitTestVisible = false

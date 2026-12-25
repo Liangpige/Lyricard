@@ -32,14 +32,15 @@ namespace Amc
         // 125% scaling but nowhere near the card's 18.
         const double CornerR = 14;
 
-        // Studio palette: the same semantic slots the legacy look/motion pages still ask for,
-        // now with ink on warm paper instead of white on black.
-        static readonly Color Bg = StudioPalette.Paper;
-        static readonly Color NavBg = StudioPalette.Surface;
-        static readonly Color Hair = StudioPalette.Line;
-        static readonly Color TextMain = StudioPalette.Ink;
-        static readonly Color TextDim = StudioPalette.Muted;
-        static readonly Color TextFaint = StudioPalette.Faint;
+        // Studio palette slots for the older inline builders. These are deliberately
+        // properties, not readonly snapshots: choosing a room in 主题配色 updates
+        // StudioPalette, then RebuildAll reads the new values through these names.
+        static Color Bg { get { return StudioPalette.Paper; } }
+        static Color NavBg { get { return StudioPalette.Surface; } }
+        static Color Hair { get { return StudioPalette.Line; } }
+        static Color TextMain { get { return StudioPalette.Ink; } }
+        static Color TextDim { get { return StudioPalette.Muted; } }
+        static Color TextFaint { get { return StudioPalette.Faint; } }
 
         static MainWindow _open;
 

@@ -24,6 +24,15 @@ namespace Amc
                 c.Children.Add(Stroke(brush, "M 10,1.8 L 11.8,8.2 L 18.2,10 L 11.8,11.8 L 10,18.2 L 8.2,11.8 L 1.8,10 L 8.2,8.2 Z", false));
                 c.Children.Add(Dot(brush, 14.5, 4.0, 1.3));
             }
+            else if (key == "theme")
+            {
+                // Four ink wells on a rounded swatch: a small, quiet colour series.
+                c.Children.Add(Stroke(brush, "M 5.4,3 L 14.6,3 Q 17,3 17,5.4 L 17,14.6 Q 17,17 14.6,17 L 5.4,17 Q 3,17 3,14.6 L 3,5.4 Q 3,3 5.4,3 Z", false));
+                c.Children.Add(Dot(brush, 7.4, 7.4, 1.55));
+                c.Children.Add(Dot(brush, 12.6, 7.4, 1.55));
+                c.Children.Add(Dot(brush, 7.4, 12.6, 1.55));
+                c.Children.Add(Dot(brush, 12.6, 12.6, 1.55));
+            }
             else if (key == "motion")
             {
                 c.Children.Add(Stroke(brush, "M 2.5,12.5 L 2.5,8.2 M 6.3,15.8 L 6.3,4.4 M 10,17.3 L 10,2.8 M 13.7,14.5 L 13.7,5.7 M 17.5,11.2 L 17.5,8.8", false));

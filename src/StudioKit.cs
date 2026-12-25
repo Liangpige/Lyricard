@@ -169,12 +169,12 @@ namespace Amc
             }
             else if (kind == "danger")
             {
-                baseBg = StudioPalette.DangerSoft; hoverBg = Color.FromRgb(66, 38, 31);
+                baseBg = StudioPalette.DangerSoft; hoverBg = StudioPalette.Mix(StudioPalette.DangerSoft, StudioPalette.Danger, 0.16);
                 border = StudioPalette.DangerLine; fg = StudioPalette.Danger;
             }
             else if (kind == "gold")
             {
-                baseBg = StudioPalette.Gold; hoverBg = Color.FromRgb(222, 201, 162);
+                baseBg = StudioPalette.Gold; hoverBg = StudioPalette.Mix(StudioPalette.Gold, Colors.White, 0.25);
                 border = StudioPalette.Gold; fg = StudioPalette.Paper;
             }
             else if (kind == "ghost")
