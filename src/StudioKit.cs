@@ -233,53 +233,6 @@ namespace Amc
             return host;
         }
 
-        /// <summary>An accessible pill switch: real colour interpolation, sliding thumb, local state.</summary>
-        public static UIElement Toggle(bool on, Action<bool> apply, bool enabled)
-        {
-            var trackBrush = new SolidColorBrush(on ? StudioPalette.TealFill : StudioPalette.TrackOff);
-            var thumb = new Border
-            {
-                Width = 18,
-                Height = 18,
-                CornerRadius = new CornerRadius(9),
-                Background = B(on ? StudioPalette.OnAccent : Color.FromRgb(201, 196, 183)),
-                HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(4, 0, 0, 0),
-                IsHitTestVisible = false
-            };
-            var slider = new TranslateTransform(on ? 20 : 0, 0);
-            thumb.RenderTransform = slider;
-            var track = new Border
-            {
-                Width = 46,
-                Height = 26,
-                CornerRadius = new CornerRadius(13),
-                Background = trackBrush,
-                Child = thumb,
-                Cursor = enabled ? Cursors.Hand : Cursors.Arrow,
-                Opacity = enabled ? 1.0 : 0.36,
-                Focusable = false,
-                IsEnabled = enabled,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            bool state = on;
-            track.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
-            {
-                if (!enabled) return;
-                e.Handled = true;
-                state = !state;
-                UiMotion.Color(trackBrush, state ? StudioPalette.TealFill : StudioPalette.TrackOff, 165);
-                var move = new DoubleAnimation(state ? 20 : 0, TimeSpan.FromMilliseconds(190));
-                move.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
-                slider.BeginAnimation(TranslateTransform.XProperty, move);
-                UiMotion.Opacity(track, 0.8, 70);
-                UiMotion.Opacity(track, 1.0, 170);
-                try { if (apply != null) apply(state); } catch { }
-            };
-            return track;
-        }
-
         public static UIElement Segmented(string[] labels, int selected, Action<int> pick)
         {
             var outer = new Border
