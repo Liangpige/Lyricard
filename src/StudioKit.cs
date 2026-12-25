@@ -18,6 +18,11 @@ namespace Amc
     /// </summary>
     public static partial class StudioKit
     {
+        /// <summary>Corner radius shared by every action button and close glyph.
+        /// Controls are quietly tailored rectangles, never capsules; only true
+        /// switches, knobs and swatches keep their circular form.</summary>
+        public const double ButtonRadius = 8.0;
+
         public static SolidColorBrush B(Color c)
         {
             return new SolidColorBrush(c);
@@ -129,12 +134,13 @@ namespace Amc
             return g;
         }
 
+        /// <summary>Small metadata tag. Kept rectangular like the rest of the chrome.</summary>
         public static Border Pill(string text, Color bg, Color fg)
         {
             return new Border
             {
                 Background = B(bg),
-                CornerRadius = new CornerRadius(999),
+                CornerRadius = new CornerRadius(6),
                 Padding = new Thickness(9, 3, 9, 4),
                 Child = Label(text, 10.2, fg, FontWeights.SemiBold)
             };
@@ -193,7 +199,7 @@ namespace Amc
                 Background = bgBrush,
                 BorderBrush = borderBrush,
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(999),
+                CornerRadius = new CornerRadius(ButtonRadius),
                 Height = small ? 28 : 32,
                 Padding = new Thickness(small ? 11 : 15, 0, small ? 11 : 15, 0),
                 Cursor = Cursors.Hand,
@@ -390,7 +396,7 @@ namespace Amc
             return box;
         }
 
-        /// <summary>The stepper used throughout the appearance pages: an inclusive pill with
+        /// <summary>The stepper used throughout the appearance pages: an inclusive field with
         /// a real value readout and disabled ends instead of dead clicks.</summary>
         public static UIElement Stepper(double value, double min, double max, double step, string fmt, Action<double> apply)
         {
@@ -513,7 +519,7 @@ namespace Amc
             var bg = new SolidColorBrush(clear);
             var b = new Border
             {
-                Width = 30, Height = 30, CornerRadius = new CornerRadius(15),
+                Width = 30, Height = 30, CornerRadius = new CornerRadius(ButtonRadius),
                 Background = bg, Cursor = Cursors.Hand,
                 Child = new TextBlock
                 {

@@ -204,7 +204,7 @@ namespace Amc
             _navUpdate = new Border
             {
                 Height = 26,
-                CornerRadius = new CornerRadius(13),
+                CornerRadius = new CornerRadius(StudioKit.ButtonRadius),
                 Background = StudioKit.B(StudioPalette.Teal),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 8, 0),
@@ -285,7 +285,7 @@ namespace Amc
         }
 
         /// <summary>A sidebar destination: line icon, label, and shared brushes. The whole
-        /// 42 px pill is hit-testable; the active state is a raised green slip with a brass icon.</summary>
+        /// 41 px rounded row is hit-testable; the active state is a raised green slip with a brass icon.</summary>
         UIElement Tab(string key, string text)
         {
             var bg = new SolidColorBrush(Color.FromArgb(0, StudioPalette.SidebarRaised.R, StudioPalette.SidebarRaised.G, StudioPalette.SidebarRaised.B));
