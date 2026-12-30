@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // LookPages.cs
 //
 // The appearance tab is eleven stops, one page each:
@@ -26,7 +26,6 @@ namespace Amc
         /// <summary>封面: shape, spin, and the whole grading chain (size is a template size).</summary>
         void ArtStop(StackPanel box)
         {
-            box.Children.Add(Section(Strings.T("rail.art")));
             // 封面形状 moved to the board (the place where you watch the disc turn into a sleeve).
             box.Children.Add(Row(Strings.T("lbl.spin"), Toggle(_cfg.ArtSpin, delegate(bool v)
             { _card.SetArtSpin(v); _cfg.SaveDebounced(); })));

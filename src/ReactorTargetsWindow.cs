@@ -73,7 +73,7 @@ namespace Amc
             shell.Children.Add(root);
             var panel = new StackPanel();
 
-            DockPanel head = StudioKit.DialogHeader(this, "TRIGGER ROUTING", Strings.T("reactor.targets.title"), delegate { Close(); });
+            DockPanel head = StudioKit.DialogHeader(this, "", Strings.T("reactor.targets.title"), delegate { Close(); });
             head.Margin = new Thickness(0, 0, 0, 11);
             panel.Children.Add(head);
 

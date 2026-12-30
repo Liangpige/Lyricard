@@ -25,7 +25,6 @@ namespace Amc
 
         void TitleStop(StackPanel box)
         {
-            box.Children.Add(Section(Strings.T("rail.title")));
             box.Children.Add(Row(Strings.T("lbl.titleSize"), Stepper(_cfg.TitleScale, 0.6, 1.6, 0.05, "0.00", delegate(double v)
             { _cfg.TitleScale = v; _card.ApplyLook(); _cfg.SaveDebounced(); })));
             box.Children.Add(WeightRow(Strings.T("lbl.titleWeight"), _cfg.TitleWeight, delegate(int w)
@@ -66,7 +65,6 @@ namespace Amc
         /// <summary>艺人: size, alignment and colour (its length cap is a template size).</summary>
         void ArtistStop(StackPanel box)
         {
-            box.Children.Add(Section(Strings.T("rail.artist")));
             box.Children.Add(Row(Strings.T("lbl.artistSize"), Stepper(_cfg.ArtistScale, 0.6, 1.6, 0.05, "0.00", delegate(double v)
             { _cfg.ArtistScale = v; _card.ApplyLook(); _cfg.SaveDebounced(); })));
             box.Children.Add(WeightRow(Strings.T("lbl.artistWeight"), _cfg.ArtistWeight, delegate(int w)

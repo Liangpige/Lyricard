@@ -37,8 +37,6 @@ namespace Amc
 
         readonly List<MotionMeter> _motionMeters = new List<MotionMeter>();
         DispatcherTimer _motionTimer;
-        DispatcherTimer _perfTimer;
-        TextBlock _perfText;
 
         // ---- page ---------------------------------------------------------
 
@@ -46,11 +44,10 @@ namespace Amc
         {
             _motionMeters.Clear();
             if (_motionTimer != null) { _motionTimer.Stop(); _motionTimer = null; }
-            if (_perfTimer != null) { _perfTimer.Stop(); _perfTimer = null; }
             MotionPerf.Reset();
 
             var root = new StackPanel();
-            root.Children.Add(MotionIntroCard());
+            root.Children.Add(MotionControlCard());
             root.Children.Add(MotionPresetCard());
 
             string conflict = ConflictSummary();
@@ -70,15 +67,21 @@ namespace Amc
             root.Unloaded += delegate
             {
                 if (_motionTimer != null) { _motionTimer.Stop(); _motionTimer = null; }
-                if (_perfTimer != null) { _perfTimer.Stop(); _perfTimer = null; }
-                _perfText = null;
             };
             return root;
         }
 
         Border MotionBox(UIElement content)
         {
-            return StudioKit.Card(content, 20, 18);
+            // Hairlines instead of stacked cards: motion rows are parts of one quiet list.
+            return new Border
+            {
+                Child = content,
+                BorderBrush = StudioKit.B(StudioPalette.Line),
+                BorderThickness = new Thickness(0, 0, 0, 1),
+                Padding = new Thickness(0, 0, 0, 15),
+                Margin = new Thickness(0, 0, 0, 15)
+            };
         }
 
         FrameworkElement MotionCaption(string key)
@@ -88,93 +91,12 @@ namespace Amc
             return heading;
         }
 
-        UIElement MotionIntroCard()
-        {
-            var stack = new StackPanel();
-
-            // A small, self-contained instrument: the bars are decorative, the controls
-            // beneath them are real. Keeping the hero out of the control card gives the
-            // motion page its own rhythm without burying the master switch below the fold.
-            var hero = new Border
-            {
-                CornerRadius = new CornerRadius(18),
-                Background = StudioKit.DeepWash(),
-                ClipToBounds = true,
-                Margin = new Thickness(0, 0, 0, 12)
-            };
-            var heroGrid = new Grid { Margin = new Thickness(22, 17, 20, 17) };
-            heroGrid.ColumnDefinitions.Add(new ColumnDefinition());
-            heroGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var copy = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            copy.Children.Add(StudioKit.Overline("MOTION LAB  /  LISTEN CLOSELY", StudioPalette.Gold));
-            TextBlock heroTitle = StudioKit.Label(Strings.T("motion.hero.title"), 23.5,
-                StudioPalette.DeepText, FontWeights.SemiBold, StudioPalette.DisplayFont);
-            heroTitle.Margin = new Thickness(0, 6, 0, 5);
-            copy.Children.Add(heroTitle);
-            TextBlock heroTag = StudioKit.Wrap(StudioKit.Label(Strings.T("motion.hero.tagline"),
-                10.8, StudioPalette.DeepMuted, FontWeights.Normal), 17.5);
-            copy.Children.Add(heroTag);
-            Grid.SetColumn(copy, 0);
-            heroGrid.Children.Add(copy);
-
-            var bars = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(20, 0, 0, 0) };
-            double[] heights = { 22, 38, 54, 32, 60, 44, 26, 52, 36, 58, 30, 20 };
-            // Brass and cream carry the equaliser; terracotta appears on only two bars,
-            // like a stamped accent on an otherwise monochrome engraving.
-            Color[] inks = { StudioPalette.Gold, StudioPalette.DeepText, StudioPalette.Gold,
-                             StudioPalette.DeepMuted, StudioPalette.Gold, StudioPalette.Accent };
-            var transforms = new List<ScaleTransform>();
-            for (int i = 0; i < heights.Length; i++)
-            {
-                ScaleTransform st = new ScaleTransform(1, 1);
-                transforms.Add(st);
-                var bar = new Border
-                {
-                    Width = 4,
-                    Height = heights[i],
-                    CornerRadius = new CornerRadius(2),
-                    Background = StudioKit.B(inks[i % inks.Length]),
-                    Margin = new Thickness(0, 0, 4, 0),
-                    RenderTransformOrigin = new Point(0.5, 0.5),
-                    RenderTransform = st,
-                    IsHitTestVisible = false
-                };
-                DoubleAnimation beat = new DoubleAnimation();
-                beat.From = 0.32 + (i % 4) * 0.08;
-                beat.To = 1.0;
-                beat.Duration = new Duration(TimeSpan.FromMilliseconds(520 + (i % 5) * 110));
-                beat.AutoReverse = true;
-                beat.RepeatBehavior = RepeatBehavior.Forever;
-                beat.BeginTime = TimeSpan.FromMilliseconds(i * 55);
-                st.BeginAnimation(ScaleTransform.ScaleYProperty, beat);
-                bars.Children.Add(bar);
-            }
-            bars.ToolTip = Strings.T("motion.hero.title");
-            Grid.SetColumn(bars, 1);
-            heroGrid.Children.Add(bars);
-            hero.Child = heroGrid;
-            // Detached pages should not keep a dozen clocks alive.
-            hero.Unloaded += delegate
-            {
-                for (int i = 0; i < transforms.Count; i++)
-                    transforms[i].BeginAnimation(ScaleTransform.ScaleYProperty, null);
-            };
-            stack.Children.Add(hero);
-            stack.Children.Add(MotionControlCard());
-            return stack;
-        }
-
         UIElement MotionControlCard()
         {
             var box = new StackPanel();
             var header = new Grid();
             header.ColumnDefinitions.Add(new ColumnDefinition());
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            FrameworkElement caption = StudioKit.Heading(Strings.T("motion.caption"));
-            caption.Margin = new Thickness(0, 0, 0, 0);
-            caption.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(caption, 0);
-            header.Children.Add(caption);
 
             var master = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             TextBlock masterLabel = StudioKit.Label(Strings.T("motion.master"), 10.8, StudioPalette.Muted, FontWeights.Medium);
@@ -185,71 +107,27 @@ namespace Amc
             {
                 ReactorEngine.TestPulse();
                 LyricsService.Log("reactor test pulse");
-            }, "primary", true);
+            }, "ghost", true);
             test.IsEnabled = _cfg.MotionEnabled;
             test.Opacity = _cfg.MotionEnabled ? 1.0 : 0.45;
             test.Margin = new Thickness(0, 0, 0, 0);
+            test.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(test, 0);
+            test.HorizontalAlignment = HorizontalAlignment.Left;
+            header.Children.Add(test);
             var masterToggle = (FrameworkElement)Toggle(_cfg.MotionEnabled, delegate(bool v)
             {
                 _cfg.MotionEnabled = v;
                 _cfg.SaveDebounced();
                 test.IsEnabled = v;
                 test.Opacity = v ? 1.0 : 0.45;
-                UpdateMotionPerf();
             });
             masterToggle.Margin = new Thickness(8, 0, 0, 0);
             master.Children.Add(masterToggle);
             Grid.SetColumn(master, 1);
             header.Children.Add(master);
-            header.Margin = new Thickness(0, 0, 0, 10);
             box.Children.Add(header);
-
-            TextBlock hint = StudioKit.Hint(Strings.T("motion.hint"));
-            hint.Margin = new Thickness(0, 0, 0, 7);
-            box.Children.Add(hint);
-            TextBlock masterHint = StudioKit.Hint(Strings.T("motion.masterHint"));
-            masterHint.Margin = new Thickness(0, 0, 0, 13);
-            box.Children.Add(masterHint);
-
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            row.Children.Add(test);
-            TextBlock testHint = StudioKit.Label(Strings.T("motion.testHint"), 10.8, StudioPalette.Faint, FontWeights.Normal);
-            testHint.Margin = new Thickness(11, 0, 0, 0);
-            testHint.VerticalAlignment = VerticalAlignment.Center;
-            row.Children.Add(testHint);
-            box.Children.Add(row);
-
-            _perfText = StudioKit.Label("", 9.9, StudioPalette.Faint, FontWeights.Normal);
-            _perfText.Margin = new Thickness(0, 10, 0, 0);
-            box.Children.Add(_perfText);
-            UpdateMotionPerf();
-            if (_perfTimer == null)
-            {
-                _perfTimer = new DispatcherTimer();
-                _perfTimer.Interval = TimeSpan.FromMilliseconds(500);
-                _perfTimer.Tick += delegate { UpdateMotionPerf(); };
-            }
-            _perfTimer.Start();
             return MotionBox(box);
-        }
-
-        void UpdateMotionPerf()
-        {
-            if (_perfText == null) return;
-            if (!_cfg.MotionEnabled)
-            {
-                _perfText.Text = Strings.T("motion.perfOff");
-                return;
-            }
-            if (MotionPerf.Fps <= 0.0)
-            {
-                _perfText.Text = Strings.T("motion.perfWait");
-                return;
-            }
-            _perfText.Text = string.Format(CultureInfo.InvariantCulture,
-                Strings.T("motion.perfFmt"),
-                MotionPerf.Fps.ToString("0", CultureInfo.InvariantCulture),
-                MotionPerf.AvgStepMs.ToString("0.00", CultureInfo.InvariantCulture));
         }
 
         UIElement MotionNoteCard(string text)
@@ -268,6 +146,9 @@ namespace Amc
             Border card = MotionBox(box);
             card.Background = StudioKit.B(StudioPalette.GoldSoft);
             card.BorderBrush = StudioKit.B(StudioPalette.Gold);
+            card.BorderThickness = new Thickness(1);
+            card.CornerRadius = new CornerRadius(8);
+            card.Padding = new Thickness(12, 9, 12, 9);
             return card;
         }
 

@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // MainWindow.cs
 //
 /// The control panel (640x480, four pages: home / look / lyrics / about) plus the
@@ -73,7 +73,6 @@ namespace Amc
                 }));
             box.Children.Add(Hint(Strings.T("page.settings.wheel.hint")));
 
-            box.Children.Add(Section(Strings.T("page.settings.fullscreen")));
             box.Children.Add(Row(Strings.T("lbl.hideFullscreen"),
                 Toggle(_cfg.HideFullscreen, delegate(bool v)
                 {
@@ -84,7 +83,6 @@ namespace Amc
                 })));
             box.Children.Add(Hint(Strings.T("page.settings.fullscreen.hint")));
 
-            box.Children.Add(Section(Strings.T("page.settings.pausehide")));
             box.Children.Add(Row(Strings.T("lbl.hidePaused"),
                 Toggle(_cfg.HidePaused, delegate(bool v)
                 {
@@ -150,7 +148,9 @@ namespace Amc
                     RebuildAll();
                 })));
             box.Children.Add(Hint(Strings.F("cdp.hint", "--remote-debugging-port=" + _cfg.CdpPort)));
-            box.Children.Add(Hint(CdpBridge.StatusText()));
+            string cdpState = CdpBridge.StatusText();
+            if (!string.Equals(cdpState, "off", StringComparison.Ordinal))
+                box.Children.Add(Hint(cdpState));
 
             // Read-only: which injector/plugins the player already carries, so "install InfLink"
             // is advice we can check instead of a guess.

@@ -69,13 +69,23 @@ namespace Amc
             t.Margin = new Thickness(0);
             return new Border
             {
-                Background = StudioKit.B(StudioPalette.SurfaceAlt),
-                BorderBrush = StudioKit.B(StudioPalette.Line),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(11, 8, 11, 8),
+                Padding = new Thickness(0),
                 Child = t,
-                Margin = new Thickness(0, 0, 0, 8)
+                Margin = new Thickness(0, 0, 0, 0)
+            };
+        }
+
+        Border LyricsSection(StackPanel content)
+        {
+            // One quiet sheet per group instead of five framed cards. The hairline keeps
+            // related controls together without adding another filled surface.
+            return new Border
+            {
+                Child = content,
+                BorderBrush = StudioKit.B(StudioPalette.Line),
+                BorderThickness = new Thickness(0, 0, 0, 1),
+                Padding = new Thickness(0, 0, 0, 15),
+                Margin = new Thickness(0, 0, 0, 15)
             };
         }
 
@@ -86,39 +96,19 @@ namespace Amc
             return b;
         }
 
-        TextBlock LyricsHeading(string text, Color? mark)
-        {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            row.Children.Add(StudioKit.Mark(mark ?? StudioPalette.Brass));
-            row.Children.Add(StudioKit.Label(text, 13.2, StudioPalette.Ink, FontWeights.SemiBold));
-            return row.Children[1] as TextBlock;
-        }
-
         UIElement LyricsSourcesCard()
         {
             var p = new StackPanel();
-            var head = new Grid();
-            head.ColumnDefinitions.Add(new ColumnDefinition());
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var title = new StackPanel { Orientation = Orientation.Horizontal };
-            title.Children.Add(StudioKit.Mark(StudioPalette.Brass));
-            title.Children.Add(StudioKit.Label(Strings.T("page.lyr.title"), 13.2, StudioPalette.Ink, FontWeights.SemiBold));
-            Grid.SetColumn(title, 0);
-            head.Children.Add(title);
-            var badge = StudioKit.Overline("SOURCE ROUTE", StudioPalette.Faint);
-            badge.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(badge, 1);
-            head.Children.Add(badge);
-            p.Children.Add(head);
+            p.Children.Add(StudioKit.Label(Strings.T("page.lyr.title"), 13.0, StudioPalette.Ink, FontWeights.SemiBold));
 
             var order = StudioKit.Label(Strings.T("page.lyr.order"), 11.9, StudioPalette.Ink, FontWeights.Normal);
             order.TextWrapping = TextWrapping.Wrap;
             order.LineHeight = 19;
             order.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-            order.Margin = new Thickness(0, 11, 0, 10);
+            order.Margin = new Thickness(0, 8, 0, 6);
             p.Children.Add(order);
             p.Children.Add(LyricsNote(Strings.T("page.lyr.local")));
-            return StudioKit.Card(p, 17, 15);
+            return LyricsSection(p);
         }
 
         UIElement LyricsTimingCard()
@@ -127,25 +117,15 @@ namespace Amc
             var head = new Grid();
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            titleRow.Children.Add(StudioKit.Mark(StudioPalette.Brass));
-            titleRow.Children.Add(StudioKit.Label(Strings.T("page.lyr.timing"), 13.2, StudioPalette.Ink, FontWeights.SemiBold));
-            Grid.SetColumn(titleRow, 0);
-            head.Children.Add(titleRow);
+            var title = StudioKit.Label(Strings.T("page.lyr.timing"), 13.0, StudioPalette.Ink, FontWeights.SemiBold);
+            title.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(title, 0);
+            head.Children.Add(title);
 
             var offsetText = StudioKit.Label(Strings.F("lyr.offset", _cfg.LyricOffset.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)), 10.8, StudioPalette.Ink, FontWeights.SemiBold);
-            var pill = new Border
-            {
-                Background = StudioKit.B(StudioPalette.SurfaceAlt),
-                BorderBrush = StudioKit.B(StudioPalette.Line),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(9),
-                Padding = new Thickness(10, 5, 10, 5),
-                Child = offsetText,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            Grid.SetColumn(pill, 1);
-            head.Children.Add(pill);
+            offsetText.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(offsetText, 1);
+            head.Children.Add(offsetText);
             p.Children.Add(head);
 
             Action<double> nudge = delegate(double d)
@@ -153,14 +133,14 @@ namespace Amc
                 try { _card.NudgeGlobalOffset(d); } catch { }
                 offsetText.Text = Strings.F("lyr.offset", _cfg.LyricOffset.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
             };
-            var timingRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 13, 0, 0) };
+            var timingRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 11, 0, 0) };
             // Four equal nudges: none is the "right" direction, so none wears primary ink.
             timingRow.Children.Add(LyricsButton(Strings.T("lyr.early05"), delegate { nudge(0.5); }, "soft", false));
             timingRow.Children.Add(LyricsButton(Strings.T("lyr.early01"), delegate { nudge(0.1); }, "soft", false));
             timingRow.Children.Add(LyricsButton(Strings.T("lyr.late01"), delegate { nudge(-0.1); }, "soft", false));
             timingRow.Children.Add(LyricsButton(Strings.T("lyr.late05"), delegate { nudge(-0.5); }, "soft", false));
             p.Children.Add(timingRow);
-            return StudioKit.Card(p, 17, 15);
+            return LyricsSection(p);
         }
 
         UIElement LyricsSongOffsetCard()
@@ -170,11 +150,10 @@ namespace Amc
             var head = new Grid();
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            titleRow.Children.Add(StudioKit.Mark(StudioPalette.Brass));
-            titleRow.Children.Add(StudioKit.Label(Strings.T("page.look.songoff"), 13.2, StudioPalette.Ink, FontWeights.SemiBold));
-            Grid.SetColumn(titleRow, 0);
-            head.Children.Add(titleRow);
+            var title = StudioKit.Label(Strings.T("page.look.songoff"), 13.0, StudioPalette.Ink, FontWeights.SemiBold);
+            title.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(title, 0);
+            head.Children.Add(title);
             var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             var swLabel = StudioKit.Label(Strings.T("lbl.songOffOn"), 10.6, StudioPalette.Muted, FontWeights.Normal);
             swLabel.VerticalAlignment = VerticalAlignment.Center;
@@ -192,11 +171,7 @@ namespace Amc
             head.Children.Add(right);
             p.Children.Add(head);
 
-            var hint = StudioKit.Hint(Strings.T("page.look.songoff.hint"));
-            hint.Margin = new Thickness(0, 9, 0, 10);
-            p.Children.Add(hint);
-
-            var songNudge = new StackPanel { Margin = new Thickness(0, 0, 0, 0) };
+            var songNudge = new StackPanel { Margin = new Thickness(0, 11, 0, 0) };
             var songNowText = StudioKit.Label(Strings.F("lbl.songOffNow", SongOffsetLabel()), 11.1, StudioPalette.Muted, FontWeights.Normal);
             songNowText.VerticalAlignment = VerticalAlignment.Center;
             songNowText.HorizontalAlignment = HorizontalAlignment.Right;
@@ -236,22 +211,19 @@ namespace Amc
             list.HorizontalAlignment = HorizontalAlignment.Left;
             list.Margin = new Thickness(0, 10, 0, 0);
             p.Children.Add(list);
-            return StudioKit.Card(p, 17, 15);
+            return LyricsSection(p);
         }
 
         UIElement LyricsLibraryCard(int count, long bytes)
         {
             var p = new StackPanel();
-            var head = new StackPanel { Orientation = Orientation.Horizontal };
-            head.Children.Add(StudioKit.Mark(StudioPalette.Brass));
-            head.Children.Add(StudioKit.Label(Strings.T("page.lyr.cache"), 13.2, StudioPalette.Ink, FontWeights.SemiBold));
-            p.Children.Add(head);
+            p.Children.Add(StudioKit.Label(Strings.T("page.lyr.cache"), 13.0, StudioPalette.Ink, FontWeights.SemiBold));
 
-            var statRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 10) };
-            statRow.Children.Add(StudioKit.Label(count.ToString(System.Globalization.CultureInfo.InvariantCulture), 29, StudioPalette.Ink, FontWeights.SemiBold, "Georgia"));
+            var statRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 9) };
+            statRow.Children.Add(StudioKit.Label(count.ToString(System.Globalization.CultureInfo.InvariantCulture), 18, StudioPalette.Ink, FontWeights.Medium, "Georgia"));
             var stats = StudioKit.Label(Strings.T("page.lyr.cacheval") + "   " + (bytes / 1024.0).ToString("0") + " KB", 11.4, StudioPalette.Muted, FontWeights.Normal);
             stats.VerticalAlignment = VerticalAlignment.Bottom;
-            stats.Margin = new Thickness(8, 0, 0, 5);
+            stats.Margin = new Thickness(7, 0, 0, 2);
             statRow.Children.Add(stats);
             p.Children.Add(statRow);
 
@@ -262,17 +234,14 @@ namespace Amc
                 try { LyricsService.EnforceCacheCap(_cfg); } catch { }
             }));
             p.Children.Add(capRow);
-            var capHint = StudioKit.Hint(Strings.T("page.lyr.cap.hint"));
-            capHint.Margin = new Thickness(0, 0, 0, 11);
-            p.Children.Add(capHint);
 
-            var actions = new WrapPanel { Margin = new Thickness(0, 0, 0, 3) };
+            var actions = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
             Border export = LyricsButton(Strings.T("page.lyr.export"), delegate
             {
                 int w, e, s;
                 LyricsService.ExportToLocal(out w, out e, out s);
                 SetPage("lyrics");
-            }, "primary", false);
+            }, "soft", false);
             export.Margin = new Thickness(0, 0, 7, 7);
             actions.Children.Add(export);
             Border open = LyricsButton(Strings.T("page.lyr.opendir"), delegate
@@ -307,24 +276,18 @@ namespace Amc
                 else
                     MessageBox.Show(this, Strings.F("page.lyr.import.fail", msg), "Lyricard",
                         MessageBoxButton.OK, MessageBoxImage.Warning);
-            }, "dark", false);
+            }, "soft", false);
             import.Margin = new Thickness(0, 0, 7, 7);
             actions.Children.Add(import);
             p.Children.Add(actions);
-            var exportHint = StudioKit.Hint(Strings.T("page.lyr.export.hint"));
-            exportHint.Margin = new Thickness(0, 0, 0, 0);
-            p.Children.Add(exportHint);
-            return StudioKit.Card(p, 17, 15);
+            return LyricsSection(p);
         }
 
         UIElement LyricsCareCard()
         {
             var p = new StackPanel();
-            var head = new StackPanel { Orientation = Orientation.Horizontal };
-            head.Children.Add(StudioKit.Mark(StudioPalette.Brass));
-            head.Children.Add(StudioKit.Label(Strings.T("page.lyr.autoclean"), 13.2, StudioPalette.Ink, FontWeights.SemiBold));
-            p.Children.Add(head);
-            var inner = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+            p.Children.Add(StudioKit.Label(Strings.T("page.lyr.autoclean"), 13.0, StudioPalette.Ink, FontWeights.SemiBold));
+            var inner = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
             inner.Children.Add(Row(Strings.T("page.lyr.autoclean.on"), Toggle(_cfg.AutoCleanCache, delegate(bool on)
             {
                 _cfg.AutoCleanCache = on;
@@ -343,9 +306,6 @@ namespace Amc
             var last = StudioKit.Label(Strings.F("page.lyr.autoclean.last", lastText), 11.0, StudioPalette.Muted, FontWeights.Normal);
             last.Margin = new Thickness(0, 1, 0, 4);
             inner.Children.Add(last);
-            var h = StudioKit.Hint(Strings.T("page.lyr.autoclean.hint"));
-            h.Margin = new Thickness(0, 0, 0, 11);
-            inner.Children.Add(h);
             var clear = StudioKit.Button(Strings.T("page.lyr.clearcache"), delegate
             {
                 var r = MessageBox.Show(this, Strings.T("page.lyr.confirm"), "Lyricard",
@@ -358,20 +318,18 @@ namespace Amc
                 SetPage("lyrics");
             }, "danger", true);
             clear.HorizontalAlignment = HorizontalAlignment.Left;
+            clear.Margin = new Thickness(0, 7, 0, 0);
             inner.Children.Add(clear);
             p.Children.Add(inner);
-            return StudioKit.Card(p, 17, 15);
+            return LyricsSection(p);
         }
 
         UIElement LyricsFrameCard()
         {
             var p = new StackPanel();
-            var head = new StackPanel { Orientation = Orientation.Horizontal };
-            head.Children.Add(StudioKit.Mark(StudioPalette.Brass));
-            head.Children.Add(StudioKit.Label(Strings.T("page.lyr.fps"), 13.2, StudioPalette.Ink, FontWeights.SemiBold));
-            p.Children.Add(head);
+            p.Children.Add(StudioKit.Label(Strings.T("page.lyr.fps"), 13.0, StudioPalette.Ink, FontWeights.SemiBold));
             var hint = StudioKit.Hint(Strings.T("page.lyr.fps.hint"));
-            hint.Margin = new Thickness(0, 8, 0, 9);
+            hint.Margin = new Thickness(0, 6, 0, 9);
             p.Children.Add(hint);
             UIElement seg = Segmented(new string[] { "30 FPS", "60 FPS" }, _cfg.FrameCap >= 60 ? 1 : 0, delegate(int idx)
             {
@@ -382,7 +340,7 @@ namespace Amc
             });
             if (seg is FrameworkElement) ((FrameworkElement)seg).HorizontalAlignment = HorizontalAlignment.Left;
             p.Children.Add(seg);
-            return StudioKit.Card(p, 17, 15);
+            return LyricsSection(p);
         }
 
         UIElement LyricsPage()

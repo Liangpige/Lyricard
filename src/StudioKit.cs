@@ -79,12 +79,12 @@ namespace Amc
         {
             var b = new Border
             {
-                CornerRadius = new CornerRadius(15),
+                CornerRadius = new CornerRadius(12),
                 Background = B(StudioPalette.Surface),
                 BorderBrush = B(StudioPalette.Line),
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(leftRight, topBottom, leftRight, topBottom),
-                Margin = new Thickness(0, 0, 0, 12),
+                Margin = new Thickness(0, 0, 0, 10),
                 Child = child
             };
             return b;
@@ -104,7 +104,8 @@ namespace Amc
             };
         }
 
-        /// <summary>Card heading: a short accent rule followed by a semi-bold title.</summary>
+        /// <summary>Quiet section heading. No rule, number or accent ink; hierarchy comes
+        /// from the title alone now that the working pages are drawn directly on the ground.</summary>
         public static FrameworkElement Heading(string title)
         {
             return Heading(title, StudioPalette.Brass);
@@ -112,20 +113,18 @@ namespace Amc
 
         public static FrameworkElement Heading(string title, Color accent)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 11) };
-            row.Children.Add(Mark(accent));
-            row.Children.Add(Label(title, 13.2, StudioPalette.Ink, FontWeights.SemiBold));
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+            row.Children.Add(Label(title, 12.6, StudioPalette.Ink, FontWeights.SemiBold));
             return row;
         }
 
         public static FrameworkElement HeadingRow(string title, UIElement right)
         {
-            var g = new Grid { Margin = new Thickness(0, 0, 0, 11) };
+            var g = new Grid { Margin = new Thickness(0, 0, 0, 10) };
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            row.Children.Add(Mark(StudioPalette.Brass));
-            row.Children.Add(Label(title, 13.2, StudioPalette.Ink, FontWeights.SemiBold));
+            row.Children.Add(Label(title, 12.6, StudioPalette.Ink, FontWeights.SemiBold));
             Grid.SetColumn(row, 0);
             g.Children.Add(row);
             if (right is FrameworkElement) ((FrameworkElement)right).VerticalAlignment = VerticalAlignment.Center;
@@ -492,7 +491,7 @@ namespace Amc
             return b;
         }
 
-        /// <summary>Floating-sheet masthead: an overline, a serif title and a close glyph.
+        /// <summary>Floating-sheet masthead: an optional overline, a serif title and a close glyph.
         /// Only the title stack drags the window, so the close button stays reliable.</summary>
         public static DockPanel DialogHeader(Window host, string overline, string title, Action onClose)
         {
@@ -501,9 +500,12 @@ namespace Amc
             DockPanel.SetDock(close, Dock.Right);
             head.Children.Add(close);
             var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            TextBlock over = Overline(overline, StudioPalette.Brass);
-            over.Margin = new Thickness(1, 0, 0, 2);
-            titles.Children.Add(over);
+            if (!string.IsNullOrWhiteSpace(overline))
+            {
+                TextBlock over = Overline(overline, StudioPalette.Brass);
+                over.Margin = new Thickness(1, 0, 0, 2);
+                titles.Children.Add(over);
+            }
             titles.Children.Add(Serif(title, 18.5, StudioPalette.Ink, FontWeights.Medium));
             titles.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
             {

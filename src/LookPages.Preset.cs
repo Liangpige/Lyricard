@@ -28,7 +28,6 @@ namespace Amc
         {
             // The preset block is a page of its own: it snapshots the whole look, so it belongs
             // to no single group on the other stops.
-            box.Children.Add(Section(Strings.T("rail.preset")));
 
             var saveRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 10) };
             var nameBox = new TextBox

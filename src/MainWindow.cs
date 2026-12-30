@@ -66,7 +66,6 @@ namespace Amc
         string _page = "home";
         // Dynamic heading in the top-right header, rewritten whenever the page changes.
         TextBlock _studioTitleText;
-        TextBlock _studioKickerText;
 
         public MainWindow(Config cfg, CardWindow card)
         {

@@ -122,7 +122,7 @@ namespace Amc
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            DockPanel head = StudioKit.DialogHeader(this, "TYPE LIBRARY", Strings.T("font.title"), delegate { Close(); });
+            DockPanel head = StudioKit.DialogHeader(this, "", Strings.T("font.title"), delegate { Close(); });
             head.Margin = new Thickness(0, 0, 0, 14);
             Grid.SetRow(head, 0);
             root.Children.Add(head);

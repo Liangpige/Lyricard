@@ -69,9 +69,11 @@ namespace Amc
             Both("lbl.alignLyrics", "歌词对齐", "Lyrics align");
             Both("page.look.scroll", "长歌词", "Long lyrics");
             Both("lbl.lyricScroll", "长歌词横向滚动", "Pan long lyrics horizontally");
-            Both("scroll.hint", "只影响单行歌词：超出框宽时不再用“…”截断，而是随本行进度从左侧横向移到右侧，唱到结尾正好露出最后一句。多行歌词仍然按行裁剪。", "Single-line mode only: a line wider than its box is no longer cut with an ellipsis; it pans from left to right as the line is sung, ending exactly at the last word. Multi-line mode still clips each row.");
+            Both("scroll.hint", "单行歌词过长时随进度横向滚动；多行按行裁剪。",
+                 "Pans an overflowing single line as it is sung; multi-line clips per row.");
             Both("lbl.lyricOutline", "歌词矢量轮廓", "Vector lyric outlines");
-            Both("lyricOutline.hint", "开启后歌词按矢量轮廓绘制，切换动效结束回到静止时不会再轻微跳动；笔画比系统文字略柔。只影响歌词，不改变标题和艺人。", "Draw lyrics as vector outlines so a line no longer shifts by a fraction of a pixel when its animation settles; strokes look slightly softer than system text. Applies to lyrics only, not title or artist.");
+            Both("lyricOutline.hint", "以矢量轮廓绘制歌词，减少动效结束后的细微跳动。",
+                 "Draws lyrics as vector outlines to avoid tiny shifts after animation.");
             Both("page.look.multilyric", "多行歌词", "Multi-line lyrics");
             Both("lbl.multiLyric", "启用多行歌词", "Enable multi-line lyrics");
             Both("lbl.lyricRows", "歌词显示行数", "Lyric lines");
@@ -80,7 +82,8 @@ namespace Amc
             Both("lbl.lyricInactiveOpacity", "非在唱不透明度", "Inactive opacity");
             Both("lbl.lyricActiveScale", "在唱字号倍率", "Active size");
             Both("lbl.lyricLineGap", "行距", "Line gap");
-            Both("multi.hint", "多行时歌词模块会自动变高，画板里的模块同步；开头/结尾用空行占位，在唱歌词不会上下跳。", "Multi-line grows the lyric module and the board with it; blank rows pad the start and end so the active line never jumps.");
+            Both("multi.hint", "多行时歌词模块自动增高，画板同步。",
+                 "Multi-line grows the lyric module and the board together.");
             Both("align.left", "居左", "Left");
             Both("align.center", "居中", "Center");
             Both("align.right", "右", "Right");
@@ -127,17 +130,14 @@ namespace Amc
             Both("lbl.hideFullscreen", "有窗口全屏时隐藏卡片", "Hide the card when a window is fullscreen");
             Both("page.settings.ttml", "歌词增强", "Lyric boost");
             Both("lbl.ttml", "优先使用 AMLL 的 TTML 词库", "Prefer the AMLL TTML database");
-            Both("ttml.forced",
-                "长歌词滚动开启时强制使用 TTML 词库，此项暂时锁定；关掉滚动即可恢复手动设置。",
-                "While long-line scrolling is on, the TTML database is forced on and this switch is locked. Turn scrolling off to edit it again.");
-            Both("ttml.hint",
-                "按播放器给出的歌曲 ID 从 AMLL 公开词库（CC0，只取数据不并代码）取逐词 TTML：它和普通 LRC 一样参与打分（行数与覆盖时长，分数低的让位），没命中自动回落。命中后按每个字/词的时间逐字点亮，不用再等整行。网易云与 QQ 音乐有直接对应，已缓存 {0} 个文件，存放在 data\\ttml。",
-                "Looks the player's song id up in the public AMLL TTML database (CC0 data only): a hit is scored against the plain LRC (line count and span, lower score steps aside) instead of overriding it; a miss falls back silently. A hit lights each character/word as its own timestamp arrives, instead of waiting for the whole line. NetEase and QQ Music map directly; {0} file(s) cached in data\\ttml.");
+            Both("ttml.forced", "歌词滚动开启时自动启用。",
+                 "On while lyric scrolling is enabled.");
+            Both("ttml.hint", "按歌曲 ID 从 AMLL 词库取逐词歌词，未命中则用普通歌词。已缓存 {0} 个。",
+                 "Word-timed TTML from the AMLL database by track ID; falls back to LRC. {0} cached.");
             Both("page.settings.agate", "音频辅助同步（实验性）", "Audio-assisted sync (experimental)");
             Both("lbl.agate", "按人声开口切词", "Wait for the voice before switching");
-            Both("agate.hint",
-                "到点先不切词：分析系统声音的 300–3400 Hz 电平，等它从「安静的谷」里抬起来再切（最多等 0.8 秒）。不需要麦克风；纯乐器段、念白多的歌可能误判，被等满整窗的行超过三分之一就自动关掉这一首。只影响歌词，不动进度条。",
-                "A due line waits: the 300-3400 Hz level of what the machine is playing has to climb out of a quiet gap first (0.8 s cap). No microphone is used; instrumental or spoken-word tracks can be misread, and if more than a third of a song's lines run into the cap the gate switches itself off for that song. Lyrics only — the progress bar is untouched.");
+            Both("agate.hint", "检测到人声进入再切换到下一句，最多等 0.8 秒；可能误判，只影响歌词。",
+                 "Waits up to 0.8 s for the voice to enter before changing lines; lyrics only.");
             Both("sec.bass", "低音震动", "Bass shake");
             Both("lbl.bassreact", "跟着低频上下浮动", "Ride the bass");
             Both("lbl.basspreset", "手感预设", "Feel preset");
@@ -276,8 +276,8 @@ namespace Amc
             Both("reactor.prop.offsetX", "左右位移", "Offset X");
             Both("page.home.cef", "调试模式启动", "Debug-port start");
             Both("cef.hint",
-                "Chromium 内核的播放器带调试端口启动后，能直接读到页面里的播放进度条，比系统媒体时间轴准得多。点按钮会用 --remote-debugging-port 启动它，并顺手打开「进度读取」；如果它已经在播放，会先退出再启动，播放会中断。",
-                "A Chromium player started with a DevTools port can be read straight off its own progress bar, far finer than the system media timeline. The button restarts it with --remote-debugging-port and switches the reader on; a player that is already playing is closed first, so playback is interrupted.");
+                "通过调试端口读取更准确的播放进度；启动时会重启播放器。",
+                "Reads finer progress from the debug port; restarts the player.");
             Both("cef.start", "以调试模式启动「{0}」", "Start \"{0}\" with the debug port");
             Both("cef.state.on", "进度读取：已开启", "Reader: on");
             Both("cef.state.off", "进度读取：未开启", "Reader: off");
@@ -292,40 +292,40 @@ namespace Amc
 
             Both("page.settings.cdp", "进度读取（实验）", "Progress (experimental)");
             Both("lbl.cdp", "从播放器调试端口读进度", "Read progress from the player's debug port");
-            Both("cdp.hint",
-                "需要先用 {0} 参数启动播放器（网易云、LX Music 这类 CEF 播放器支持），再打开本开关。读的是页面里的播放进度条（value/max 是浮点秒，比 SMTC 的时间轴准），读不到媒体元素时才退回时间文本；只对当前正在驱动卡片的那个播放器生效，不会串台。调试端口没有鉴权，同机任何程序都能连，所以默认关闭；连不上会自动退回 SMTC，不会报错。",
-                "Start the player with {0} first (CEF players such as NetEase or LX Music), then switch this on. The reader takes the page's own progress bar (value/max are float seconds, finer than an SMTC timeline) and only falls back to the time text when there is no media element; it applies to the player driving the card and never to another one. The debug port has no authentication and any local program can connect, so it stays off by default; a failed connection silently falls back to SMTC.");
+            Both("cdp.hint", "需先用 {0} 启动受支持的 Chromium 播放器；调试端口无鉴权，不用时请关闭。",
+                 "Start a supported Chromium player with {0}; the debug port has no authentication, so keep it off when unused.");
             Both("page.settings.plugins", "插件状态", "Plugins");
             Both("plugin.none", "未检测到播放器插件（目前只认网易云的 BetterNCM）。装 InfLink-rs 这类插件能让播放器自己给出准确时间轴，比任何绕过方案都稳。", "No player plugins found (only NetEase's BetterNCM is recognised so far). A plugin such as InfLink-rs makes the player publish a real timeline, which beats any workaround.");
             Both("plugin.found", "检测到 BetterNCM：{0} 个插件。{1}", "BetterNCM found: {0} plugin(s). {1}");
             Both("plugin.inflink", "其中包含 InfLink（SMTC 时间轴补全）。", "Including InfLink (timeline fix).");
             Both("plugin.plain", "未见 InfLink；装它可补齐 SMTC 时间轴。", "No InfLink; installing it fixes the timeline.");
-            Both("page.settings.fullscreen.hint", "前台窗口铺满卡片所在的那块屏幕时，卡片自动收起，退出全屏后自己回来。其它屏幕上的全屏不影响。", "When a fullscreen window covers the monitor the card sits on, the card steps aside and comes back when you leave fullscreen. Fullscreen on another monitor does not count.");
-            Both("page.settings.pausehide", "暂停播放时隐藏", "Hide when paused");
+            Both("page.settings.fullscreen.hint", "退出全屏后自动恢复。",
+                 "Restores when leaving fullscreen.");
+            Both("page.settings.pausehide", "暂停时隐藏", "Hide while paused");
             Both("lbl.hidePaused", "暂停播放时隐藏卡片", "Hide the card while playback is paused");
-            Both("page.settings.pausehide.hint", "默认开启。播放器暂停时卡片自动收起，继续播放立刻回来。没有播放会话时仍按原来的空闲规则显示。", "On by default. The card steps aside while the player is paused and returns as soon as playback resumes. With no session at all, the normal idle rules still apply.");
+            Both("page.settings.pausehide.hint", "继续播放后自动恢复。",
+                 "Restores when playback resumes.");
             Both("page.settings.wheel", "卡片滚轮", "Mouse wheel on the card");
             Both("wheel.scale", "缩放卡片", "Scale the card");
             Both("wheel.volume", "系统音量", "System volume");
             Both("wheel.off", "无操作", "Do nothing");
-            Both("page.settings.wheel.hint",
-                "只对桌面卡片生效。音量指系统总音量（等同音量键），不是单独调某个播放器。",
-                "Applies to the desktop card only. Volume is the system master level (same as the volume keys), not one player's slider.");
-            Both("page.settings.clickthrough", "交互穿透（让点击落到下层）", "Click-through (let clicks fall through)");
+            Both("page.settings.wheel.hint", "音量调节的是系统总音量。",
+                 "Volume changes the system master level.");
+            Both("page.settings.clickthrough", "交互穿透", "Click-through");
             Both("page.home.startup", "启动", "Startup");
             Both("page.home.autostart", "开机自动启动", "Start at logon");
             Both("page.home.autostart.hint",
-                "自启时只驻留托盘：中控页面不会弹，桌面卡片也会等到播放器开始播放才出现。",
-                "At logon Lyricard stays in the tray: no main window, and the desktop card only appears once a player starts.");
+                "自启后驻留托盘，播放时才显示卡片。",
+                "Starts in the tray; the card appears on playback.");
             // Only used when a *known* player is making sound without publishing a session --
             // i.e. its SMTC switch is off. Someone else's audio (a video, a game) never gets here.
             Both("idle.nosession.line", "♪ 没上报曲目，请开启系统媒体控制",
                  "♪ {0} is playing but publishes no track — turn on its SMTC switch");
             Both("idle.unbound.line", "♪ {0} 未绑定 — 在主页面里勾上它", "♪ {0} is not bound — tick it on the Home page");
-            Both("page.home.players", "监听的播放器", "Players");
+            Both("page.home.players", "播放器", "Players");
             Both("page.home.players.hint",
-                "勾上的播放器才会驱动卡片；一个都不勾，卡片就不出现。浏览器不会自动加入名单。",
-                "Only ticked players drive the card. Tick nothing and no card appears. Browsers are never added automatically.");
+                "只有勾选的播放器会驱动卡片。",
+                "Only ticked players drive the card.");
             Both("page.home.players.rescan", "重新扫描", "Rescan");
             Both("page.home.players.add", "添加其它播放器…", "Add another player…");
             Both("page.home.players.hide", "收起其它播放器", "Hide others");
@@ -382,37 +382,36 @@ namespace Amc
             Both("lbl.radialGain", "灵敏度", "Gain");
             Both("lbl.minHeight", "最低高度", "Min height");
             Both("lbl.radialColor", "颜色", "Colour");
-            Both("radial.hint", "64 条幅各自独立；中线对称是左右镜像；中心对称是隔 180° 成对。都绑在封面上，跟着封面移动、缩放、旋转。", "64 bands are independent; Mirror reflects across the centreline; Centred pairs opposite lines. All bound to the cover.");
+            Both("radial.hint", "64 条频段可独立、镜像或中心对称，随封面移动、缩放与旋转。",
+                 "64 independent, mirrored or centred bands follow the cover.");
             Both("lbl.artshape", "封面样式", "Cover style");
             Both("artshape.circle", "圆形", "Circle");
             Both("artshape.square", "方形", "Square");
             Both("page.lyr.title", "歌词来源", "Lyric sources");
-            Both("page.lyr.order", "优先级：本地文件 → QQ → 网易云 → lrclib（英文歌还会额外问酷狗）", "Order: local file → QQ → NetEase → lrclib (Kugou is also asked for Latin titles)");
-            Both("page.lyr.local", "本地文件歌词放在：程序目录下的 data\\lrc\\ 文件夹\n歌词文件需要带有时间轴（.lrc，每行以 [mm:ss.xx] 开头）", "Local lyric files go in data\\lrc\\ next to the program\nThe .lrc file needs a timeline (each line starts with [mm:ss.xx])");
+            Both("page.lyr.order", "本地优先，其次 QQ · 网易云 · lrclib（英文补充酷狗）", "Local first, then QQ · NetEase · lrclib (Kugou for Latin titles)");
+            Both("page.lyr.local", "本地文件：data\\lrc\\（.lrc，需带时间轴）", "Local files: data\\lrc\\ (timed .lrc)");
             Both("page.lyr.fps", "播放帧率", "Frame rate");
-            Both("page.lyr.fps.hint", "卡片刷新上限。60 更顺滑，代价是分层窗口每帧要推一张整图，CPU 与 GPU 占用更高；30 更省电，长句滚动会有轻微台阶。显示器刷新率低于所选项时，实际帧率会跟着显示器走。改完立即生效，不需要重启。", "Upper bound on the card's own refresh. 60 keeps a long line's pan smooth, at the cost of pushing a full bitmap through the layered window every frame; 30 is lighter on the machine and the pan steps slightly. When the monitor runs below the chosen value the card follows the monitor. Takes effect immediately, no restart.");
+            Both("page.lyr.fps.hint", "60 更顺滑，30 更省电。", "60 is smoother; 30 uses less CPU.");
             Both("page.lyr.cache", "缓存", "Cache");
             Both("page.lyr.cacheval", "首歌词，占用", "tracks, on disk");
             Both("page.lyr.cap", "缓存上限（MB）", "Cache limit (MB)");
-            Both("page.lyr.cap.hint", "网络抓来的歌词缓存超过这个大小，就从最旧的开始删；data\\lrc 里你自己放的歌词永远不动。", "When the downloaded lyric cache grows past this size the oldest entries are dropped first. The files you put in data\\lrc are never touched.");
+            Both("page.lyr.cap.hint", "仅清理网络缓存，不动 data\\lrc。", "Only downloaded lyrics are cleaned; data\\lrc is untouched.");
             Both("page.lyr.export", "导出歌词…", "Export lyrics…");
-            Both("page.lyr.export.hint", "导出的文件只适合自己备份；整首歌词对外发布涉及版权。", "The exported file is meant for your own backup; publishing whole lyrics has copyright implications.");
+            Both("page.lyr.export.hint", "仅供个人备份；公开整首歌词请注意版权。", "For personal backup; mind copyright before sharing full lyrics.");
             Both("page.lyr.clearcache", "清除歌词缓存", "Clear lyric cache");
             Both("page.lyr.opendir", "打开数据目录", "Open data folder");
             Both("page.lyr.confirm", "确定要清掉全部歌词缓存吗？下次播放会重新联网取词。", "Clear the whole lyric cache? They will be fetched again on next play.");
             Both("page.about.blurb", "Lyricard —— 一张浮在桌面上的歌词卡片。版式是模板，画板里拖出你自己的一张；默认跟 Apple Music，也可以同时盯 11 家播放器。", "Lyricard — a floating lyric card whose layout is a template you drag together. It follows Apple Music by default and can watch any of ten players.");
-            Both("page.about.credits", "第三方：歌词来自 QQ 音乐 / 网易云音乐 / lrclib / 酷狗的公开接口，非官方，仅供个人同步显示；图标自绘；字体使用系统字体。", "Third party: lyrics come from the public QQ Music / NetEase / lrclib / Kugou endpoints — unofficial, for personal display only. Icon drawn in code, system fonts.");
-            Both("page.about.shortcuts", "快捷键与入口：托盘双击打开主页面 · 右键卡片出菜单 · Esc 关闭当前面板", "Gestures: double-click the tray icon for this page · right-click the card for its menu · Esc closes the current panel");
+            Both("page.about.credits", "歌词来自 QQ 音乐、网易云音乐、lrclib 与酷狗的公开接口，非官方。", "Lyrics come from the public QQ Music, NetEase, lrclib and Kugou endpoints; unofficial.");
+            Both("page.about.shortcuts", "托盘双击打开 · 右键卡片出菜单 · Esc 关闭面板", "Double-click tray to open · right-click card for menu · Esc closes a panel");
             Both("page.about.license", "许可", "License");
             Both("sec.feedback", "反馈", "Feedback");
-            Both("page.about.feedback",
-                "发现了 BUG？或者有什么建议？欢迎到 GitHub 的 issue 区反馈，附上复现步骤和 data\\amc.log 会更快定位。",
-                "Found a bug, or have an idea? Open an issue on GitHub; steps to reproduce and data\\amc.log help a lot.");
+            Both("page.about.feedback", "遇到问题或有建议，欢迎到 GitHub 反馈。", "Found a bug or have an idea? Tell us on GitHub.");
             Both("about.github", "前往 GitHub", "Open GitHub");
             Both("about.diag", "导出诊断日志…", "Export diagnostics…");
             Both("about.diag.done", "已保存到：\n{0}\n\n日志已脱敏（不含本机路径），可以直接贴进 issue。", "Saved to:\n{0}\n\nThe log is already redacted (no machine paths), so it can be pasted into an issue as is.");
             Both("sec.uninstall", "卸载", "Uninstall");
-            Both("page.about.uninstall", "卸载会结束程序、删除 data\\（配置、预设与歌词缓存）以及 exe 本身。你自己放在 data\\lrc、data\\lrc-export 的歌词和 data\\layout.ini（版式模板）会先移到 Lyricard-Backup-… 文件夹，不会被删。", "Uninstalling stops the app, deletes data\\ (settings, presets and the lyric cache) and removes the exe itself. Your own lyrics (data\\lrc, data\\lrc-export) and the layout template (data\\layout.ini) are moved to a Lyricard-Backup-… folder first, not deleted.");
+            Both("page.about.uninstall", "会删除程序、配置和歌词缓存；data\\lrc 等个人文件会先备份。", "Removes the app, settings and lyric cache; personal files such as data\\lrc are backed up first.");
             Both("about.uninstall", "卸载 Lyricard…", "Uninstall Lyricard…");
             Both("menu.refetch", "重新获取歌词", "Fetch lyrics again");
             Both("menu.export", "导出歌词（分享用）", "Export lyrics (for sharing)");
@@ -438,18 +437,18 @@ namespace Amc
             Both("nav.update", "更新", "Update");
             Both("upd.navTip", "发现新版本 v{0}", "Version {0} is available");
             Both("upd.auto", "启动时检查更新", "Check for updates at startup");
-            Both("page.lyr.timing", "总体时间轴微调", "Overall timing");
+            Both("page.lyr.timing", "总体偏移", "Overall offset");
             Both("lyr.early05", "提前 0.5s", "-0.5s");
             Both("lyr.early01", "提前 0.1s", "-0.1s");
             Both("lyr.late01", "延后 0.1s", "+0.1s");
             Both("lyr.late05", "延后 0.5s", "+0.5s");
-            Both("lyr.offset", "总体偏移：{0} 秒（正数=歌词提前）", "Overall offset: {0}s (positive = lyrics earlier)");
+            Both("lyr.offset", "总体偏移：{0} 秒", "Overall offset: {0}s");
             Both("page.lyr.autoclean", "定期清理缓存", "Scheduled cleanup");
             Both("page.lyr.autoclean.on", "按间隔自动清理", "Clean up automatically");
             Both("page.lyr.autoclean.days", "间隔（天）", "Every (days)");
             Both("page.lyr.autoclean.last", "上次清理：{0}", "Last cleaned: {0}");
             Both("page.lyr.autoclean.never", "还没清理过", "never yet");
-            Both("page.lyr.autoclean.hint", "到期后会在启动时清一次，之后每小时复查一次。", "Checked once at startup, then hourly.");
+            Both("page.lyr.autoclean.hint", "到期后在启动时清理。", "Runs at startup when due.");
             Both("page.lyr.pick", "选择当前歌曲的歌词…", "Pick lyrics for this song…");
         Both("page.lyr.import", "导入本地歌词…", "Import local lyrics…");
         Both("page.lyr.import.filter", "歌词文件 (*.lrc)|*.lrc", "Lyrics files (*.lrc)|*.lrc");
@@ -463,9 +462,9 @@ namespace Amc
             Both("menu.lyricEarly", "歌词提前 0.1s", "Lyrics 0.1s earlier");
             Both("menu.thisEarly", "这首歌词提前 0.1s", "This song 0.1s earlier");
             Both("menu.thisLate", "这首歌词延后 0.1s", "This song 0.1s later");
-            Both("page.look.songoff", "单曲歌词偏移单独调节", "Per-song lyric offset");
+            Both("page.look.songoff", "单曲偏移", "Per-song offset");
             Both("lbl.songOffOn", "启用单曲偏移", "Enable per-song offsets");
-            Both("page.look.songoff.hint", "最终偏移 = 总体偏移 + 单曲偏移（例：总体 1.0、单曲 -0.5 → 这首用 0.5）。开关关着时，下面的按钮和右键菜单都只改总体值；已保存的单曲值不会被删，只是暂时不生效。", "Final offset = overall + per-song (e.g. overall 1.0 with a -0.5 song gives 0.5). With the switch off, the buttons below and the right-click nudge change the overall value only; saved per-song values are kept but ignored.");
+            Both("page.look.songoff.hint", "关闭时仍使用总体偏移。", "When off, the overall offset applies.");
             Both("btn.songOffList", "查看已有…", "Saved offsets…");
             Both("lbl.songOffNow", "这首：{0} 秒", "This song: {0}s");
             Both("menu.lyricLate", "歌词延后 0.1s", "Lyrics 0.1s later");
@@ -477,8 +476,8 @@ namespace Amc
             Both("ct.off", "关闭", "Off");
             Both("ct.full", "全部穿透", "Everything");
             Both("ct.transport", "只留按钮", "Buttons only");
-            Both("ct.hint", "「全部穿透」时卡片完全不接鼠标；「只留按钮」时卡片透传，只有下面那排按钮（上一首/播放/下一首）还能点。滚轮在两种穿透下都用不了。",
-                 "\"Everything\" makes the whole card transparent to the mouse. \"Buttons only\" pushes clicks through everywhere except the transport row, so pause/next still work. The wheel is off in both.");
+            Both("ct.hint", "穿透后卡片不接鼠标；「只留按钮」保留上一首、播放、下一首。",
+                 "Pass-through ignores the mouse; Transport-only keeps the three playback buttons.");
             Both("menu.autostart", "开机自启", "Start with Windows");
             Both("menu.close", "关闭卡片", "Close card");
             Both("menu.cancel", "取消", "Cancel");
@@ -593,8 +592,8 @@ namespace Amc
             Both("lbl.artHiCut", "高光压制", "Highlight cut");
             Both("lbl.textShadow", "文字阴影（浅色壁纸用）", "Text shadow (for light wallpapers)");
             Both("sec.songAnim", "换歌动效", "Track change");
-            Both("hint.songAnim", "换歌时让几个模块各自入场，而不是整卡重来。总开关关掉就全部不动。",
-                 "Animate the modules as a new track starts. The master switch turns all of them off.");
+            Both("hint.songAnim", "换歌时各模块分别入场。",
+                 "Animate each module as a new track starts.");
             Both("lbl.songAnim", "换歌时播放动效", "Play on track change");
             Both("lbl.animTitle", "标题上滑淡入", "Title slides in");
             Both("lbl.animCover", "封面缩放淡入", "Cover grows in");
@@ -607,8 +606,8 @@ namespace Amc
             Both("lbl.bgMargin", "背景边缘余量", "Background margin");
             Both("lbl.bgBorder", "背景描边", "Card outline");
             Both("lbl.bgBorderWidth", "描边粗细", "Outline width");
-            Both("look.bgMargin.hint", "面板向四周多留的空白（DIP），0 = 贴着内容。只改面板大小，不动模板里的模块位置；透明背景打开时随整组收起。",
-                 "Empty space the panel keeps on every side (DIP). 0 hugs the content. Only the panel grows; module positions never change, and the setting is inert while the background is transparent.");
+            Both("look.bgMargin.hint", "面板四周额外留白（DIP），不改模块位置。",
+                 "Extra panel padding in DIP; module positions stay fixed.");
             Both("sec.bg", "面板", "Panel");
             Both("lbl.bgOpacity", "背景不透明度", "Panel opacity");
             Both("lbl.bgSource", "背景样式", "Panel style");
@@ -621,7 +620,8 @@ namespace Amc
             // Card colours. These belong to 卡片外观 and its presets; the control room has
             // its own StudioTheme (the studio.theme.* keys below) and never touches these.
             Both("sec.theme", "主题配色", "Colour theme");
-            Both("hint.theme", "一键把文字、按钮、进度条、频谱都换成同一套色；打开下面的开关后，每换一首歌都会按新封面重新取色。", "Re-colours the text, buttons, bar and spectrum in one go; switch the follow option on to re-sample the artwork on every track.");
+            Both("hint.theme", "一键统一文字、按钮、进度条与频谱配色。",
+                 "Recolours text, buttons, progress bar and spectrum together.");
             Both("theme.gold", "暗金", "Gold");
             Both("theme.mint", "薄荷", "Mint");
             Both("theme.rose", "樱粉", "Rose");
@@ -635,7 +635,7 @@ namespace Amc
             Both("studio.theme.hero.subtitle", "五套沉静的暗色，只属于中控。桌面卡片保持原样。", "Five muted palettes for the control room alone. Desktop cards stay as they are.");
             Both("studio.theme.pick", "选择一种气质", "Choose a mood");
             Both("studio.theme.current", "使用中 · {0}", "In use · {0}");
-            Both("studio.theme.lead", "点选即换。侧栏、标题、按钮与各个设置页一起换色；桌面卡片不受影响。", "Click to switch. The sidebar, headings, buttons and settings pages follow; desktop cards are untouched.");
+            Both("studio.theme.lead", "仅改变中控配色，不影响桌面卡片。", "Changes the control room only; desktop cards stay untouched.");
             Both("studio.theme.ink", "松墨", "Pine Ink");
             Both("studio.theme.ink.note", "墨绿 · 陶土", "Bottle green · clay");
             Both("studio.theme.indigo", "靛夜", "Indigo Night");
@@ -651,8 +651,8 @@ namespace Amc
             Both("lbl.bgColor", "底色", "Base colour");
             Both("lbl.bgGradColor", "渐变末端", "Gradient end");
             Both("lbl.bgGradAngle", "渐变角度", "Gradient angle");
-             Both("look.bg.hint", "跟随封面：用封面主色渐变到底色，跟随程度 0 = 完全用底色；纯色只用底色；渐变从底色到渐变末端。上面的透明背景是这张卡的总开关：打开时面板不存在，下面的项会收起；关掉就回来。",
-                 "From cover blends the album colour into the base colour (0 = base colour only). Solid uses the base colour alone. Gradient runs base -> end at the given angle. The transparent-background switch above is this card's master switch: turn it on and the panel is gone, so everything below collapses; turn it off to bring it back.");
+             Both("look.bg.hint", "跟随封面：由封面主色渐变到底色，程度 0 只用底色。纯色只用底色；渐变由底色到末端色。",
+                 "Follow art blends the cover colour into the base; 0 uses the base only. Solid uses the base; Gradient runs to the second stop.");
             Both("lbl.artBlur", "封面模糊", "Cover blur");
             Both("lbl.spin", "封面旋转", "Spin artwork");
 

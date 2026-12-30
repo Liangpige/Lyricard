@@ -54,9 +54,10 @@ namespace Amc
             return t;
         }
 
-        /// <summary>Wraps each group of old form rows in the studio's paper card and gives
-        /// every group a small editorial index (01, 02, ...). Preamble items before the first
-        /// heading (the board preview, for example) stay outside and span the sheet.</summary>
+        /// <summary>Turns form rows into quiet sections on the page itself. There is no card
+        /// box, accent rule or printed number here: a small title, a hairline between groups
+        /// and free space carry the hierarchy. Preamble items (such as the board preview)
+        /// stay outside and span the sheet.</summary>
         UIElement Cards(UIElement body)
         {
             StackPanel src = body as StackPanel;
@@ -82,22 +83,17 @@ namespace Amc
                 }
                 if (rows.Count == 0) { title = null; rows.Clear(); return; }
                 cardNo++;
-                var inner = new StackPanel();
-                var head = new Grid { Margin = new Thickness(0, 0, 0, 11) };
-                head.ColumnDefinitions.Add(new ColumnDefinition());
-                head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                var titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-                titleRow.Children.Add(StudioKit.Mark(StudioPalette.Accent));
-                titleRow.Children.Add(StudioKit.Label(title, 13, StudioPalette.Ink, FontWeights.SemiBold));
-                Grid.SetColumn(titleRow, 0);
-                head.Children.Add(titleRow);
-                var index = StudioKit.Label(cardNo.ToString("00", CultureInfo.InvariantCulture), 11.5,
-                    StudioPalette.Faint, FontWeights.Bold, "Georgia");
-                index.FontStyle = FontStyles.Italic;
-                index.Opacity = 0.78;
-                Grid.SetColumn(index, 1);
-                head.Children.Add(index);
-                inner.Children.Add(head);
+                if (cardNo > 1)
+                    dst.Children.Add(new Border
+                    {
+                        Height = 1,
+                        Background = StudioKit.B(StudioPalette.Line),
+                        Margin = new Thickness(0, 3, 0, 15)
+                    });
+                var group = new StackPanel { Margin = new Thickness(0, 0, 0, 18) };
+                TextBlock caption = StudioKit.Label(title, 12.6, StudioPalette.Ink, FontWeights.SemiBold);
+                caption.Margin = new Thickness(0, 0, 0, 10);
+                group.Children.Add(caption);
 
                 var box = new StackPanel();
                 for (int i = 0; i < rows.Count; i++)
@@ -107,9 +103,8 @@ namespace Amc
                     box.Children.Add(rows[i]);
                 }
                 rows.Clear();
-                inner.Children.Add(TwoColumn(box));
-                var card = StudioKit.Card(inner, 17, 15);
-                dst.Children.Add(card);
+                group.Children.Add(TwoColumn(box));
+                dst.Children.Add(group);
                 title = null;
             };
 

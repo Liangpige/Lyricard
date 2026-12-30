@@ -62,7 +62,7 @@ namespace Amc
             shell.Children.Add(frame);
             Content = shell;
 
-            DockPanel head = StudioKit.DialogHeader(this, "PER-SONG LEDGER", Strings.T("page.look.songoff"), delegate { Close(); });
+            DockPanel head = StudioKit.DialogHeader(this, "", Strings.T("page.look.songoff"), delegate { Close(); });
             head.Margin = new Thickness(0, 0, 0, 10);
             panel.Children.Add(head);
 

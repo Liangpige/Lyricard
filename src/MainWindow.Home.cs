@@ -1,9 +1,9 @@
 // ---------------------------------------------------------------------------
 // MainWindow.Home.cs
 //
-// The first page is a small control room: an editorial hero, two quick cards
-// (language and logon start), optional debug-launch tooling, and the compact
-// two-column player matrix. Behaviour is unchanged; every control is re-homed.
+// The first page is a quiet working surface: two plain preference rows, optional
+// debug-launch tooling, and the compact two-column player matrix. Nothing sits
+// inside a decorative card and no heading is larger than the controls need.
 // ---------------------------------------------------------------------------
 using System;
 using System.Collections.Generic;
@@ -52,64 +52,23 @@ namespace Amc
             return i < 0 ? 0 : i;
         }
 
-        // ---- home hero --------------------------------------------------------------------
-        UIElement HomeHero()
+        /// <summary>One label/control line, shared by the simple home preferences.</summary>
+        Border HomeLine(string label, UIElement control)
         {
-            var hero = new Border
-            {
-                Height = 146,
-                CornerRadius = new CornerRadius(18),
-                Background = StudioKit.DeepWash(),
-                ClipToBounds = true,
-                Margin = new Thickness(0, 0, 0, 12)
-            };
-            var g = new Grid { Margin = new Thickness(22, 0, 16, 0) };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var copy = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            var kicker = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(1, 0, 0, 7) };
-            var tick = new Border
-            {
-                Width = 15, Height = 2, CornerRadius = new CornerRadius(1),
-                Background = StudioKit.B(StudioPalette.Gold),
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0)
-            };
-            kicker.Children.Add(tick);
-            kicker.Children.Add(StudioKit.Overline("THE LINER NOTE FOR YOUR MUSIC", StudioPalette.Gold));
-            copy.Children.Add(kicker);
-
-            // A bookish serif carries the liner-note voice; the heavier UI sans stays
-            // reserved for controls and their labels.
-            var title = StudioKit.Label("\u628a\u6bcf\u4e00\u53e5\u6b4c\u8bcd\uff0c\n\u7559\u5728\u6070\u597d\u7684\u65f6\u523b\u3002", 24.0, StudioPalette.DeepText, FontWeights.Medium);
-            title.FontFamily = new FontFamily("Noto Serif SC, SimSun");
-            title.LineHeight = 35;
-            title.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-            copy.Children.Add(title);
-
-            var sub = StudioKit.Label("Lyricard \u00b7 \u6d6e\u58f0    \u684c\u9762\u6b4c\u8bcd\u63a7\u5236\u53f0", 10.5, StudioPalette.DeepMuted, FontWeights.Normal);
-            sub.Margin = new Thickness(1, 8, 0, 0);
-            copy.Children.Add(sub);
-            Grid.SetColumn(copy, 0);
-            g.Children.Add(copy);
-
-            var disc = StudioKit.Vinyl(103, true);
-            disc.VerticalAlignment = VerticalAlignment.Center;
-            disc.HorizontalAlignment = HorizontalAlignment.Right;
-            disc.Margin = new Thickness(0, 0, 1, 0);
-            Grid.SetColumn(disc, 1);
-            g.Children.Add(disc);
-            hero.Child = g;
-            return hero;
+            var row = new Grid { MinHeight = 32 };
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(StudioKit.Label(label, 12.1, StudioPalette.Ink, FontWeights.Medium));
+            FrameworkElement element = control as FrameworkElement;
+            if (element != null) element.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(control, 1);
+            row.Children.Add(control);
+            return new Border { Child = row, Padding = new Thickness(0, 2, 0, 2) };
         }
 
         Border HomeLanguageCard()
         {
             var p = new StackPanel();
-            var over = StudioKit.Overline("LANGUAGE", StudioPalette.Brass);
-            over.Margin = new Thickness(0, 0, 0, 3);
-            p.Children.Add(over);
-            p.Children.Add(StudioKit.Label(Strings.T("page.home.language"), 12.8, StudioPalette.Ink, FontWeights.SemiBold));
             var seg = Segmented(new string[]
                 {
                     Strings.T("lang.auto"), Strings.T("lang.zh"), Strings.T("lang.en")
@@ -121,21 +80,13 @@ namespace Amc
                     _card.Relang();
                     RebuildAll();
                 });
-            if (seg is FrameworkElement) ((FrameworkElement)seg).Margin = new Thickness(0, 12, 0, 0);
-            p.Children.Add(seg);
-            return StudioKit.Card(p, 15, 13);
+            p.Children.Add(HomeLine(Strings.T("page.home.language"), seg));
+            return new Border { Child = p };
         }
 
         Border HomeStartupCard()
         {
             var p = new StackPanel();
-            var over = StudioKit.Overline("STARTUP", StudioPalette.Brass);
-            over.Margin = new Thickness(0, 0, 0, 3);
-            p.Children.Add(over);
-            var row = new Grid();
-            row.ColumnDefinitions.Add(new ColumnDefinition());
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.Children.Add(StudioKit.Label(Strings.T("page.home.autostart"), 12.8, StudioPalette.Ink, FontWeights.SemiBold));
             var sw = Toggle(AutoStart.IsEnabled(), delegate(bool v)
             {
                 _cfg.AutoStart = v;
@@ -143,13 +94,11 @@ namespace Amc
                 _cfg.Save();
                 RebuildAll();
             });
-            Grid.SetColumn(sw, 1);
-            row.Children.Add(sw);
-            p.Children.Add(row);
+            p.Children.Add(HomeLine(Strings.T("page.home.autostart"), sw));
             var h = StudioKit.Hint(Strings.T("page.home.autostart.hint"));
-            h.Margin = new Thickness(0, 8, 0, 0);
+            h.Margin = new Thickness(0, 2, 0, 0);
             p.Children.Add(h);
-            return StudioKit.Card(p, 15, 13);
+            return new Border { Child = p };
         }
 
         // ---- player matrix ---------------------------------------------------------------
@@ -190,8 +139,7 @@ namespace Amc
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            titleRow.Children.Add(StudioKit.Mark(StudioPalette.Brass));
-            titleRow.Children.Add(StudioKit.Label(Strings.T("page.home.players"), 13.2, StudioPalette.Ink, FontWeights.SemiBold));
+            titleRow.Children.Add(StudioKit.Label(Strings.T("page.home.players"), 12.6, StudioPalette.Ink, FontWeights.SemiBold));
             Grid.SetColumn(titleRow, 0);
             head.Children.Add(titleRow);
             var tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -199,7 +147,7 @@ namespace Amc
             {
                 Players.Refresh();
                 RebuildAll();
-            }, "soft", true);
+            }, "ghost", true);
             rescan.Margin = new Thickness(0, 0, 6, 0);
             tools.Children.Add(rescan);
             var add = StudioKit.Button(_showOthers ? Strings.T("page.home.players.hide")
@@ -207,7 +155,7 @@ namespace Amc
             {
                 _showOthers = !_showOthers;
                 RebuildAll();
-            }, "soft", true);
+            }, "ghost", true);
             tools.Children.Add(add);
             Grid.SetColumn(tools, 1);
             head.Children.Add(tools);
@@ -311,29 +259,26 @@ namespace Amc
             var hint = StudioKit.Hint(Strings.T("page.home.players.hint"));
             hint.Margin = new Thickness(0, 8, 0, 0);
             stack.Children.Add(hint);
-            return StudioKit.Card(stack, 17, 15);
+            return stack;
         }
 
         UIElement HomePage()
         {
             var root = new StackPanel();
-            root.Children.Add(HomeHero());
-
-            var top = new Grid { Margin = new Thickness(0, 0, 0, 0) };
-            top.ColumnDefinitions.Add(new ColumnDefinition());
-            top.ColumnDefinitions.Add(new ColumnDefinition());
-            var lang = HomeLanguageCard();
-            lang.Margin = new Thickness(0, 0, 6, 12);
-            var boot = HomeStartupCard();
-            boot.Margin = new Thickness(6, 0, 0, 12);
-            Grid.SetColumn(lang, 0);
-            Grid.SetColumn(boot, 1);
-            top.Children.Add(lang);
-            top.Children.Add(boot);
-            root.Children.Add(top);
+            root.Children.Add(HomeLanguageCard());
+            root.Children.Add(new Border { Height = 1, Background = StudioKit.B(StudioPalette.Line), Margin = new Thickness(0, 9, 0, 9) });
+            root.Children.Add(HomeStartupCard());
 
             string[] cefKeys = BoundCefKeys();
-            if (cefKeys.Length > 0) root.Children.Add(CefCard(cefKeys));
+            if (cefKeys.Length > 0)
+            {
+                var cef = CefCard(cefKeys);
+                FrameworkElement cefElement = cef as FrameworkElement;
+                if (cefElement != null) cefElement.Margin = new Thickness(0, 16, 0, 0);
+                root.Children.Add(cef);
+            }
+            var gap = new Border { Height = 1, Background = StudioKit.B(StudioPalette.Line), Margin = new Thickness(0, 20, 0, 16) };
+            root.Children.Add(gap);
             root.Children.Add(HomePlayersCard());
             return root;
         }
@@ -350,14 +295,13 @@ namespace Amc
             return list.ToArray();
         }
 
-        /// <summary>Debug-launch card: a slightly deeper stock separates this developer
-        /// tool from everyday settings. Quiet type and a muted status dot -- no warning wash.</summary>
+        /// <summary>Debug-launch helper as a quiet inline section, no enclosing card.</summary>
         UIElement CefCard(string[] keys)
         {
             var box = new StackPanel();
-            box.Children.Add(StudioKit.Heading(Strings.T("page.home.cef"), StudioPalette.Brass));
+            box.Children.Add(StudioKit.Heading(Strings.T("page.home.cef")));
             var hint = StudioKit.Hint(Strings.T("cef.hint"));
-            hint.Margin = new Thickness(0, 0, 0, 10);
+            hint.Margin = new Thickness(0, 0, 0, 8);
             box.Children.Add(hint);
             for (int i = 0; i < keys.Length; i++)
             {
@@ -379,10 +323,7 @@ namespace Amc
                 row.Children.Add(StudioKit.Label(state, 10.8, on ? StudioPalette.Teal : StudioPalette.Muted, FontWeights.SemiBold));
                 box.Children.Add(row);
             }
-            var card = StudioKit.Card(box, 17, 15);
-            card.Background = StudioKit.B(StudioPalette.SurfaceAlt);
-            card.BorderBrush = StudioKit.B(StudioPalette.Line);
-            return card;
+            return box;
         }
 
         void StartCef(string key)

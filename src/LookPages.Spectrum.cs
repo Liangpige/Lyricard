@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // LookPages.cs
 //
 // The appearance tab is eleven stops, one page each:
@@ -26,7 +26,6 @@ namespace Amc
         /// <summary>频谱: bar count, stroke, attack/release and colour (length/height are on 画板).</summary>
         void SpectrumStop(StackPanel box)
         {
-            box.Children.Add(Section(Strings.T("sec.spectrum")));
             box.Children.Add(Row(Strings.T("lbl.barsCount"), Stepper(_cfg.BarsCount, 0, 96, 1, "0", delegate(double v)
             {
                 _cfg.BarsCount = (int)Math.Round(v);

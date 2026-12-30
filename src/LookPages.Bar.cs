@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // LookPages.cs
 //
 // The appearance tab is eleven stops, one page each:
@@ -26,7 +26,6 @@ namespace Amc
         /// <summary>进度条: thickness, track and fill (its length is a template size).</summary>
         void BarStop(StackPanel box)
         {
-            box.Children.Add(Section(Strings.T("sec.bar")));
             box.Children.Add(Row(Strings.T("lbl.progressStyle"), Segmented(
                 new string[] { Strings.T("bar.style.line"), Strings.T("bar.style.pill"), Strings.T("bar.style.glow"), Strings.T("bar.style.segment") },
                 BarStyleIndex(),

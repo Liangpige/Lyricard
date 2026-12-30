@@ -16,7 +16,7 @@ namespace Amc
     {
         UIElement AddReactorRow()
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
             var add = StudioKit.Button(Strings.T("motion.add"), delegate
             {
                 if (_cfg.Reactors.Count >= 12) return;
@@ -27,22 +27,12 @@ namespace Amc
                 _cfg.SaveDebounced();
                 LyricsService.Log("reactor add target=" + r.Target);
                 RebuildAll();
-            }, "dark");
+            }, "ghost", true);
+            add.IsEnabled = _cfg.Reactors.Count < 12;
+            add.Opacity = add.IsEnabled ? 1.0 : 0.4;
+            add.ToolTip = _cfg.Reactors.Count >= 12 ? Strings.T("motion.max") : null;
             row.Children.Add(add);
-            TextBlock note = Hint(Strings.T(_cfg.Reactors.Count >= 12 ? "motion.max" : "motion.addHint"));
-            note.Margin = new Thickness(12, 0, 0, 0);
-            note.VerticalAlignment = VerticalAlignment.Center;
-            row.Children.Add(note);
-            return new Border
-            {
-                CornerRadius = new CornerRadius(12),
-                Background = StudioKit.B(StudioPalette.SurfaceAlt),
-                BorderBrush = StudioKit.B(StudioPalette.Line),
-                BorderThickness = new Thickness(1),
-                Padding = new Thickness(12, 9, 12, 9),
-                Margin = new Thickness(0, 0, 0, 12),
-                Child = row
-            };
+            return row;
         }
 
         // ---- presets ------------------------------------------------------
@@ -51,9 +41,6 @@ namespace Amc
         {
             var box = new StackPanel();
             box.Children.Add(MotionCaption("motion.preset"));
-            TextBlock hint = Hint(Strings.T("motion.presetHint"));
-            hint.Margin = new Thickness(0, 0, 0, 8);
-            box.Children.Add(hint);
 
             var saveRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
             var nameBox = new TextBox
@@ -165,6 +152,8 @@ namespace Amc
                 RebuildAll();
             }, false);
             del.Margin = new Thickness(8, 0, 0, 0);
+            // Leave the resting row quiet; destructive actions appear once it is opened.
+            del.Visibility = r.Open ? Visibility.Visible : Visibility.Collapsed;
             right.Children.Add(del);
 
             TextBlock chevron = StudioKit.Label(r.Open ? "\u2212" : "+", 15,
@@ -174,20 +163,6 @@ namespace Amc
             right.Children.Add(chevron);
 
             var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var badge = new Border
-            {
-                Width = 28, Height = 28, CornerRadius = new CornerRadius(14),
-                Background = StudioKit.B(r.On ? StudioPalette.TealSoft : StudioPalette.PaperDeep),
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 10, 0)
-            };
-            TextBlock badgeText = StudioKit.Label((idx + 1).ToString("00", CultureInfo.InvariantCulture),
-                10.5, r.On ? StudioPalette.Teal : StudioPalette.Muted, FontWeights.SemiBold, StudioPalette.DisplayFont);
-            badgeText.FontStyle = FontStyles.Italic;
-            badgeText.HorizontalAlignment = HorizontalAlignment.Center;
-            badgeText.VerticalAlignment = VerticalAlignment.Center;
-            badge.Child = badgeText;
-            left.Children.Add(badge);
             var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             TextBlock title = StudioKit.Label(ReactorTitle(r), 12.6,
                 r.On ? StudioPalette.Ink : StudioPalette.Muted, FontWeights.SemiBold);
@@ -235,11 +210,11 @@ namespace Amc
             var head = new Border();
             head.CornerRadius = new CornerRadius(10);
             VarBg(head);
-            head.Padding = new Thickness(10, 7, 10, 7);
+            head.Padding = new Thickness(7, 6, 7, 6);
             head.Margin = new Thickness(0, 8, 0, 0);
             head.Cursor = Cursors.Hand;
-            head.MouseEnter += delegate { UiMotion.Color((SolidColorBrush)head.Background, StudioPalette.PaperDeep, _kit.MotionFast); };
-            head.MouseLeave += delegate { UiMotion.Color((SolidColorBrush)head.Background, StudioPalette.SurfaceAlt, _kit.MotionBase); };
+            head.MouseEnter += delegate { UiMotion.Color((SolidColorBrush)head.Background, StudioPalette.SurfaceAlt, _kit.MotionFast); };
+            head.MouseLeave += delegate { UiMotion.Color((SolidColorBrush)head.Background, Colors.Transparent, _kit.MotionBase); };
             var hp = new DockPanel();
             TextBlock arrow = StudioKit.Label(open ? "\u2212" : "+", 13,
                 open ? StudioPalette.Teal : StudioPalette.Muted, FontWeights.SemiBold);
@@ -261,9 +236,8 @@ namespace Amc
         static void VarBg(Border head)
         {
             // A fresh brush per fold so one row's hover never tints its siblings.
-            head.Background = StudioKit.B(StudioPalette.SurfaceAlt);
-            head.BorderBrush = StudioKit.B(StudioPalette.Line);
-            head.BorderThickness = new Thickness(1);
+            head.Background = StudioKit.B(Colors.Transparent);
+            head.BorderThickness = new Thickness(0);
         }
     }
 }

@@ -56,7 +56,7 @@ namespace Amc
             var panel = new StackPanel();
             root.Child = panel;
 
-            DockPanel head = StudioKit.DialogHeader(this, "LYRIC CANDIDATES", title, delegate { Close(); });
+            DockPanel head = StudioKit.DialogHeader(this, "", title, delegate { Close(); });
             head.Margin = new Thickness(0, 0, 0, 4);
             panel.Children.Add(head);
 
