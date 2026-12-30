@@ -49,6 +49,7 @@ namespace Amc
 
         void CardStop(StackPanel box)
         {
+            box.Children.Add(Section(Strings.T("sec.card")));
             box.Children.Add(Row(Strings.T("lbl.scale"), Stepper(_cfg.Scale, 0.55, 2.2, 0.05, "0.00", delegate(double v)
             { _cfg.Scale = v; _card.ApplyCurrentScale(); _cfg.SaveDebounced(); })));
             box.Children.Add(Row(Strings.T("lbl.opacity"), Stepper(_cfg.Opacity, 0.25, 1.0, 0.02, "0.00", delegate(double v)

@@ -73,6 +73,9 @@ namespace Amc
                 }));
             box.Children.Add(Hint(Strings.T("page.settings.wheel.hint")));
 
+            // Hide rules are separate behaviours: each gets its own group so the
+            // fullscreen switch is not filed under the wheel heading.
+            box.Children.Add(Section(Strings.T("page.settings.fullscreen")));
             box.Children.Add(Row(Strings.T("lbl.hideFullscreen"),
                 Toggle(_cfg.HideFullscreen, delegate(bool v)
                 {
@@ -83,6 +86,7 @@ namespace Amc
                 })));
             box.Children.Add(Hint(Strings.T("page.settings.fullscreen.hint")));
 
+            box.Children.Add(Section(Strings.T("page.settings.pausehide")));
             box.Children.Add(Row(Strings.T("lbl.hidePaused"),
                 Toggle(_cfg.HidePaused, delegate(bool v)
                 {

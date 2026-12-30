@@ -26,6 +26,7 @@ namespace Amc
         /// <summary>歌词: size, alignment and colour.</summary>
         void LyricStop(StackPanel box)
         {
+            box.Children.Add(Section(Strings.T("sec.text")));
             box.Children.Add(Row(Strings.T("lbl.lyricSize"), Stepper(_cfg.LyricScale, 0.6, 1.6, 0.05, "0.00", delegate(double v)
             { _cfg.LyricScale = v; _card.ApplyLook(); _cfg.SaveDebounced(); })));
             box.Children.Add(WeightRow(Strings.T("lbl.lyricWeight"), _cfg.LyricWeight, delegate(int w)
