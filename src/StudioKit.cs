@@ -60,6 +60,8 @@ namespace Amc
         {
             var t = Label(text, 10.8, StudioPalette.Faint, FontWeights.Normal);
             Wrap(t, 16.5);
+            // Cards() uses this marker to keep a note under the field it explains.
+            t.Tag = "studioHint";
             return t;
         }
 

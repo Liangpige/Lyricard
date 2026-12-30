@@ -107,7 +107,6 @@ namespace Amc
             {
                 _cfg.HideCover = v; _card.ApplyLook(); _cfg.SaveDebounced();
             }));
-            hideCoverRow.Tag = null;   // full-width row: never joins a two-column pair
             box.Children.Add(hideCoverRow);
             int radialStart = box.Children.Count;
             {
@@ -133,7 +132,6 @@ namespace Amc
                         _cfg.RadialEdgeStyle = idx == 1 ? "bottom" : (idx == 2 ? "topbottom" : (idx == 3 ? "left" : (idx == 4 ? "right" : (idx == 5 ? "leftright" : "top"))));
                         _card.ApplyLook(); _cfg.SaveDebounced(); RebuildAll();
                     }));
-                edgeRow.Tag = null;
                 box.Children.Add(edgeRow);
                 if (_cfg.RadialEdgeStyle == "topbottom" || _cfg.RadialEdgeStyle == "leftright")
                 {

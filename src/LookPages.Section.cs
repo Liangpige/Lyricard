@@ -31,18 +31,16 @@ namespace Amc
         }
 
 
-        /// <summary>Five options need the whole card width, so the row opts out of two-column pairing.</summary>
+        /// <summary>Five weight options sit inline after their label.</summary>
         UIElement WeightRow(string label, int current, Action<int> pick)
         {
             FrameworkElement row = Row(label, WeightSegmented(current, pick));
-            row.Tag = null;
             return row;
         }
 
 
-        /// <summary>A compact font chooser: the pill shows the current face and opens the system
-        /// font library. The row itself is full width so a long Chinese family name never squeezes
-        /// the alignment pills beside it.</summary>
+        /// <summary>A compact font chooser: the button shows the current face and opens the
+        /// system font library. It keeps a minimum width so long family names stay readable.</summary>
         UIElement FontRow(string label, string current, Action<string> set)
         {
             Border b = Pill(FontLibraryWindow.DisplayName(current), delegate
@@ -57,7 +55,6 @@ namespace Amc
             }, false);
             b.MinWidth = 150;
             FrameworkElement row = Row(label, b);
-            row.Tag = null;
             return row;
         }
 
@@ -113,7 +110,6 @@ namespace Amc
                 _card.ApplyLook();
                 if (_preview != null) _preview.RefreshMetrics();
             }));
-            row.Tag = null;                // a lone switch: full width, so the colours pair on the next line
             box.Children.Add(row);
             for (int i = 0; adaptive != null && i < adaptive.Length; i++) box.Children.Add(adaptive[i]);
         }
@@ -240,7 +236,6 @@ namespace Amc
                 _card.ApplyLook();
                 if (_preview != null) _preview.RefreshMetrics();
             }));
-            row.Tag = null;
             box.Children.Add(row);
             box.Children.Add(Hint(Strings.T("tone.hint")));
             for (int i = 0; adaptive != null && i < adaptive.Length; i++) box.Children.Add(adaptive[i]);

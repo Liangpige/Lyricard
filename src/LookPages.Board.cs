@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // LookPages.cs
 //
 // The appearance tab is eleven stops, one page each:
@@ -70,11 +70,10 @@ namespace Amc
             // 封面形状 came here from the 封面 page. It is not a template size (it lives in
             // config.ini and applies at once), but the board is the place where you actually see
             // the disc turn into a square sleeve, so the switch belongs next to the sketch.
-            box.Children.Add(Section(Strings.T("lbl.artshape")));
-            box.Children.Add(Segmented(
+            box.Children.Add(Row(Strings.T("lbl.artshape"), Segmented(
                 new string[] { Strings.T("artshape.circle"), Strings.T("artshape.square") },
                 string.Equals(_cfg.ArtShape, "square", StringComparison.OrdinalIgnoreCase) ? 1 : 0,
-                delegate(int i) { _card.SetArtShape(i == 1 ? "square" : "circle"); RebuildAll(); }));
+                delegate(int i) { _card.SetArtShape(i == 1 ? "square" : "circle"); RebuildAll(); })));
 
             box.Children.Add(Section(Strings.T("page.look.size")));
             var capStack = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
@@ -145,7 +144,7 @@ namespace Amc
             // buttons still fit inside).
             capStack.Children.Add(Row(Strings.T("lbl.btnSize"), Stepper(ControlsSizeOf(), 18, 60, 2, "0",
                 delegate(double v) { ControlsModule(v); })));
-            box.Children.Add(TwoColumn(capStack));
+            box.Children.Add(capStack);
 
             // The spectrum's length and height are template sizes too (they write straight into
             // the MusicBars module); the rest of the spectrum is pure look and lives on 频谱.

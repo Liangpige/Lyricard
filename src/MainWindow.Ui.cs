@@ -1,10 +1,11 @@
 // ---------------------------------------------------------------------------
 // MainWindow.Ui.cs
 //
-// Compatibility layer for the page builders that still speak the old form-helper
-// vocabulary (Section / Row / Stepper / Pill / Cards). Those helpers now delegate
-// to the studio kit and the warm-paper design, so the older appearance builders
-// inherit the new look without rewriting their entire configuration code.
+// Form composition for the page builders that speak the Section / Row / Stepper /
+// Pill vocabulary. Cards() turns those flat instructions into compact grouped
+// surfaces, and Row() keeps every label beside its own control instead of pushing
+// the two to opposite ends of the page. Values live in config / StudioPalette;
+// the builders do not need to know about either the grouping or the spacing.
 // ---------------------------------------------------------------------------
 using System;
 using System.Collections.Generic;
@@ -54,10 +55,13 @@ namespace Amc
             return t;
         }
 
-        /// <summary>Turns form rows into quiet sections on the page itself. There is no card
-        /// box, accent rule or printed number here: a small title, a hairline between groups
-        /// and free space carry the hierarchy. Preamble items (such as the board preview)
-        /// stay outside and span the sheet.</summary>
+        /// <summary>Turns form rows into a short stack of quiet surfaces. Each section is one
+        /// group: the title is stronger than its row labels, a small celadon tick makes the
+        /// title scannable, and the panel edge says where the group ends. Inside a group,
+        /// neighbouring fields share a line when both fit the fixed half-column; wider
+        /// controls keep the full width. A hint directly after a field travels with it.
+        /// Leading rows without a Section become one untitled panel; other preamble items
+        /// (the board preview and its buttons) stay outside and span the sheet.</summary>
         UIElement Cards(UIElement body)
         {
             StackPanel src = body as StackPanel;
@@ -67,44 +71,99 @@ namespace Amc
             src.Children.Clear();
 
             var dst = new StackPanel();
-            var loose = new List<UIElement>();
             var rows = new List<UIElement>();
             string title = null;
-            int cardNo = 0;
 
             Action flush = delegate
             {
-                if (title == null)
+                if (rows.Count == 0) { title = null; return; }
+                var content = new StackPanel();
+                if (!string.IsNullOrEmpty(title))
                 {
-                    for (int i = 0; i < loose.Count; i++) dst.Children.Add(loose[i]);
-                    loose.Clear();
-                    rows.Clear();
-                    return;
-                }
-                if (rows.Count == 0) { title = null; rows.Clear(); return; }
-                cardNo++;
-                if (cardNo > 1)
-                    dst.Children.Add(new Border
+                    var head = new StackPanel
                     {
-                        Height = 1,
-                        Background = StudioKit.B(StudioPalette.Line),
-                        Margin = new Thickness(0, 3, 0, 15)
+                        Orientation = Orientation.Horizontal,
+                        Margin = new Thickness(0, 0, 0, 8)
+                    };
+                    head.Children.Add(new Border
+                    {
+                        Width = 3,
+                        Height = 11,
+                        CornerRadius = new CornerRadius(2),
+                        Background = StudioKit.B(StudioPalette.Teal),
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(0, 0, 8, 0)
                     });
-                var group = new StackPanel { Margin = new Thickness(0, 0, 0, 18) };
-                TextBlock caption = StudioKit.Label(title, 12.6, StudioPalette.Ink, FontWeights.SemiBold);
-                caption.Margin = new Thickness(0, 0, 0, 10);
-                group.Children.Add(caption);
-
-                var box = new StackPanel();
+                    head.Children.Add(StudioKit.Label(title, 12.4, StudioPalette.Ink, FontWeights.SemiBold));
+                    content.Children.Add(head);
+                }
+                // Keep a field's own note beside it, so pairing two fields does not leave
+                // the note stranded under the wrong column. Unrelated wide blocks end it.
+                var fields = new List<FrameworkElement>();
+                StackPanel field = null;
                 for (int i = 0; i < rows.Count; i++)
                 {
                     FrameworkElement rfe = rows[i] as FrameworkElement;
-                    if (rfe != null && (rfe.Tag as string) == "rule") continue;
-                    box.Children.Add(rows[i]);
+                    if (rfe == null) continue;
+                    string rowTag = rfe.Tag as string;
+                    if (rowTag == "rule") continue;
+                    if (rowTag == "row")
+                    {
+                        field = new StackPanel { Tag = "formField" };
+                        field.Children.Add(rfe);
+                        fields.Add(field);
+                    }
+                    else if (field != null && rowTag == "studioHint")
+                    {
+                        rfe.MaxWidth = FormColumnW;
+                        rfe.HorizontalAlignment = HorizontalAlignment.Left;
+                        field.Children.Add(rfe);
+                    }
+                    else
+                    {
+                        field = null;
+                        fields.Add(rfe);
+                    }
                 }
+                FrameworkElement waiting = null;
+                for (int i = 0; i < fields.Count; i++)
+                {
+                    FrameworkElement candidate = fields[i];
+                    bool isField = (candidate.Tag as string) == "formField";
+                    bool fitsHalf = false;
+                    if (isField)
+                    {
+                        // Measure the real label + control, not a guess from the caption.
+                        candidate.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                        fitsHalf = candidate.DesiredSize.Width <= FormColumnW + 0.5;
+                        // A full-row field has the whole inner width for its note; letting
+                        // the note wrap at half width left the other half visibly empty.
+                        if (!fitsHalf) WidenNotes(candidate, FormFullW);
+                    }
+                    if (!fitsHalf)
+                    {
+                        if (waiting != null) { WidenNotes(waiting, FormFullW); content.Children.Add(waiting); waiting = null; }
+                        content.Children.Add(candidate);
+                    }
+                    else if (waiting == null) waiting = candidate;
+                    else
+                    {
+                        content.Children.Add(FormPair(waiting, candidate));
+                        waiting = null;
+                    }
+                }
+                if (waiting != null) { WidenNotes(waiting, FormFullW); content.Children.Add(waiting); }
+                dst.Children.Add(new Border
+                {
+                    Background = StudioKit.B(StudioPalette.Surface),
+                    BorderBrush = StudioKit.B(StudioPalette.Line),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(12),
+                    Padding = new Thickness(16, 13, 16, 12),
+                    Margin = new Thickness(0, 0, 0, 10),
+                    Child = content
+                });
                 rows.Clear();
-                group.Children.Add(TwoColumn(box));
-                dst.Children.Add(group);
                 title = null;
             };
 
@@ -120,11 +179,53 @@ namespace Amc
                     continue;
                 }
                 if (tag == "rule") continue;
-                if (title == null) loose.Add(child);
+                if (title == null && tag != "row" && rows.Count == 0)
+                {
+                    // A run of rows before the first heading is already a group (title /
+                    // artist / spectrum start that way). Anything else is page preamble.
+                    // Once that first row has appeared, later hints and custom sub-rows
+                    // belong to the same panel rather than floating below it.
+                    flush();
+                    dst.Children.Add(child);
+                }
                 else rows.Add(child);
             }
             flush();
             return dst;
+        }
+
+        // The surface's inner width is fixed: 800 - 168 sidebar - 52 gutter - 2 border
+        // - 32 padding = 546 DIP. Two 263 DIP columns plus an 18 DIP channel use 544 of
+        // it. These are DIPs, so DPI changes do not change the decision; only a field
+        // that truly measures wider goes full row.
+        const double FormColumnW = 263.0;
+        const double FormColumnGap = 18.0;
+        const double FormFullW = FormColumnW * 2 + FormColumnGap;
+
+        /// <summary>Give the notes of an unpaired field the whole line to breathe.
+        /// The label/control row itself keeps its compact, left-aligned size.</summary>
+        static void WidenNotes(FrameworkElement candidate, double width)
+        {
+            StackPanel panel = candidate as StackPanel;
+            if (panel == null) return;
+            for (int h = 1; h < panel.Children.Count; h++)
+            {
+                FrameworkElement note = panel.Children[h] as FrameworkElement;
+                if (note != null) note.MaxWidth = width;
+            }
+        }
+
+        static UIElement FormPair(FrameworkElement left, FrameworkElement right)
+        {
+            var g = new Grid { Tag = "formPair" };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(FormColumnW) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(FormColumnGap) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(FormColumnW) });
+            Grid.SetColumn(left, 0);
+            Grid.SetColumn(right, 2);
+            g.Children.Add(left);
+            g.Children.Add(right);
+            return g;
         }
 
         UIElement PageFrame(string key, UIElement body)
@@ -136,86 +237,30 @@ namespace Amc
             return body;
         }
 
-        /// <summary>Pairs tagged form rows into two columns. Wide things (colour palettes,
-        /// hints, button bars, board previews) stay full-width so nothing gets cramped.</summary>
-        UIElement TwoColumn(UIElement body)
-        {
-            StackPanel src = body as StackPanel;
-            if (src == null) return body;
-            var items = new List<UIElement>();
-            foreach (UIElement child in src.Children) items.Add(child);
-            src.Children.Clear();
-            var dst = new StackPanel();
-            var pending = new List<FrameworkElement>();
-            foreach (UIElement child in items)
-            {
-                FrameworkElement fe = child as FrameworkElement;
-                bool pair = fe != null && (fe.Tag as string) == "row";
-                if (pair) { pending.Add(fe); continue; }
-                FlushPairs(dst, pending);
-                StackPanel inner = child as StackPanel;
-                bool innerHasRows = false;
-                if (inner != null && inner.Tag == null)
-                {
-                    foreach (UIElement ic in inner.Children)
-                    {
-                        FrameworkElement ife = ic as FrameworkElement;
-                        if (ife != null && (ife.Tag as string) == "row") { innerHasRows = true; break; }
-                    }
-                }
-                dst.Children.Add(innerHasRows ? TwoColumn(inner) : child);
-            }
-            FlushPairs(dst, pending);
-            return dst;
-        }
-
-        static void FlushPairs(StackPanel target, List<FrameworkElement> pending)
-        {
-            for (int i = 0; i < pending.Count; i += 2)
-            {
-                if (i + 1 >= pending.Count)
-                {
-                    pending[i].Margin = new Thickness(0, 0, 0, 6);
-                    target.Children.Add(pending[i]);
-                    break;
-                }
-                var g = new Grid { Margin = new Thickness(0, 0, 0, 6) };
-                g.ColumnDefinitions.Add(new ColumnDefinition());
-                g.ColumnDefinitions.Add(new ColumnDefinition());
-                FrameworkElement a = pending[i], b = pending[i + 1];
-                a.Margin = new Thickness(0, 0, 10, 0);
-                b.Margin = new Thickness(10, 0, 0, 0);
-                Grid.SetColumn(a, 0);
-                Grid.SetColumn(b, 1);
-                g.Children.Add(a);
-                g.Children.Add(b);
-                target.Children.Add(g);
-            }
-            pending.Clear();
-        }
-
         FrameworkElement Row(string label, UIElement control)
         {
             return Row(label, control, false);
         }
 
-        /// <summary>A horizontal form row: label left, compact control right. The studio
-        /// layout stays dense enough to pair two rows under one card.</summary>
+        /// <summary>A compact inline form row: the label and its own control share a
+        /// left-aligned cluster, never opposite edges of the page. Cards() measures this
+        /// natural width to decide whether the field can share a line with its neighbour.</summary>
         FrameworkElement Row(string label, UIElement control, bool muted)
         {
-            var g = new Grid { Margin = new Thickness(0, 0, 0, 6), Tag = "row", MinHeight = 34 };
-            g.ColumnDefinitions.Add(new ColumnDefinition());
+            var g = new Grid { Margin = new Thickness(0, 0, 0, 5), Tag = "row", MinHeight = 32 };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var l = Label(label, 11.8, muted ? StudioPalette.Faint : StudioPalette.Ink, FontWeights.Normal);
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var l = Label(label, 11.8, muted ? StudioPalette.Faint : StudioPalette.Muted, FontWeights.Normal);
             l.TextWrapping = TextWrapping.Wrap;
-            l.Margin = new Thickness(0, 0, 10, 0);
+            l.MaxWidth = 190;
+            l.Margin = new Thickness(0, 0, 12, 0);
             l.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(l, 0);
             g.Children.Add(l);
             FrameworkElement cf = control as FrameworkElement;
             if (cf != null)
             {
-                cf.HorizontalAlignment = HorizontalAlignment.Right;
+                cf.HorizontalAlignment = HorizontalAlignment.Left;
                 cf.VerticalAlignment = VerticalAlignment.Center;
             }
             Grid.SetColumn(control, 1);
@@ -294,9 +339,10 @@ namespace Amc
             return ColorRow(label, current, false, apply);
         }
 
-        /// <summary>A full-width colour line: small label above a row of breathing dots.
-        /// The custom swatches still come from the shared UiKit picker so the inline and
-        /// full-page colour experiences stay identical.</summary>
+        /// <summary>Colour belongs on the same line as its name: the swatches start right
+        /// after the label. The swatch strip is usually wider than a half column, so
+        /// Cards() naturally gives it a whole line. The custom swatches still come from
+        /// the shared UiKit picker so the inline and full-page colour experiences match.</summary>
         FrameworkElement ColorRow(string label, string current, bool alpha, Action<string> apply)
         {
             string sel0 = current ?? "";
@@ -313,13 +359,20 @@ namespace Amc
                 delegate(Color c) { string hex = "#" + c.ToString().Substring(3); apply(hex); PaintSwatches(dots, hex); },
                 delegate { apply(""); PaintSwatches(dots, ""); },
                 delegate { OpenColorPage(label, sel0, delegate(string v) { apply(v ?? ""); PaintSwatches(dots, v ?? ""); }, alpha); });
-            var box = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
-            var cap = Label(label, 11.2, StudioPalette.Muted, FontWeights.Normal);
-            cap.Margin = new Thickness(0, 0, 0, 5);
-            box.Children.Add(cap);
-            dots.HorizontalAlignment = HorizontalAlignment.Left;
-            box.Children.Add(dots);
-            return box;
+            var g = new Grid { Margin = new Thickness(0, 0, 0, 5), Tag = "row", MinHeight = 32 };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var cap = Label(label, 11.8, StudioPalette.Muted, FontWeights.Normal);
+            cap.TextWrapping = TextWrapping.Wrap;
+            cap.MaxWidth = 190;
+            cap.Margin = new Thickness(0, 0, 12, 0);
+            cap.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(cap, 0);
+            g.Children.Add(cap);
+            dots.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(dots, 1);
+            g.Children.Add(dots);
+            return g;
         }
 
         void PaintSwatches(WrapPanel row, string value)

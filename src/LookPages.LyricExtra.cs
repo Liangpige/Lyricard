@@ -28,7 +28,6 @@ namespace Amc
                 _cfg.SaveDebounced();
                 ToggleExtraRows(singleToggle, singleRows, v);
             }));
-            singleToggle.Tag = null;
             box.Children.Add(singleToggle);
             box.Children.Add(Hint(Strings.T("lyricSingleExtra.hint")));
             FrameworkElement singleOpacity = Row(Strings.T("lbl.lyricSingleOpacity"), Stepper(_cfg.LyricSingleOpacity, 0.1, 1.0, 0.05, "0.00", delegate(double v)
@@ -67,7 +66,6 @@ namespace Amc
                 _cfg.SaveDebounced();
                 ToggleExtraRows(extraToggle, extraRows, v);
             }));
-            extraToggle.Tag = null;
             box.Children.Add(extraToggle);
 
             var orderPanel = new StackPanel();
@@ -111,9 +109,6 @@ namespace Amc
                 orderPanel.Children.Add(line);
             }
             FrameworkElement orderRow = Row(Strings.T("lbl.lyricExtraOrder"), orderPanel);
-            // Full-width row: paired in TwoColumn it is too wide for half a card and
-            // the move buttons get clipped at the right edge.
-            orderRow.Tag = null;
             FrameworkElement hint = Hint(Strings.T("lyricExtra.hint"));
             box.Children.Add(orderRow); extraRows.Add(orderRow);
             box.Children.Add(hint); extraRows.Add(hint);
@@ -125,7 +120,6 @@ namespace Amc
                 _card.ApplyLook();
                 _card.RefreshLyricGeometry();
             }));
-            scrollRow.Tag = null;
             box.Children.Add(scrollRow);
             box.Children.Add(Hint(Strings.T("lyricExtraScroll.hint")));
             FrameworkElement placeholderRow = Row(Strings.T("lbl.lyricExtraPlaceholderOriginal"),
@@ -137,7 +131,6 @@ namespace Amc
                     _card.ApplyLook();
                     _card.RefreshLyricGeometry();
                 }));
-            placeholderRow.Tag = null;
             box.Children.Add(placeholderRow);
             box.Children.Add(Hint(Strings.T("lyricExtraPlaceholderOriginal.hint")));
             FrameworkElement sameTextRow = Row(Strings.T("lbl.lyricExtraSameText"),
@@ -149,7 +142,6 @@ namespace Amc
                     _card.ApplyLook();
                     _card.RefreshLyricGeometry();
                 }));
-            sameTextRow.Tag = null;
             box.Children.Add(sameTextRow);
             box.Children.Add(Hint(Strings.T("lyricExtraSameText.hint")));
 

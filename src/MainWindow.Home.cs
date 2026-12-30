@@ -1,9 +1,10 @@
 // ---------------------------------------------------------------------------
 // MainWindow.Home.cs
 //
-// The first page is a quiet working surface: two plain preference rows, optional
-// debug-launch tooling, and the compact two-column player matrix. Nothing sits
-// inside a decorative card and no heading is larger than the controls need.
+// The first page is a quiet working surface: short grouped form panels for the
+// preferences and optional debug tooling, plus the compact two-column player
+// matrix. Rows come from the shared form helpers so labels hug their controls
+// and every group has the same edge, heading and rhythm as the rest of the app.
 // ---------------------------------------------------------------------------
 using System;
 using System.Collections.Generic;
@@ -52,23 +53,8 @@ namespace Amc
             return i < 0 ? 0 : i;
         }
 
-        /// <summary>One label/control line, shared by the simple home preferences.</summary>
-        Border HomeLine(string label, UIElement control)
+        FrameworkElement HomeLanguageCard()
         {
-            var row = new Grid { MinHeight = 32 };
-            row.ColumnDefinitions.Add(new ColumnDefinition());
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.Children.Add(StudioKit.Label(label, 12.1, StudioPalette.Ink, FontWeights.Medium));
-            FrameworkElement element = control as FrameworkElement;
-            if (element != null) element.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(control, 1);
-            row.Children.Add(control);
-            return new Border { Child = row, Padding = new Thickness(0, 2, 0, 2) };
-        }
-
-        Border HomeLanguageCard()
-        {
-            var p = new StackPanel();
             var seg = Segmented(new string[]
                 {
                     Strings.T("lang.auto"), Strings.T("lang.zh"), Strings.T("lang.en")
@@ -80,11 +66,10 @@ namespace Amc
                     _card.Relang();
                     RebuildAll();
                 });
-            p.Children.Add(HomeLine(Strings.T("page.home.language"), seg));
-            return new Border { Child = p };
+            return Row(Strings.T("page.home.language"), seg);
         }
 
-        Border HomeStartupCard()
+        StackPanel HomeStartupCard()
         {
             var p = new StackPanel();
             var sw = Toggle(AutoStart.IsEnabled(), delegate(bool v)
@@ -94,11 +79,11 @@ namespace Amc
                 _cfg.Save();
                 RebuildAll();
             });
-            p.Children.Add(HomeLine(Strings.T("page.home.autostart"), sw));
+            p.Children.Add(Row(Strings.T("page.home.autostart"), sw));
             var h = StudioKit.Hint(Strings.T("page.home.autostart.hint"));
-            h.Margin = new Thickness(0, 2, 0, 0);
+            h.Margin = new Thickness(0, 0, 0, 2);
             p.Children.Add(h);
-            return new Border { Child = p };
+            return p;
         }
 
         // ---- player matrix ---------------------------------------------------------------
@@ -135,14 +120,12 @@ namespace Amc
         UIElement HomePlayersCard()
         {
             var stack = new StackPanel();
-            var head = new Grid();
-            head.ColumnDefinitions.Add(new ColumnDefinition());
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            titleRow.Children.Add(StudioKit.Label(Strings.T("page.home.players"), 12.6, StudioPalette.Ink, FontWeights.SemiBold));
-            Grid.SetColumn(titleRow, 0);
-            head.Children.Add(titleRow);
-            var tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var tools = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 0, 0, 2)
+            };
             var rescan = StudioKit.Button(Strings.T("page.home.players.rescan"), delegate
             {
                 Players.Refresh();
@@ -157,9 +140,7 @@ namespace Amc
                 RebuildAll();
             }, "ghost", true);
             tools.Children.Add(add);
-            Grid.SetColumn(tools, 1);
-            head.Children.Add(tools);
-            stack.Children.Add(head);
+            stack.Children.Add(tools);
 
             List<string> unknown;
             var detected = Players.Detect(SmtcService.SessionAumids, out unknown);
@@ -193,7 +174,7 @@ namespace Amc
                     delegate(bool v) { SetBound(bb, v); }, false));
             }
 
-            var grid = new Grid { Margin = new Thickness(0, 9, 0, 0) };
+            var grid = new Grid { Margin = new Thickness(0, 3, 0, 0) };
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             int rows = (entries.Count + 1) / 2;
@@ -265,22 +246,19 @@ namespace Amc
         UIElement HomePage()
         {
             var root = new StackPanel();
+            root.Children.Add(Section(Strings.T("sec.general")));
             root.Children.Add(HomeLanguageCard());
-            root.Children.Add(new Border { Height = 1, Background = StudioKit.B(StudioPalette.Line), Margin = new Thickness(0, 9, 0, 9) });
             root.Children.Add(HomeStartupCard());
 
             string[] cefKeys = BoundCefKeys();
             if (cefKeys.Length > 0)
             {
-                var cef = CefCard(cefKeys);
-                FrameworkElement cefElement = cef as FrameworkElement;
-                if (cefElement != null) cefElement.Margin = new Thickness(0, 16, 0, 0);
-                root.Children.Add(cef);
+                root.Children.Add(Section(Strings.T("page.home.cef")));
+                root.Children.Add(CefCard(cefKeys));
             }
-            var gap = new Border { Height = 1, Background = StudioKit.B(StudioPalette.Line), Margin = new Thickness(0, 20, 0, 16) };
-            root.Children.Add(gap);
+            root.Children.Add(Section(Strings.T("page.home.players")));
             root.Children.Add(HomePlayersCard());
-            return root;
+            return Cards(root);
         }
 
         /// <summary>Every ticked player whose UI is a Chromium page (only those can expose CDP).</summary>
@@ -295,11 +273,10 @@ namespace Amc
             return list.ToArray();
         }
 
-        /// <summary>Debug-launch helper as a quiet inline section, no enclosing card.</summary>
+        /// <summary>Debug-launch helpers; HomePage supplies the group heading and panel.</summary>
         UIElement CefCard(string[] keys)
         {
             var box = new StackPanel();
-            box.Children.Add(StudioKit.Heading(Strings.T("page.home.cef")));
             var hint = StudioKit.Hint(Strings.T("cef.hint"));
             hint.Margin = new Thickness(0, 0, 0, 8);
             box.Children.Add(hint);

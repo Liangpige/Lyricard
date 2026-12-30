@@ -75,7 +75,6 @@ namespace Amc
             box.Children.Add(Section(Strings.T("sec.theme")));
             box.Children.Add(Hint(Strings.T("hint.theme")));
             var themeRow = new StackPanel { Orientation = Orientation.Horizontal };
-            themeRow.Tag = "";   // full width: the pills do not pair into a two-column row
             for (int i = 0; i < ThemeKit.Presets.Length; i++)
             {
                 string hex = ThemeKit.Presets[i].Hex;

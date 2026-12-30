@@ -292,7 +292,7 @@ namespace Amc
 
             Both("page.settings.cdp", "进度读取（实验）", "Progress (experimental)");
             Both("lbl.cdp", "从播放器调试端口读进度", "Read progress from the player's debug port");
-            Both("cdp.hint", "需先用 {0} 启动受支持的 Chromium 播放器；调试端口无鉴权，不用时请关闭。",
+            Both("cdp.hint", "需以 {0} 启动受支持的 Chromium 播放器；端口无鉴权，不用时请关闭。",
                  "Start a supported Chromium player with {0}; the debug port has no authentication, so keep it off when unused.");
             Both("page.settings.plugins", "插件状态", "Plugins");
             Both("plugin.none", "未检测到播放器插件（目前只认网易云的 BetterNCM）。装 InfLink-rs 这类插件能让播放器自己给出准确时间轴，比任何绕过方案都稳。", "No player plugins found (only NetEase's BetterNCM is recognised so far). A plugin such as InfLink-rs makes the player publish a real timeline, which beats any workaround.");
