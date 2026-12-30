@@ -220,7 +220,7 @@ namespace Amc
             p.Children.Add(StudioKit.Label(Strings.T("page.lyr.cache"), 13.0, StudioPalette.Ink, FontWeights.SemiBold));
 
             var statRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 9) };
-            statRow.Children.Add(StudioKit.Label(count.ToString(System.Globalization.CultureInfo.InvariantCulture), 18, StudioPalette.Ink, FontWeights.Medium, "Georgia"));
+            statRow.Children.Add(StudioKit.Label(count.ToString(System.Globalization.CultureInfo.InvariantCulture), 18, StudioPalette.Ink, FontWeights.Medium, "Microsoft YaHei UI"));
             var stats = StudioKit.Label(Strings.T("page.lyr.cacheval") + "   " + (bytes / 1024.0).ToString("0") + " KB", 11.4, StudioPalette.Muted, FontWeights.Normal);
             stats.VerticalAlignment = VerticalAlignment.Bottom;
             stats.Margin = new Thickness(7, 0, 0, 2);

@@ -433,8 +433,8 @@ namespace Amc
 
         static string StudioDisplayFontForNumbers()
         {
-            // A serif numeral next to sans text gives the settings pages an editorial voice.
-            return "Georgia, Microsoft YaHei UI, Segoe UI";
+            // Live readouts stay in the UI face: digits should be quiet and easy to scan.
+            return "Microsoft YaHei UI, Microsoft YaHei";
         }
 
         /// <summary>Soft gradient for the deep-green feature cards.</summary>
