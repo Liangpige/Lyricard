@@ -76,14 +76,15 @@ namespace Amc
                 delegate(int i) { _card.SetArtShape(i == 1 ? "square" : "circle"); RebuildAll(); })));
 
             box.Children.Add(Section(Strings.T("page.look.size")));
-            var capStack = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
-            capStack.Children.Add(Row(Strings.T("cap.title"), Stepper(CapOf(ModuleKind.Title), 0, 80, 2, "0",
-                delegate(double v) { SetCap(ModuleKind.Title, (int)Math.Round(v)); })));
-            capStack.Children.Add(Row(Strings.T("cap.artist"), Stepper(CapOf(ModuleKind.Artist), 0, 60, 2, "0",
-                delegate(double v) { SetCap(ModuleKind.Artist, (int)Math.Round(v)); })));
-            capStack.Children.Add(Row(Strings.T("cap.lyrics"), Stepper(CapOf(ModuleKind.Lyrics), 0, 80, 2, "0",
-                delegate(double v) { SetCap(ModuleKind.Lyrics, (int)Math.Round(v)); })));
-            capStack.Children.Add(Row(Strings.T("lbl.coverSize"), Stepper(_cfg.ArtSize, 56, 160, 4, "0", delegate(double v)
+            // Keep these rows direct children of the form. Cards() pairs tagged rows by
+            // measuring them; an intermediate StackPanel hides them from that pass.
+            box.Children.Add(Row(Strings.T("cap.title"), Stepper(CapOf(ModuleKind.Title), 0, 80, 2, "0",
+            delegate(double v) { SetCap(ModuleKind.Title, (int)Math.Round(v)); })));
+            box.Children.Add(Row(Strings.T("cap.artist"), Stepper(CapOf(ModuleKind.Artist), 0, 60, 2, "0",
+            delegate(double v) { SetCap(ModuleKind.Artist, (int)Math.Round(v)); })));
+            box.Children.Add(Row(Strings.T("cap.lyrics"), Stepper(CapOf(ModuleKind.Lyrics), 0, 80, 2, "0",
+            delegate(double v) { SetCap(ModuleKind.Lyrics, (int)Math.Round(v)); })));
+            box.Children.Add(Row(Strings.T("lbl.coverSize"), Stepper(_cfg.ArtSize, 56, 160, 4, "0", delegate(double v)
             {
                 _cfg.ArtSize = v;
                 // one size for both views: write it into the Cover module, so the board's circle
@@ -107,7 +108,7 @@ namespace Amc
             })));
             // Same story as the cover: these steer the Progress and MusicBars modules, so they
             // sit with the draft controls instead of pretending to be instant repaints.
-            capStack.Children.Add(Row(Strings.T("lbl.barLength"), Stepper(_cfg.BarScale, 0.5, 3.0, 0.05, "0%", delegate(double v)
+            box.Children.Add(Row(Strings.T("lbl.barLength"), Stepper(_cfg.BarScale, 0.5, 3.0, 0.05, "0%", delegate(double v)
             {
                 double oldScale = _cfg.BarScale <= 0 ? 1.0 : _cfg.BarScale;
                 _cfg.BarScale = v;
@@ -142,9 +143,8 @@ namespace Amc
             // The transport row is a template size as well: its height is the button hit box, so
             // the 暂停/播放 box in the board above grows with it (width follows so the three
             // buttons still fit inside).
-            capStack.Children.Add(Row(Strings.T("lbl.btnSize"), Stepper(ControlsSizeOf(), 18, 60, 2, "0",
+            box.Children.Add(Row(Strings.T("lbl.btnSize"), Stepper(ControlsSizeOf(), 18, 60, 2, "0",
                 delegate(double v) { ControlsModule(v); })));
-            box.Children.Add(capStack);
 
             // The spectrum's length and height are template sizes too (they write straight into
             // the MusicBars module); the rest of the spectrum is pure look and lives on 频谱.
